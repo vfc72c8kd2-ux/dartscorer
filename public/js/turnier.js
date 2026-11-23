@@ -9,6 +9,7 @@ const dialog = document.getElementById('dialog');
 let current = null; // () => Promise<Node> – aktuelle Ansicht für die Live-Aktualisierung
 
 const pub = (url) => fetch(url).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Fehler'); return r.json(); });
+const fmt1 = (n) => (n || 0).toFixed(1).replace('.', ',');
 const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
 const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Bestleistungen' };
 
@@ -142,10 +143,12 @@ function bracketTab(c, stage) {
     const played = g && (g.status === 'live' || g.status === 'finished');
     const name = f[`name${n}`] || (f[`src${n}`] === 'BYE' ? '(Freilos)' : f[`placeholder${n}`] || 'offen');
     const won = f.winner_entrant_id && f.winner_entrant_id === f[`entrant${n}_id`];
-    const score = f.status === 'bye' ? (won ? 1 : 0) : played ? f[`score${n}`] : '';
+    // Freilos: kein Ergebnis anzeigen
+    const score = played && f.status !== 'bye' ? f[`score${n}`] : '';
     return h('div.kb-row' + (won ? '.win' : f.status === 'finished' ? '.lose' : ''),
       h('span.kb-name', name),
-      played && g.kind !== undefined && c.mode !== 'team' && h('span.kb-avg', `Ø ${avg1(g[`points${n}`], g[`darts${n}`])}`),
+      // Spalte immer anlegen, damit das Ergebnis rechts in seinem Kästchen bleibt
+      h('span.kb-avg', played && f.status !== 'bye' && c.mode !== 'team' ? `Ø ${avg1(g[`points${n}`], g[`darts${n}`])}` : ''),
       h('span.kb-score', score));
   };
   return h('div.card', h('div.kb', Array.from({ length: rounds }, (_, r) => h('div.kb-round',
@@ -256,8 +259,8 @@ async function openGame(id) {
       h('div' + (st.winner === 1 ? '.win' : ''), g.names[1])),
     g.marker_name && h('div.muted', { style: 'text-align:center;margin-top:-.4rem' }, `✎ Schreiber: ${g.marker_name}`),
     h('table.gd-stats', h('tbody',
-      row('Ø 3-Dart', (p) => fmtAvg(p.average), better('average')),
-      row('Ø First 9', (p) => fmtAvg(p.first9Average), better('first9Average')),
+      row('Ø 3-Dart', (p) => fmt1(p.average), better('average')),
+      row('Ø First 9', (p) => fmt1(p.first9Average), better('first9Average')),
       row('180', (p) => p.count180, better('count180')),
       row('171+', (p) => p.count171, better('count171')),
       row('140+', (p) => p.count140),

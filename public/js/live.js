@@ -160,6 +160,23 @@ function renderTV(changedId) {
     style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
   }, tiles.map((t) => t.el()));
   root.replaceChildren(head, grid);
+  // Sicherheitsnetz: Passt eine Kachel nicht (z. B. mit Ausbullen-Streifen oder Checkout-Weg),
+  // wird nur in dieser Kachel die Restzahl verkleinert, bis nichts mehr abgeschnitten ist.
+  for (const tile of grid.querySelectorAll('.lc:not(.nt)')) {
+    const sides = [...tile.querySelectorAll('.lc-side')];
+    const body = tile.querySelector('.lc-body');
+    const cut = (s) => {
+      const box = body.getBoundingClientRect();
+      return [...s.children].some((ch) => { const r = ch.getBoundingClientRect(); return r.bottom > box.bottom + 1 || r.top < box.top - 1; });
+    };
+    let r = rest;
+    let c = check;
+    while (r > 24 && sides.some(cut)) {
+      r *= 0.92; c *= 0.92;
+      tile.style.setProperty('--rest', `${Math.round(r)}px`);
+      tile.style.setProperty('--check', `${Math.round(c)}px`);
+    }
+  }
 }
 
 /** TV: Kachel „Nächstes Spiel“ – so groß wie ein laufendes Spiel. */

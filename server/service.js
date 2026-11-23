@@ -534,10 +534,15 @@ function createService(db, emitter) {
     return busy;
   }
 
-  /** Geplante Schreiber offener Spiele neu einteilen, wenn sie inzwischen beschäftigt sind. */
+  /**
+   * Geplante Schreiber offener Spiele prüfen: neu einteilen, wenn sie inzwischen beschäftigt sind –
+   * oder wenn jetzt ein passenderer Schreiber frei ist (z. B. ein Spieler derselben Gruppe statt
+   * eines Spielers, der noch eigene Gruppenspiele offen hat).
+   */
   function replanBusyMarkers(exceptGameId) {
     for (const o of q(`SELECT id, marker_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId)) {
       if (!o.marker_id || busyPlayers(o.id).has(o.marker_id)) assignMarker(o.id);
+      else assignMarker(o.id, { upgradeOnly: true });
     }
   }
 
@@ -618,7 +623,7 @@ function createService(db, emitter) {
   }
 
   /** Schreiber neu bestimmen (außer von Hand gesetzt). */
-  function assignMarker(gameId) {
+  function assignMarker(gameId, { upgradeOnly = false } = {}) {
     const g = q('SELECT * FROM games WHERE id=?').get(gameId);
     if (!g || !g.fixture_id || g.marker_locked || g.status === 'finished' || !g.a1 || !g.b1) return;
     const f = getFx(g.fixture_id);
@@ -630,6 +635,8 @@ function createService(db, emitter) {
     for (const tier of markerTiers(g, f, c)) {
       const cand = [...new Set(tier)].filter((p) => !own.has(p) && !busy.has(p));
       if (!cand.length) continue;
+      // Nur verbessern: Ist der bisherige Schreiber in dieser (besten freien) Stufe, bleibt er.
+      if (upgradeOnly && cand.includes(g.marker_id)) return;
       // Geordnete Stufe (K.-o.-Verlierer): wer zuerst frei war, schreibt zuerst; sonst fair nach Anzahl
       if (!tier.ordered) cand.sort((x, y) => (counts.get(x) || 0) - (counts.get(y) || 0) || (x === g.marker_id ? -1 : y === g.marker_id ? 1 : 0) || x - y);
       pick = cand[0];
@@ -973,6 +980,8 @@ function createService(db, emitter) {
     if (g.fixture_id) syncFixture(g.fixture_id);
     // Spiel beginnt: geplante Schreiber offener Spiele prüfen, die jetzt beschäftigt sind
     if (status === 'live' && g.status !== 'live') replanBusyMarkers(id);
+    // Spiel beendet: Spieler sind wieder frei – vielleicht passen sie jetzt besser als Schreiber
+    if (status === 'finished' && g.status !== 'finished') replanBusyMarkers(id);
   }
 
   function emitGame(id) {

@@ -46,7 +46,8 @@ function softRefresh() {
   if (app.querySelector('.seed-list')) return;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(async () => {
-    if (!currentView || dialog.open) return;
+    // erneut prüfen: Die Teilnehmer-Auswahl kann inzwischen geöffnet worden sein
+    if (!currentView || dialog.open || app.querySelector('.seed-list')) return;
     const y = window.scrollY;
     const openDetails = [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key);
     try {

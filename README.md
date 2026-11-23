@@ -202,6 +202,9 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 - **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel und steht nicht im Spiel, das auf einem freien Board
   als nächstes dran ist. Beginnt ein Spiel, werden geplante Schreiber
   offener Spiele, die jetzt beschäftigt sind, sofort neu eingeteilt; beim Start eines Spiels wird noch einmal geprüft.
+- **Besserer Schreiber frei:** Endet ein Spiel, werden geplante Schreiber offener Spiele geprüft. Ist jetzt ein
+  passenderer frei (z. B. ein Spieler der eigenen Gruppe statt eines gruppenfremden), übernimmt er – so muss niemand
+  schreiben, der eigentlich selbst noch sein Gruppenspiel spielen könnte.
 - Die Turnierleitung kann den Schreiber im **Spielaufruf** von Hand ändern (bleibt dann fest) oder auf „automatisch“ zurücksetzen.
 - Freie Spiele (ohne Wettbewerb) haben keinen automatischen Schreiber.
 

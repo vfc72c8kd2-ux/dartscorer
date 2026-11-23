@@ -62,6 +62,7 @@ wie hier gearbeitet wird.
 **Schreiber** (jedes Wettbewerbsspiel hat einen festen Schreiber aus den Teilnehmern)
 - „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch nicht im Spiel, das auf einem freien Board
   als nächstes dran ist (aufs Board geholt, noch kein Wurf). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.
+  Endet ein Spiel, werden geplante Schreiber „nach oben“ korrigiert (z. B. gruppenfremd → eigene Gruppe), sonst bleiben sie stabil.
 - Anzeige deutlich (blau): eigene Zeile auf der Live-Kachel, großer Kasten auf der „Nächstes Spiel“-Anzeige, Etikett in der Spieleliste.
 - Gruppe: freier Spieler **derselben Gruppe**, fair (wer am wenigsten geschrieben hat); sonst ein anderer freier Teilnehmer.
 - K.-o. Runde 1: freie Spieler. Ab Runde 2: **Verlierer der Vorrunde in der Reihenfolge ihres Ausscheidens**, jeder höchstens ein Spiel; der Rest hat frei.
@@ -114,6 +115,8 @@ wie hier gearbeitet wird.
 ## Offene Punkte / Ideen
 
 - Test im Vereinsheim und auf einem echten Raspberry Pi steht noch aus.
+- Trainingssimulation (11 Spieler, 3 Gruppen, 3 Boards, 3er Bo5/4er Bo3, K.-o. Bo5, Ausbullen ab 45) dauerte geschätzt
+  3–4 Stunden (20 s je Aufnahme, 2 min Wechsel). Mit 6 Spielern in der K.-o.-Runde gibt es 2 Freilose, Board 3 hat dann frei.
 - USB-Stick wird unter Raspberry Pi OS Lite nicht automatisch eingehängt (Sicherung dann nur lokal).
 - Möglich, aber noch nicht gewünscht: direkter Vergleich in Tabellen, Cricket, Eingabe Dart für Dart, Export (PDF/CSV),
   Zugriff von außen (z. B. Cloudflare Tunnel mit HTTPS).

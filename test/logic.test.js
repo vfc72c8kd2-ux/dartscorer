@@ -613,3 +613,26 @@ test('Spielerstatistik (Rangliste)', () => {
   assert.ok(stats.find((s) => s.name === 'Bernd').average === 60);
   assert.strictEqual(svc.playerStats(comp.id, 'ko').length, 0, 'Liga hat keine K.-o.-Spiele');
 });
+
+test('Schreiber: werden Spieler der eigenen Gruppe frei, ersetzen sie einen gruppenfremden Schreiber', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const comp = svc.startCompetition(c.id);
+  const groupOf = new Map(comp.entrants.map((e) => [e.player1_id, e.group_no]));
+  const a = comp.fixtures.filter((f) => f.stage === 'group' && f.group_no === 1);
+  const r1 = a.filter((f) => f.round === 1).map((f) => f.games[0]);
+  // Ganze Gruppe A spielt → offene Spiele der Gruppe A bekommen gruppenfremde Schreiber
+  svc.addVisit(r1[0].id, { score: 60 });
+  svc.addVisit(r1[1].id, { score: 60 });
+  const free = [r1[0].a1, r1[0].b1];
+  const pend = a.filter((f) => f.round > 1).map((f) => svc.getGame(f.games[0].id))
+    .find((g) => free.some((p) => ![g.a1, g.b1].includes(p)));
+  assert.strictEqual(groupOf.get(pend.marker_id), 2, 'vorerst Schreiber aus Gruppe B');
+  // Erstes Spiel ist fertig → zwei Spieler der Gruppe A sind frei und übernehmen
+  win(svc, r1[0].id, 0);
+  const after = svc.getGame(pend.id);
+  assert.strictEqual(groupOf.get(after.marker_id), 1, 'jetzt Schreiber aus der eigenen Gruppe');
+  assert.ok(free.includes(after.marker_id));
+});
