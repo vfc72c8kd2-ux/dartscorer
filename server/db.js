@@ -15,6 +15,7 @@ const SCHEMA_VERSION = 2;
  *                 'G:<gruppe>:<platz>' Gruppenplatzierung, 'BYE' Freilos
  *   games         Einzelnes Spiel (Einzel oder Doppel). Eine Mannschaftsbegegnung
  *                 hat mehrere Spiele, sonst genau eines. Freie Spiele haben keine Begegnung.
+ *                 marker_id = fester Schreiber (Spieler), marker_locked = von Hand gesetzt
  *   visits        Aufnahmen eines Spiels
  */
 function openDb(file) {
@@ -129,6 +130,8 @@ function openDb(file) {
       darts2      INTEGER NOT NULL DEFAULT 0,
       winner_side INTEGER,
       board_id    INTEGER REFERENCES boards(id) ON DELETE SET NULL,
+      marker_id   INTEGER REFERENCES players(id) ON DELETE SET NULL,
+      marker_locked INTEGER NOT NULL DEFAULT 0,
       started_at  TEXT,
       finished_at TEXT,
       created_at  TEXT NOT NULL DEFAULT (datetime('now'))
@@ -165,6 +168,10 @@ function openDb(file) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  // Nachträglich hinzugekommene Spalten
+  const gameCols = db.prepare('PRAGMA table_info(games)').all().map((c) => c.name);
+  if (!gameCols.includes('marker_id')) db.exec('ALTER TABLE games ADD COLUMN marker_id INTEGER REFERENCES players(id) ON DELETE SET NULL');
+  if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }

@@ -36,13 +36,3 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-foot b { display: block; color: var(--text); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .lc-foot .legs b { color: var(--warn); font-size: 1.05rem; }
 
-/* Listen unten */
-.cols { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; margin-top: 1.5rem; }
-@media (max-width: 860px) { .cols { grid-template-columns: 1fr; } }
-.mini { display: grid; grid-template-columns: 4.2rem 1fr auto 1fr; gap: .5rem; align-items: center; padding: .35rem .2rem; border-bottom: 1px solid var(--line); font-size: .9rem; }
-.mini:last-child { border-bottom: 0; }
-.mini .bd { color: var(--muted); font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.mini .r { text-align: right; }
-.mini .sc { font-weight: 800; font-variant-numeric: tabular-nums; text-align: center; min-width: 2.6rem; }
-.mini .w { color: var(--accent); font-weight: 700; }
-.mini .lbl { grid-column: 2 / -1; font-size: .72rem; color: var(--muted); margin-top: -.3rem; }

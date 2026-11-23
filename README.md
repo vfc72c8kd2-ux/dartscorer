@@ -12,12 +12,13 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   (Punkte, Spiele, Legs, Differenz, Average). **Mannschaftsligen** mit frei definierbarem Spielplan pro
   Begegnung (z. B. `EEEEDDEEEE` = 4 Einzel, 2 Doppel, 4 Einzel) und Aufstellung pro Spiel.
 - **Mehrere Boards & Tablets** – jedes Tablet wird einem Board zugeordnet; mehrere Spiele laufen parallel.
+- **Feste Schreiber** – jedes Turnierspiel bekommt automatisch und fair verteilt einen Schreiber aus den Teilnehmern.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
   Checkout-Vorschläge, Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
-- **Live-Bereich** (`/live`) – kompakte Karten für alle laufenden Spiele in Echtzeit (Server-Sent Events):
-  Board, Best of, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
+- **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
+  Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
@@ -87,6 +88,26 @@ Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000), `DB_FILE` (Stand
   können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine
   ungerade Anzahl Spiele pro Begegnung nötig.
 
+## Schreiber
+
+Jedes Spiel eines Wettbewerbs hat einen festen Schreiber aus den Teilnehmern. Er wird angezeigt auf den
+Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufruf und im Spielbericht.
+
+| Phase | Wer schreibt |
+|---|---|
+| Gruppenphase | ein freier Spieler **derselben Gruppe**; spielt die ganze Gruppe gerade, ein anderer freier Turnierteilnehmer |
+| K.-o., 1. Runde | freie Spieler (z. B. mit Freilos oder deren Spiel noch nicht läuft) |
+| K.-o., ab 2. Runde | die **Verlierer der Vorrunde** – bevorzugt aus den beiden Zubringer-Spielen, jeder höchstens ein Spiel; reicht das nicht, noch aktive Spieler, dann alle |
+| Trostrunde | wie K.-o. |
+| Liga (Einzel/Doppel) | Teilnehmer der Liga |
+| Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
+
+- **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat.
+- **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel. Beginnt ein Spiel, werden geplante Schreiber
+  offener Spiele, die jetzt beschäftigt sind, sofort neu eingeteilt; beim Start eines Spiels wird noch einmal geprüft.
+- Die Turnierleitung kann den Schreiber im **Spielaufruf** von Hand ändern (bleibt dann fest) oder auf „automatisch“ zurücksetzen.
+- Freie Spiele (ohne Wettbewerb) haben keinen automatischen Schreiber.
+
 ## Rollen & Anmeldung
 
 | Bereich | ohne Login | Schreiber | Admin |
@@ -146,6 +167,7 @@ Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 | POST | `/api/games` | Freies Spiel anlegen (`{ kind, a: [ids], b: [ids], board_id }`) |
 | PUT | `/api/games/:id/board` | Board zuweisen (`{ board_id }`) |
 | PUT | `/api/games/:id/lineup` | Aufstellung (`{ a: [ids], b: [ids] }`) |
+| PUT | `/api/games/:id/marker` | Schreiber setzen (`{ player_id }`, `null` = automatisch) |
 | POST | `/api/auth/login`, `/api/auth/logout` | Anmelden / Abmelden |
 | GET/POST/PUT/DELETE | `/api/users` | Benutzerverwaltung (Admin) |
 | POST | `/api/games/:id/visits` | Aufnahme eintragen (`{ score, darts?, client_id?, base? }`) |

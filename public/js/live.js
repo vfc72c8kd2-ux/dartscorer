@@ -5,8 +5,6 @@ const root = document.getElementById('app');
 const connBadge = document.getElementById('conn');
 const FAV_KEY = 'dm_live_favs';
 const live = new Map();     // id -> Spiel mit state
-let upcoming = [];
-let recent = [];
 let favs = new Set();
 try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY)) || []); } catch { /* egal */ }
 
@@ -14,21 +12,15 @@ const es = liveStream({
   snapshot: (s) => {
     live.clear();
     for (const g of s.live) live.set(g.id, g);
-    upcoming = s.upcoming; recent = s.recent;
     render();
   },
   game: (g) => {
     if (g.status === 'live') live.set(g.id, g); else live.delete(g.id);
     // Begegnungsstand (Mannschaft) bei allen Spielen derselben Begegnung aktualisieren
     if (g.fixture_id) for (const o of live.values()) if (o.fixture_id === g.fixture_id) Object.assign(o, pick(g, ['fx_score1', 'fx_score2', 'fx_legs1', 'fx_legs2']));
-    upcoming = upcoming.filter((x) => x.id !== g.id);
-    recent = recent.filter((x) => x.id !== g.id);
-    if (g.status === 'pending' || g.status === 'waiting') upcoming.push(g);
-    if (g.status === 'finished') recent.unshift(g);
-    recent = recent.slice(0, 30);
     render(g.id);
   },
-  removed: ({ id }) => { live.delete(id); upcoming = upcoming.filter((x) => x.id !== id); recent = recent.filter((x) => x.id !== id); render(); },
+  removed: ({ id }) => { live.delete(id); render(); },
 });
 es.onerror = () => { connBadge.textContent = 'VERBINDE…'; connBadge.classList.remove('live'); };
 es.onopen = () => { connBadge.textContent = 'LIVE'; connBadge.classList.add('live'); };
@@ -64,12 +56,7 @@ function render(changedId) {
       ? h('div', [...groups.values()].map((grp) => h('section.live-group',
         h('h2', grp.title, grp.sub && h('span', grp.sub), grp.extra && h('span.sub', grp.extra)),
         h('div.live-grid', grp.games.map((g) => card(g, g.id === changedId))))))
-      : h('div.card.empty', 'Gerade läuft kein Spiel.'),
-    h('div.cols',
-      h('div.card', h('h2', 'Als Nächstes'), upcoming.length ? upcoming.slice(0, 15).map(miniRow) : h('p.muted', 'Keine offenen Spiele.')),
-      h('div.card', h('h2', 'Ergebnisse'), recent.length ? recent.slice(0, 15).map(miniRow) : h('p.muted', 'Noch keine Ergebnisse.')),
-    ),
-  );
+      : h('div.card.empty', 'Gerade läuft kein Spiel.'));
 }
 
 function card(g, flash) {
@@ -95,7 +82,7 @@ function card(g, flash) {
       h('span.board', g.board_name || '–'),
       h('span.bo', bestOf(g)),
       h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
-    g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
+    (g.label !== 'Freies Spiel' || g.marker_name) && h('div.lc-label', [g.label !== 'Freies Spiel' && g.label, g.marker_name && `✎ ${g.marker_name}`].filter(Boolean).join(' · ')),
     h('div.lc-body', side(0), side(1)),
     h('div.lc-foot',
       stat('Darts', p0.dartsInLeg), stat('Avg', p0.average.toFixed(1)), stat('Legs', p0.legsWon, '.legs'),
@@ -108,15 +95,4 @@ function sideName(g, i, thrower, turn) {
   const ps = g.sides[i];
   if (ps.length < 2) return g.names[i];
   return ps.map((p, k) => h('span' + (k === thrower && turn ? '.thr' : k === thrower ? '' : '.oth'), p.name));
-}
-
-function miniRow(g) {
-  const fin = g.status === 'finished';
-  return h('div.mini',
-    h('span.bd', g.board_name || ''),
-    h('span', { class: fin && g.winner_side === 0 ? 'w' : '' }, g.names[0]),
-    h('span.sc', fin ? `${g.legs1}:${g.legs2}` : 'vs'),
-    h('span.r', { class: fin && g.winner_side === 1 ? 'w' : '' }, g.names[1]),
-    h('span.lbl', [g.competition_name, g.is_team ? `${g.team1_name} – ${g.team2_name}` : null, g.label !== 'Freies Spiel' ? g.label : null].filter(Boolean).join(' · ')),
-  );
 }

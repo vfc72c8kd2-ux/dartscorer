@@ -124,6 +124,7 @@ async function renderList() {
       h('div.tile-foot',
         h('span.muted', `${g.start_score} · ${bestOf(g)}${g.status === 'live' ? ` · Legs ${g.legs1}:${g.legs2}` : ''}`),
         g.needs_lineup && h('span.badge.pending', 'Aufstellung fehlt'),
+        g.marker_name && h('span.marker', `✎ Schreiber: ${g.marker_name}`),
         busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
         action && h('span.tile-action', action)));
   };
@@ -321,7 +322,7 @@ function renderMatch() {
   const key = (label, fn, cls = '') => h('button.key' + cls, { onclick: fn }, label);
 
   root.replaceChildren(
-    topBar(title, h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
+    topBar(title, match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`), h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
     h('div.s-input',

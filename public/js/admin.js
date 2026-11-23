@@ -232,7 +232,7 @@ async function deleteTeam(t) {
 // Boards & Spielaufruf
 // =====================================================================
 async function viewBoards() {
-  const [boards, games] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live')]);
+  const [boards, games, players] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players')]);
   const open = games.filter((g) => g.status !== 'live');
   const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => g.sides.flat().map((p) => p.id)));
   return h('div.stack',
@@ -247,13 +247,14 @@ async function viewBoards() {
     h('div.card',
       h('h2', 'Spielaufruf'),
       open.length ? h('div.table-wrap', h('table',
-        h('thead', h('tr', h('th', 'Spiel'), h('th', 'Wettbewerb'), h('th', 'Board'))),
+        h('thead', h('tr', h('th', 'Spiel'), h('th', 'Wettbewerb'), h('th', 'Schreiber'), h('th', 'Board'))),
         h('tbody', open.map((g) => {
           const b = g.sides.flat().some((p) => busy.has(p.id));
           return h('tr',
             h('td', h('strong', `${g.names[0]} vs ${g.names[1]}`), b && h('span.badge', { style: 'margin-left:.4rem' }, 'Spieler im Spiel'),
               g.needs_lineup && h('span.badge.pending', { style: 'margin-left:.4rem' }, 'Aufstellung fehlt')),
             h('td.muted', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+            h('td', g.fixture_id ? markerSelect(g, players) : h('span.muted', '–')),
             h('td', boardSelect(g, boards)));
         })),
       )) : h('p.muted', 'Keine offenen Spiele.'),
@@ -267,6 +268,19 @@ function boardSelect(g, boards) {
       try { await api('PUT', `/api/games/${g.id}/board`, { board_id: e.target.value || null, force: true }); toast('Board zugewiesen', true); } catch (err) { toast(err.message); e.target.value = g.board_id || ''; }
     },
   }, h('option', { value: '' }, '– kein Board –'), boards.map((b) => h('option', { value: b.id, selected: b.id === g.board_id }, b.name)));
+}
+
+/** Schreiber ändern (Admin). „automatisch“ = wieder nach den Regeln einteilen. */
+function markerSelect(g, players) {
+  const own = new Set(g.sides.flat().map((p) => p.id));
+  return h('select.board-sel', {
+    title: g.marker_locked ? 'von Hand gesetzt' : 'automatisch eingeteilt',
+    onchange: async (e) => {
+      try { await api('PUT', `/api/games/${g.id}/marker`, { player_id: e.target.value || null }); toast('Schreiber gespeichert', true); } catch (err) { toast(err.message); }
+    },
+  },
+  h('option', { value: '' }, g.marker_locked ? 'automatisch' : `auto: ${g.marker_name || '–'}`),
+  players.filter((p) => !own.has(p.id)).map((p) => h('option', { value: p.id, selected: g.marker_locked && p.id === g.marker_id }, p.name)));
 }
 
 function boardDialog(b = {}) {
@@ -542,6 +556,7 @@ function fixtureRow(f, { c, boards }) {
       isTeam && f.games.length > 0 && h('span', `${f.games.filter((x) => x.status === 'finished').length}/${f.games.length} Spiele`),
       g && g.status !== 'finished' && boardSelect(g, boards),
       g && g.status === 'finished' && g.board_name && h('span', g.board_name),
+      g && g.marker_name && h('span', { title: 'Schreiber' }, `✎ ${g.marker_name}`),
       canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten ▶'),
       isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
     h('div.match',
@@ -598,6 +613,7 @@ async function fixtureDialog(fxId, compId) {
     h('td.num', { style: 'text-align:center;font-weight:800' }, g.status === 'live' || g.status === 'finished' ? `${g.legs1}:${g.legs2}` : '–'),
     h('td', { class: g.winner_side === 1 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[1]),
     h('td', statusBadge(g.status)),
+    h('td', g.marker_name ? `✎ ${g.marker_name}` : h('span.muted', '–')),
     h('td', g.status === 'finished' ? (g.board_name || '') : boardSelect(g, boards)),
     h('td.r', g.status !== 'live' && g.status !== 'finished'
       && h('button.small', { onclick: () => openDialog(lineupForm(g, teams, () => fixtureDialog(fxId, compId), () => fixtureDialog(fxId, compId)), true) }, 'Aufstellung')),
@@ -606,7 +622,7 @@ async function fixtureDialog(fxId, compId) {
     h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`), h('button.small', { onclick: closeDialog }, 'Schließen')),
     h('p', h('strong', { style: 'font-size:1.4rem' }, `${f.score1} : ${f.score2}`), h('span.muted', `  Legs ${f.legs1}:${f.legs2}`)),
     h('div.table-wrap', h('table.report',
-      h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Board'), h('th'))),
+      h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Schreiber'), h('th', 'Board'), h('th'))),
       h('tbody', rows))),
   ), true);
 }

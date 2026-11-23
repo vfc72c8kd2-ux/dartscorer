@@ -411,8 +411,122 @@ function createService(db, emitter) {
     if (c.mode === 'team') {
       [...c.game_schema].forEach((t, i) => ins.run(f.id, i + 1, t === 'D' ? 'double' : 'single', null, null, null, null, 'waiting', c.start_score, legs, c.double_out));
     } else {
-      ins.run(f.id, 1, c.mode === 'double' ? 'double' : 'single', e1.player1_id, e1.player2_id, e2.player1_id, e2.player2_id, 'pending', c.start_score, legs, c.double_out);
+      const gid = Number(ins.run(f.id, 1, c.mode === 'double' ? 'double' : 'single', e1.player1_id, e1.player2_id, e2.player1_id, e2.player2_id, 'pending', c.start_score, legs, c.double_out).lastInsertRowid);
+      assignMarker(gid);
     }
+  }
+
+  // =====================================================================
+  // Schreiber
+  //   Gruppe:  freier Spieler derselben Gruppe, sonst freier Turnierteilnehmer
+  //   K.-o.:   Runde 1 freie Spieler; ab Runde 2 zuerst die Verlierer der Vorrunde
+  //            (jeder höchstens ein Spiel), bevorzugt aus den eigenen Zubringer-Spielen
+  //   Liga:    Teilnehmer des Wettbewerbs; Mannschaft: Kader der beiden Mannschaften
+  //   Fair:    innerhalb einer Stufe gewinnt, wer bisher am wenigsten geschrieben hat
+  //   Frei:    spielt oder schreibt gerade kein laufendes Spiel
+  // =====================================================================
+  const entrantPlayers = (e) => (e.team_id
+    ? q('SELECT player_id FROM team_players WHERE team_id=?').all(e.team_id).map((r) => r.player_id)
+    : [e.player1_id, e.player2_id].filter(Boolean));
+
+  function busyPlayers(exceptGameId) {
+    const busy = new Set();
+    for (const g of q(`SELECT a1, a2, b1, b2, marker_id FROM games WHERE status='live' AND id<>?`).all(exceptGameId)) {
+      for (const p of [g.a1, g.a2, g.b1, g.b2, g.marker_id]) if (p) busy.add(p);
+    }
+    return busy;
+  }
+
+  const loserOf = (f) => (f.status !== 'finished' || f.winner_entrant_id == null ? null
+    : f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id);
+
+  /** Kandidaten-Stufen (erste nicht-leere Stufe mit freien Spielern gewinnt). */
+  function markerTiers(g, f, c) {
+    const ents = q('SELECT * FROM entrants WHERE competition_id=?').all(c.id);
+    const all = [...new Set(ents.flatMap(entrantPlayers))];
+    if (c.mode === 'team') {
+      const own = ents.filter((e) => e.id === f.entrant1_id || e.id === f.entrant2_id);
+      return [own.flatMap(entrantPlayers)];
+    }
+    if (f.stage === 'group') {
+      return [ents.filter((e) => e.group_no === f.group_no).flatMap(entrantPlayers), all];
+    }
+    if ((f.stage === 'ko' || f.stage === 'consolation') && f.round > 1) {
+      const prev = fixtureRows('WHERE f.competition_id=? AND f.stage=? AND f.round=?', c.id, f.stage, f.round - 1);
+      const feeders = new Set([f.src1, f.src2].filter((s) => s && s.startsWith('W:')).map((s) => Number(s.slice(2))));
+      const byId = new Map(ents.map((e) => [e.id, e]));
+      // Wer in dieser Runde schon schreibt, hat seine Pflicht erfüllt
+      const writing = new Set(q(`SELECT g.marker_id FROM games g JOIN fixtures x ON x.id=g.fixture_id
+        WHERE x.competition_id=? AND x.stage=? AND x.round=? AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, f.stage, f.round, g.id).map((r) => r.marker_id));
+      const losers = (list) => list.map(loserOf).filter(Boolean).flatMap((eid) => entrantPlayers(byId.get(eid))).filter((p) => !writing.has(p));
+      const stillIn = new Set(ents.flatMap(entrantPlayers));
+      for (const x of fixtureRows(`WHERE f.competition_id=? AND f.stage IN ('ko','consolation','group') AND f.status='finished'`, c.id)) {
+        const l = loserOf(x);
+        if (l && x.stage !== 'group') entrantPlayers(byId.get(l)).forEach((p) => stillIn.delete(p));
+      }
+      return [losers(prev.filter((x) => feeders.has(x.id))), losers(prev), [...stillIn], all];
+    }
+    return [all];
+  }
+
+  function markerCounts(compId, exceptGameId) {
+    const m = new Map();
+    for (const r of q(`SELECT g.marker_id AS p, COUNT(*) AS n FROM games g JOIN fixtures f ON f.id=g.fixture_id
+       WHERE f.competition_id=? AND g.marker_id IS NOT NULL AND g.id<>? GROUP BY g.marker_id`).all(compId, exceptGameId)) m.set(r.p, r.n);
+    return m;
+  }
+
+  /** Schreiber neu bestimmen (außer von Hand gesetzt). */
+  function assignMarker(gameId) {
+    const g = q('SELECT * FROM games WHERE id=?').get(gameId);
+    if (!g || !g.fixture_id || g.marker_locked || g.status === 'finished' || !g.a1 || !g.b1) return;
+    const f = getFx(g.fixture_id);
+    const c = getComp(f.competition_id);
+    const own = new Set([g.a1, g.a2, g.b1, g.b2].filter(Boolean));
+    const busy = busyPlayers(gameId);
+    const counts = markerCounts(c.id, gameId);
+    let pick = null;
+    for (const tier of markerTiers(g, f, c)) {
+      const cand = [...new Set(tier)].filter((p) => !own.has(p) && !busy.has(p));
+      if (!cand.length) continue;
+      cand.sort((x, y) => (counts.get(x) || 0) - (counts.get(y) || 0) || (x === g.marker_id ? -1 : y === g.marker_id ? 1 : 0) || x - y);
+      pick = cand[0];
+      break;
+    }
+    if (pick !== g.marker_id) {
+      q('UPDATE games SET marker_id=? WHERE id=?').run(pick, gameId);
+      events.emit('game', gameId);
+    }
+  }
+
+  /** Vor dem Start: Ist der Schreiber noch frei? Sonst neu einteilen. */
+  function ensureMarker(gameId) {
+    const g = q('SELECT * FROM games WHERE id=?').get(gameId);
+    if (!g || g.marker_locked || g.status === 'live' || g.status === 'finished') return;
+    if (!g.marker_id || busyPlayers(gameId).has(g.marker_id)) assignMarker(gameId);
+  }
+
+  /** Nach einem K.-o.-Ergebnis: noch nicht begonnene Spiele der Folgerunde neu einteilen. */
+  function replanRound(compId, stage, round) {
+    const ids = q(`SELECT g.id FROM games g JOIN fixtures f ON f.id=g.fixture_id
+      WHERE f.competition_id=? AND f.stage=? AND f.round=? AND g.status='pending' AND g.marker_locked=0 ORDER BY f.position`).all(compId, stage, round);
+    for (const { id } of ids) assignMarker(id);
+  }
+
+  /** Schreiber von Hand setzen (null = wieder automatisch). */
+  function setMarker(id, playerId) {
+    const g = getGame(id);
+    if (playerId) {
+      const pid = Number(playerId);
+      getPlayer(pid);
+      if (g.sides.flat().some((p) => p.id === pid)) throw userError('Ein Spieler kann sein eigenes Spiel nicht schreiben.');
+      q('UPDATE games SET marker_id=?, marker_locked=1 WHERE id=?').run(pid, id);
+    } else {
+      q('UPDATE games SET marker_id=NULL, marker_locked=0 WHERE id=?').run(id);
+      assignMarker(id);
+    }
+    emitGame(id);
+    return getGame(id);
   }
 
   /** Abhängige Begegnungen (Sieger/Verlierer) mit dem Ergebnis befüllen. */
@@ -488,7 +602,10 @@ function createService(db, emitter) {
     if (wasFinished && (!isFinished || changedWinner)) retract(f);
     q(`UPDATE fixtures SET status=?, score1=?, score2=?, legs1=?, legs2=?, points1=?, darts1=?, points2=?, darts2=?, winner_entrant_id=? WHERE id=?`)
       .run(status, score1, score2, sum('legs1'), sum('legs2'), sum('points1'), sum('darts1'), sum('points2'), sum('darts2'), winner, fxId);
-    if (isFinished && (!wasFinished || changedWinner)) propagate(getFx(fxId));
+    if (isFinished && (!wasFinished || changedWinner)) {
+      propagate(getFx(fxId));
+      if (f.stage === 'ko' || f.stage === 'consolation') replanRound(c.id, f.stage, f.round + 1);
+    }
     if (f.stage === 'group' && (wasFinished || isFinished)) syncGroupStage(c);
     updateCompetitionStatus(c.id);
   }
@@ -530,7 +647,7 @@ function createService(db, emitter) {
   // Spiele
   // =====================================================================
   function gameRows(where, ...params) {
-    const rows = q(`SELECT g.*, b.name AS board_name,
+    const rows = q(`SELECT g.*, b.name AS board_name, pm.name AS marker_name,
           pa1.name AS a1_name, pa2.name AS a2_name, pb1.name AS b1_name, pb2.name AS b2_name,
           f.competition_id, f.stage, f.group_no, f.round, f.position, f.entrant1_id, f.entrant2_id,
           f.score1 AS fx_score1, f.score2 AS fx_score2, f.legs1 AS fx_legs1, f.legs2 AS fx_legs2, f.status AS fx_status,
@@ -539,6 +656,7 @@ function createService(db, emitter) {
           (SELECT MAX(round) FROM fixtures x WHERE x.competition_id=f.competition_id AND x.stage=f.stage) AS stage_rounds
         FROM games g
         LEFT JOIN boards b ON b.id=g.board_id
+        LEFT JOIN players pm ON pm.id=g.marker_id
         LEFT JOIN players pa1 ON pa1.id=g.a1 LEFT JOIN players pa2 ON pa2.id=g.a2
         LEFT JOIN players pb1 ON pb1.id=g.b1 LEFT JOIN players pb2 ON pb2.id=g.b2
         LEFT JOIN fixtures f ON f.id=g.fixture_id
@@ -624,6 +742,7 @@ function createService(db, emitter) {
       throw conflict(`Dieses Spiel läuft bereits auf ${g.board_name}.`);
     }
     q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
+    if (boardId) ensureMarker(id);
     emitGame(id);
     events.emit('boards');
     return getGame(id);
@@ -646,6 +765,8 @@ function createService(db, emitter) {
     if (!b.every((p) => rb.has(p))) throw userError(`Spieler gehört nicht zu ${g.team2_name}.`);
     tx(db, () => {
       q(`UPDATE games SET a1=?, a2=?, b1=?, b2=?, status='pending' WHERE id=?`).run(a[0], a[1] ?? null, b[0], b[1] ?? null, id);
+      if (g.marker_locked && [...a, ...b].includes(g.marker_id)) q('UPDATE games SET marker_locked=0 WHERE id=?').run(id);
+      assignMarker(id);
       syncFixture(g.fixture_id);
     });
     emitGame(id);
@@ -666,6 +787,13 @@ function createService(db, emitter) {
        WHERE id=?`).run(status, st.players[0].legsWon, st.players[1].legsWon, st.finished ? st.winner : null,
       tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, visits.length, st.finished ? 1 : 0, id);
     if (g.fixture_id) syncFixture(g.fixture_id);
+    // Spiel beginnt: geplante Schreiber offener Spiele prüfen, die jetzt beschäftigt sind
+    if (status === 'live' && g.status !== 'live') {
+      const busy = busyPlayers(0);
+      for (const o of q(`SELECT id, marker_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(id)) {
+        if (!o.marker_id || busy.has(o.marker_id)) assignMarker(o.id);
+      }
+    }
   }
 
   function emitGame(id) {
@@ -688,6 +816,7 @@ function createService(db, emitter) {
       const g = getGame(id);
       if (g.status === 'waiting') throw userError(g.needs_lineup ? 'Bitte zuerst die Aufstellung eintragen.' : 'Dieses Spiel kann noch nicht gespielt werden.');
       if (input.base != null && Number(input.base) !== lastVisitId(g)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
+      if (!g.visits.length) ensureMarker(id);
       const v = buildVisit(g, g.state, input);
       q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, client_id) VALUES (?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, clientId);
       syncGame(id);
@@ -735,7 +864,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
-    listGames, getGame, createFriendly, setBoard, setLineup, addVisit, undoVisit, deleteGame,
+    listGames, getGame, createFriendly, setBoard, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
 }
 

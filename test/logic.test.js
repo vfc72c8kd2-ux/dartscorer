@@ -219,3 +219,68 @@ test('Boards: Spiel holen, laufendes Spiel nicht übernehmen', () => {
   svc.setBoard(g.id, b2, { force: true });
   assert.strictEqual(svc.listBoards().find((b) => b.id === b2).live.id, g.id);
 });
+
+test('Schreiber: Gruppe, fair verteilt, Ersatz wenn Gruppe beschäftigt', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const groupOf = new Map(comp.entrants.map((e) => [e.player1_id, e.group_no]));
+  const groupFx = comp.fixtures.filter((f) => f.stage === 'group');
+  for (const f of groupFx) {
+    const g = f.games[0];
+    assert.ok(g.marker_id, 'jedes Spiel hat einen Schreiber');
+    assert.ok(![g.a1, g.b1].includes(g.marker_id), 'Schreiber spielt nicht selbst');
+    assert.strictEqual(groupOf.get(g.marker_id), f.group_no, 'Schreiber aus derselben Gruppe');
+  }
+  // fair: in einer 4er-Gruppe mit 6 Spielen schreibt jeder 1–2 Mal
+  const counts = {};
+  groupFx.forEach((f) => { counts[f.games[0].marker_id] = (counts[f.games[0].marker_id] || 0) + 1; });
+  assert.ok(Object.values(counts).every((n) => n >= 1 && n <= 2), JSON.stringify(counts));
+
+  // Gruppe A komplett beschäftigt: zwei Spiele laufen → dritter Start bekommt Schreiber aus Gruppe B
+  const a = groupFx.filter((f) => f.group_no === 1);
+  const r1 = a.filter((f) => f.round === 1).map((f) => f.games[0]);
+  svc.addVisit(r1[0].id, { score: 60 });
+  svc.addVisit(r1[1].id, { score: 60 });
+  const busy = new Set([r1[0], r1[1]].flatMap((g) => [g.a1, g.b1]));
+  assert.strictEqual(busy.size, 4);
+  const other = a.find((f) => f.round === 2).games[0];
+  const g = svc.addVisit(other.id, { score: 60 });
+  assert.ok(!busy.has(g.marker_id), 'kein beschäftigter Spieler schreibt');
+  assert.strictEqual(groupOf.get(g.marker_id), 2, 'Ersatz aus der anderen Gruppe');
+});
+
+test('Schreiber: K.-o. – Verlierer schreiben die Folgerunde', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'KO', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+  r1.forEach((f) => assert.ok(f.games[0].marker_id && ![f.games[0].a1, f.games[0].b1].includes(f.games[0].marker_id)));
+  r1.forEach((f) => win(svc, f.games[0].id, 0));
+  comp = svc.getCompetition(c.id);
+  const losers = new Set(r1.map((f) => svc.getCompetition(c.id).fixtures.find((x) => x.id === f.id)).map((f) => (f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id))
+    .map((eid) => comp.entrants.find((e) => e.id === eid).player1_id));
+  const sf = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 2).map((f) => f.games[0]);
+  assert.strictEqual(sf.length, 2);
+  sf.forEach((g) => assert.ok(losers.has(g.marker_id), 'Halbfinale wird von einem Verlierer der 1. Runde geschrieben'));
+  assert.notStrictEqual(sf[0].marker_id, sf[1].marker_id, 'jeder Verlierer schreibt höchstens ein Spiel');
+});
+
+test('Schreiber: von Hand setzen und zurücksetzen', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C', 'D'].map(player);
+  const c = svc.saveCompetition({ name: 'L', kind: 'league', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const g = svc.startCompetition(c.id).fixtures[0].games[0];
+  assert.throws(() => svc.setMarker(g.id, g.a1), /eigenes Spiel/);
+  const free = ids.find((p) => ![g.a1, g.b1, g.marker_id].includes(p));
+  assert.strictEqual(svc.setMarker(g.id, free).marker_id, free);
+  assert.strictEqual(svc.getGame(g.id).marker_locked, 1);
+  const back = svc.setMarker(g.id, null);
+  assert.strictEqual(back.marker_locked, 0);
+  assert.ok(back.marker_id && ![g.a1, g.b1].includes(back.marker_id));
+});

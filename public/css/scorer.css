@@ -74,3 +74,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player .name .thr { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
 .s-player .name .oth { color: var(--muted); font-weight: 600; }
 .s-player .name .nm { min-width: 0; }
+
+.tile-foot .marker { color: var(--text); font-weight: 600; }
+.marker-top { font-size: .85rem; font-weight: 700; white-space: nowrap; padding: .2rem .55rem; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); }
