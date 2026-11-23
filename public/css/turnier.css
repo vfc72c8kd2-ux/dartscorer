@@ -75,3 +75,20 @@ dialog[open] { overscroll-behavior: contain; }
 .table-wrap table td, .table-wrap table th { padding-left: .45rem; padding-right: .45rem; }
 @media (max-width: 480px) { .tn-avg { align-items: flex-start; } }
 @media (max-width: 400px) { .tg { padding-left: .6rem; padding-right: .6rem; gap: .4rem; } .tg-side { font-size: .92rem; } }
+
+/* Statistik-Rangliste */
+.st-card { padding: .6rem; }
+.st-wrap { overflow-x: auto; }
+.st-table { border-collapse: separate; border-spacing: 0; white-space: nowrap; }
+.st-table th, .st-table td { padding: .55rem .6rem; }
+.st-table tbody tr:nth-child(even) td { background: var(--panel-2); }
+.st-fix { position: sticky; left: 0; background: var(--panel); z-index: 1; }
+.st-fix2 { left: 2.6rem; box-shadow: 1px 0 0 var(--line); }
+.st-table th.st-fix:first-child, .st-table td.st-fix:first-child { width: 2.6rem; min-width: 2.6rem; max-width: 2.6rem; }
+.st-sort { cursor: pointer; user-select: none; }
+.st-sort.on, .st-table td.on { color: var(--accent); }
+.st-table td.on { font-weight: 800; }
+
+/* Live-Knopf */
+.live-btn { display: inline-flex; align-items: center; gap: .35rem; background: var(--live); color: #fff !important; font-weight: 800; padding: .35rem .8rem; border-radius: 99px; }
+.live-btn:hover { filter: brightness(1.1); }

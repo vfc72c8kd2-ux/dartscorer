@@ -103,6 +103,9 @@ wie hier gearbeitet wird.
 - Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
   (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
 - Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
+- Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
+  Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.
+  Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „● Live“ öffnet `/live` in neuem Tab.
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 

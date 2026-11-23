@@ -108,6 +108,7 @@ function createApp(db) {
   app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
   app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));
+  app.get('/api/public/competitions/:id/stats', wrap((req) => svc.playerStats(id(req), String(req.query.phase || 'alle'))));
   app.get('/api/public/games/:id', wrap((req) => svc.gameDetail(id(req))));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });

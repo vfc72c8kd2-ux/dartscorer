@@ -10,7 +10,7 @@ let current = null; // () => Promise<Node> – aktuelle Ansicht für die Live-Ak
 
 const pub = (url) => fetch(url).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Fehler'); return r.json(); });
 const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
-const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', rekorde: 'Bestleistungen' };
+const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Bestleistungen' };
 
 window.addEventListener('hashchange', route);
 route();
@@ -55,13 +55,14 @@ async function viewCompetition(id, tab, sub) {
   const games = fx.flatMap((f) => f.games);
   const pts = games.reduce((n, g) => n + g.points1 + g.points2, 0);
   const darts = games.reduce((n, g) => n + g.darts1 + g.darts2, 0);
-  const tabs = ['spiele', c.format !== 'ko' && 'tabelle', c.format !== 'roundrobin' && 'ko', c.consolation && 'trost', 'rekorde'].filter(Boolean);
+  const tabs = ['spiele', c.format !== 'ko' && 'tabelle', c.format !== 'roundrobin' && 'ko', c.consolation && 'trost', 'statistik', 'rekorde'].filter(Boolean);
   if (!tabs.includes(tab)) tab = 'spiele';
   let body;
   if (tab === 'spiele') body = gamesTab(c, sub);
   else if (tab === 'tabelle') body = tablesTab(c);
   else if (tab === 'ko') body = bracketTab(c, 'ko');
   else if (tab === 'trost') body = bracketTab(c, 'consolation');
+  else if (tab === 'statistik') body = await statsTab(c, sub);
   else body = await recordsTab(c, sub);
   return h('div.stack',
     h('a', { href: '#/' }, '← Alle Turniere'),
@@ -155,6 +156,45 @@ function bracketTab(c, stage) {
       return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
         cell(f, 1), cell(f, 2));
     })))));
+}
+
+// ---------------- Statistik (Rangliste) ----------------
+const STAT_COLS = [
+  { key: 'average', label: 'Ø', fmt: (v) => v.toFixed(1).replace('.', ','), desc: true },
+  { key: 'games', label: 'Spiele', desc: true },
+  { key: 'won', label: 'Gew.', desc: true },
+  { key: 'count180', label: '180', desc: true },
+  { key: 'count171', label: '171+', desc: true },
+  { key: 'highFinish', label: 'High-Finish', fmt: (v) => v || '–', desc: true },
+  { key: 'bestLeg', label: 'Bestes Leg', fmt: (v) => v || '–', desc: false },
+  { key: 'first9', label: 'First 9', fmt: (v) => v.toFixed(1).replace('.', ','), desc: true },
+  { key: 'checkoutRate', label: 'Checkout', fmt: (v, r) => (r.attempts ? `${v.toFixed(1).replace('.', ',')} %` : '–'), desc: true },
+];
+let statSort = { key: 'average', desc: true };
+
+async function statsTab(c, phase) {
+  phase = ['gruppe', 'ko'].includes(phase) ? phase : 'alle';
+  const rows = await pub(`/api/public/competitions/${c.id}/stats?phase=${phase}`);
+  const col = STAT_COLS.find((x) => x.key === statSort.key) || STAT_COLS[0];
+  const val = (r) => (r[col.key] == null ? (statSort.desc ? -Infinity : Infinity) : r[col.key]);
+  const sorted = [...rows].sort((a, b) => (statSort.desc ? val(b) - val(a) : val(a) - val(b)) || b.average - a.average || a.name.localeCompare(b.name, 'de'));
+  const sortBy = (k) => {
+    const def = STAT_COLS.find((x) => x.key === k);
+    statSort = statSort.key === k ? { key: k, desc: !statSort.desc } : { key: k, desc: def.desc };
+    route();
+  };
+  const phases = [['alle', 'Alle Spiele'], c.format !== 'ko' && ['gruppe', c.format === 'roundrobin' ? 'Liga' : 'Gruppenphase'], c.format !== 'roundrobin' && ['ko', 'K.-o.']].filter(Boolean);
+  return h('div.stack',
+    phases.length > 1 && h('nav.tn-sub', phases.map(([k, l]) => h('a' + (k === phase ? '.on' : ''), { href: `#/c/${c.id}/statistik/${k}` }, l))),
+    rows.length ? h('div.card.st-card', h('div.st-wrap', h('table.st-table',
+      h('thead', h('tr', h('th.st-fix', 'Pl.'), h('th.st-fix.st-fix2', 'Spieler'),
+        STAT_COLS.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x.key), title: 'Sortieren' },
+          x.label, statSort.key === x.key ? (statSort.desc ? ' ▼' : ' ▲') : '')))),
+      h('tbody', sorted.map((r, i) => h('tr',
+        h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('strong', r.name)),
+        STAT_COLS.map((x) => h('td.r.num' + (statSort.key === x.key ? '.on' : ''), x.fmt ? x.fmt(r[x.key], r) : r[x.key]))))))),
+      h('p.muted', { style: 'font-size:.8rem;margin:.6rem 0 0' }, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Im Doppel zählen Aufnahmen für den Spieler, der geworfen hat.'))
+      : h('div.card.empty', 'Noch keine gespielten Spiele.'));
 }
 
 // ---------------- Bestleistungen ----------------

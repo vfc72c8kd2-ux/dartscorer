@@ -3,6 +3,7 @@
 const { tx } = require('./db');
 const { computeState, buildVisit, userError } = require('../shared/game');
 const S = require('./schedule');
+const Darts = require('../shared/darts');
 
 const STAGE_ORDER = { league: 0, group: 0, ko: 1, consolation: 2 };
 
@@ -1120,6 +1121,82 @@ function createService(db, emitter) {
     return out;
   }
 
+  /**
+   * Spielerstatistik eines Wettbewerbs (Rangliste). phase: 'alle' | 'gruppe' | 'ko'.
+   * Im Doppel zählen Aufnahmen für den Spieler, der geworfen hat; Spiele/Siege für beide Partner.
+   */
+  function playerStats(compId, phase = 'alle') {
+    const c = getComp(compId);
+    const stages = phase === 'gruppe' ? ['group', 'league'] : phase === 'ko' ? ['ko', 'consolation'] : ['group', 'league', 'ko', 'consolation'];
+    const games = q(`SELECT g.* FROM games g JOIN fixtures f ON f.id=g.fixture_id
+      WHERE f.competition_id=? AND f.stage IN (${stages.map(() => '?').join(',')}) AND g.status IN ('live','finished')`).all(compId, ...stages);
+    const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
+    const stats = new Map();
+    const get = (pid) => {
+      if (!stats.has(pid)) {
+        stats.set(pid, { player_id: pid, name: names.get(pid), games: 0, won: 0, legsWon: 0, legsLost: 0, points: 0, darts: 0,
+          f9Points: 0, f9Darts: 0, count180: 0, count171: 0, count140: 0, count100: 0, highFinish: 0, bestLeg: null, checkouts: 0, attempts: 0 });
+      }
+      return stats.get(pid);
+    };
+    for (const g of games) {
+      const sides = [[g.a1, g.a2].filter(Boolean), [g.b1, g.b2].filter(Boolean)];
+      if (g.status === 'finished') {
+        sides.forEach((s, i) => s.forEach((pid) => {
+          const st = get(pid);
+          st.games++;
+          if (g.winner_side === i) st.won++;
+          st.legsWon += i === 0 ? g.legs1 : g.legs2;
+          st.legsLost += i === 0 ? g.legs2 : g.legs1;
+        }));
+      }
+      const visits = q('SELECT * FROM visits WHERE game_id=? ORDER BY id').all(g.id);
+      const rem = new Map();
+      const count = new Map();
+      const legDarts = new Map();
+      for (const v of visits) {
+        if (v.bull) continue;
+        const key = `${v.leg}:${v.slot}`;
+        const before = rem.has(key) ? rem.get(key) : g.start_score;
+        const k = count.get(key) || 0;
+        count.set(key, k + 1);
+        legDarts.set(key, (legDarts.get(key) || 0) + v.darts);
+        const s = sides[v.slot];
+        const pid = s.length > 1 ? s[(k + v.leg - 1) % 2] : s[0];
+        const st = get(pid);
+        const pts = v.bust ? 0 : v.score;
+        rem.set(key, before - pts);
+        st.points += pts;
+        st.darts += v.darts;
+        // First 9: die ersten drei eigenen Aufnahmen des Spielers im Leg
+        const own = s.length > 1 ? Math.floor(k / 2) : k;
+        if (own < 3) { st.f9Points += pts; st.f9Darts += v.darts; }
+        if (pts >= 171) st.count171++;
+        if (pts === 180) st.count180++;
+        else if (pts >= 140) st.count140++;
+        else if (pts >= 100) st.count100++;
+        if (Darts.isCheckoutPossible(before, !!g.double_out)) st.attempts++;
+        if (!v.bust && before - pts === 0) {
+          st.checkouts++;
+          st.highFinish = Math.max(st.highFinish, pts);
+          const d = legDarts.get(key);
+          for (const p of s) { const ps = get(p); if (ps.bestLeg === null || d < ps.bestLeg) ps.bestLeg = d; }
+        }
+      }
+    }
+    const r1 = (n) => Math.round(n * 10) / 10;
+    return [...stats.values()]
+      .map((s) => ({
+        player_id: s.player_id, name: s.name, games: s.games, won: s.won, legsWon: s.legsWon, legsLost: s.legsLost,
+        average: s.darts ? r1((s.points / s.darts) * 3) : 0,
+        first9: s.f9Darts ? r1((s.f9Points / s.f9Darts) * 3) : 0,
+        count180: s.count180, count171: s.count171, count140: s.count140, count100: s.count100,
+        highFinish: s.highFinish, bestLeg: s.bestLeg, checkouts: s.checkouts, attempts: s.attempts,
+        checkoutRate: s.attempts ? r1((s.checkouts / s.attempts) * 100) : 0, darts: s.darts,
+      }))
+      .sort((a, b) => b.average - a.average || b.won - a.won || a.name.localeCompare(b.name, 'de'));
+  }
+
   function deleteGame(id) {
     const g = q('SELECT * FROM games WHERE id=?').get(id);
     if (!g) throw notFound('Spiel');
@@ -1133,7 +1210,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
-    gameDetail, publicCompetitions, publicCompetition, records, setBullFinish,
+    gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
 }

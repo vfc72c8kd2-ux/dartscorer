@@ -588,3 +588,28 @@ test('Bestleistungen und Spieldetails', () => {
   assert.strictEqual(svc.gameDetail(g2.id).legs[0].bullFinish, true, '170 geht nur über Bull');
   assert.ok(last);
 });
+
+test('Spielerstatistik (Rangliste)', () => {
+  const { svc, player } = setup();
+  const [a, b, c] = ['Anna', 'Bernd', 'Carla'].map(player);
+  const comp = svc.saveCompetition({ name: 'Cup', kind: 'league', start_score: 501, legs_to_win: 1 });
+  svc.setEntrants(comp.id, [a, b, c].map((p) => ({ player1_id: p })));
+  const fx = svc.startCompetition(comp.id).fixtures;
+  // Anna gewinnt beide Spiele mit 180, 180, 141 (9 Darts); Gegner werfen 60er
+  for (const f of fx.filter((x) => [x.games[0].a1, x.games[0].b1].includes(a))) {
+    const g = f.games[0];
+    const annaSide = g.a1 === a ? 0 : 1;
+    for (const s of [180, 180, 141]) {
+      if (svc.getGame(g.id).state.turn !== annaSide) svc.addVisit(g.id, { score: 60 });
+      svc.addVisit(g.id, { score: s });
+    }
+  }
+  const stats = svc.playerStats(comp.id);
+  const anna = stats[0];
+  assert.strictEqual(anna.name, 'Anna', 'Anna führt nach Average');
+  assert.strictEqual(anna.average, 167);
+  assert.deepStrictEqual([anna.games, anna.won, anna.count180, anna.count171, anna.highFinish, anna.bestLeg, anna.checkouts], [2, 2, 4, 4, 141, 9, 2]);
+  assert.strictEqual(anna.first9, 167);
+  assert.ok(stats.find((s) => s.name === 'Bernd').average === 60);
+  assert.strictEqual(svc.playerStats(comp.id, 'ko').length, 0, 'Liga hat keine K.-o.-Spiele');
+});
