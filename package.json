@@ -1,0 +1,16 @@
+{
+  "name": "dartscorer",
+  "version": "0.1.0",
+  "description": "Dart-Management: Spieler, Turniere, Ligen, Tablet-Scorer und Live-Ansicht",
+  "private": true,
+  "main": "server/index.js",
+  "engines": { "node": ">=22.5" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
