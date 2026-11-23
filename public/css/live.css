@@ -36,3 +36,8 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-foot b { display: block; color: var(--text); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .lc-foot .legs b { color: var(--warn); font-size: 1.05rem; }
 
+
+/* Checkout-Anzeige nach einem gewonnenen Leg */
+.lc-side.checked { border-color: var(--accent); background: #143d27; }
+.lc-check { text-align: center; font-size: 2.1rem; font-weight: 900; letter-spacing: .08em; color: var(--accent); line-height: 1.15; margin-top: .1rem; animation: checkPop .5s ease-out; }
+@keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }

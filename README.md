@@ -23,6 +23,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
   Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
+  Nach einem Checkout steht auf der Kachel 5 Sekunden lang **CHECK** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
 - **Offline-Puffer im Scorer** – bricht das WLAN weg, wird einfach weitergespielt; Eingaben werden
