@@ -122,24 +122,26 @@ function renderTV(changedId) {
   const games = [...live.values()].sort(boardSort);
   const head = h('div.tv-head',
     h('span.tv-brand', 'Dart Live'),
-    h('span.tv-count', games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`),
+    h('span.tv-count', [games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`,
+      nextUp.length ? `${nextUp.length} als Nächstes` : null].filter(Boolean).join(' · ')),
     h('span.tv-clock', new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
-  if (!games.length) {
-    root.replaceChildren(head, nextUp.length
-      ? h('div.tv-next-big', h('div.tv-next-title', 'Als Nächstes an den Boards'), h('div.nx-list', nextUp.map(nextItem)))
-      : h('div.tv-empty', 'Gerade läuft kein Spiel'));
+  // Laufende Spiele und nächste Begegnungen als gleich große Kacheln, nach Board sortiert
+  const nat = (a, b) => (a || '~').localeCompare(b || '~', 'de', { numeric: true });
+  const tiles = [
+    ...games.map((g) => ({ board: g.board_name, order: 0, el: () => card(g, g.id === changedId) })),
+    ...nextUp.map((n) => ({ board: n.board_name, order: 1, el: () => nextCard(n) })),
+  ].sort((a, b) => nat(a.board, b.board) || a.order - b.order);
+  if (!tiles.length) {
+    root.replaceChildren(head, h('div.tv-empty', 'Gerade läuft kein Spiel'));
     return;
   }
-  // Band „Als Nächstes“ unten: 4 Einträge je Zeile
-  const nxRows = Math.ceil(nextUp.length / 4);
-  const bandH = nxRows ? Math.round(window.innerHeight * (0.045 + nxRows * 0.105)) : 0;
   // Raster wählen, bei dem die Kacheln am größten werden (Kachel ideal ca. 2 : 1, die Spieler stehen nebeneinander)
   const W = window.innerWidth;
-  const H = window.innerHeight - Math.round(window.innerHeight * 0.06) - bandH;
+  const H = window.innerHeight - Math.round(window.innerHeight * 0.06);
   const gap = Math.round(window.innerHeight * 0.012);
   let best = null;
-  for (let cols = 1; cols <= games.length; cols++) {
-    const rows = Math.ceil(games.length / cols);
+  for (let cols = 1; cols <= tiles.length; cols++) {
+    const rows = Math.ceil(tiles.length / cols);
     const tw = (W - gap * (cols + 1)) / cols;
     const th = (H - gap * (rows + 1)) / rows;
     const size = Math.min(tw / 2, th);
@@ -152,12 +154,28 @@ function renderTV(changedId) {
   const half = best.tw / 2 - unit * 1.5;
   const rest = Math.max(24, Math.min(unit * 9, half / 2.3, best.th - unit * 13.2));
   const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
+  // Namen auf den „Nächstes Spiel“-Kacheln: so groß, wie Breite und Höhe es erlauben
+  const nextName = Math.max(14, Math.min(unit * 3.4, best.tw / 15, (best.th - unit * 9) / 3.4));
   const grid = h('div.tv-grid', {
-    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px`,
-  }, games.map((g) => card(g, g.id === changedId)));
-  grid.style.height = `${H}px`;
-  root.replaceChildren(head, grid, nxRows ? h('div.tv-next', { style: `height: ${bandH}px` },
-    h('div.tv-next-title', 'Als Nächstes'), h('div.nx-list', nextUp.map(nextItem))) : '');
+    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
+  }, tiles.map((t) => t.el()));
+  root.replaceChildren(head, grid);
+}
+
+/** TV: Kachel „Nächstes Spiel“ – so groß wie ein laufendes Spiel. */
+function nextCard(n) {
+  return h('div.lc.nt',
+    h('div.lc-head',
+      h('span.board', n.board_name),
+      h('span.bo', [n.competition_name || 'Freies Spiel', n.is_team && `${n.team1_name} – ${n.team2_name}`, n.label !== 'Freies Spiel' && n.label].filter(Boolean).join(' · ')),
+      h('span')),
+    h('div.nt-tag', n.after ? 'DANACH AN DIESEM BOARD' : 'NÄCHSTES SPIEL'),
+    h('div.nt-body',
+      h('div.nt-name', n.names[0]),
+      h('div.nt-vs', 'gegen'),
+      h('div.nt-name', n.names[1])),
+    n.marker_name ? h('div.lc-marker.nt-marker', '✎ Schreiber: ', h('b', n.marker_name)) : '',
+    h('div.nt-foot', n.after ? 'Nach dem laufenden Spiel bereithalten' : `Bitte an ${n.board_name}`));
 }
 
 if (TV) {

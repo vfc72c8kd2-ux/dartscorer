@@ -93,12 +93,11 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .nx-meta { display: flex; gap: .6rem; font-size: .82em; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .nx-marker { color: #bfdbfe; font-weight: 700; }
 .nx-label { overflow: hidden; text-overflow: ellipsis; }
-/* TV: Band unten bzw. groß, wenn nichts läuft */
-.tv-next { box-sizing: border-box; padding: 0 1.2vh 1.2vh; display: flex; flex-direction: column; font-size: 2.1vh; }
-.tv-next-title { font-weight: 800; color: var(--warn); text-transform: uppercase; letter-spacing: .08em; font-size: .8em; margin: .15em 0 .3em; }
-.tv-next .nx-list { flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1vh; }
-.tv-next .nx { padding: .3em .7em; display: flex; flex-direction: column; justify-content: center; }
-.tv-next-big { height: 94vh; box-sizing: border-box; padding: 4vh 4vw; display: flex; flex-direction: column; justify-content: center; font-size: 3.4vh; }
-.tv-next-big .tv-next-title { font-size: .9em; margin-bottom: 1em; }
-.tv-next-big .nx-list { grid-template-columns: repeat(auto-fit, minmax(38vw, 1fr)); gap: 2vh; }
-.tv-next-big .nx { padding: .6em 1em; }
+/* TV: Kachel „Nächstes Spiel“ */
+.tv .lc.nt { border: .12em solid var(--warn); }
+.tv .nt-tag { background: var(--warn); color: #1a1200; font-weight: 900; letter-spacing: .12em; text-align: center; font-size: 1.05em; padding: .25em; }
+.tv .nt-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1em; padding: .3em .8em; text-align: center; }
+.tv .nt-name { font-size: var(--next-name); font-weight: 900; line-height: 1.1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv .nt-vs { font-size: 1.1em; color: var(--muted); font-weight: 600; }
+.tv .nt-marker { font-size: 1.35em; padding: .3em .7em; }
+.tv .nt-foot { text-align: center; font-weight: 800; color: var(--warn); font-size: 1.1em; padding: .35em; background: var(--panel-2); }

@@ -88,7 +88,8 @@ wie hier gearbeitet wird.
 **Live-Ansicht**
 - Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
-  Streifen oben; im TV-Modus Band unten bzw. groß, wenn nichts läuft. Keine Ergebnisliste.
+  normale Live-Seite: Streifen oben; **TV-Modus: eigene Kacheln „NÄCHSTES SPIEL“ (orange) im selben Raster und genauso groß
+  wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
 - Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, 2 übereinander, 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
