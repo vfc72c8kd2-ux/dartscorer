@@ -109,6 +109,13 @@ function lineupForm(game, teams, onSaved, onCancel) {
   return form;
 }
 
+/** CSS-Klasse für einen Rest: 'co' = checkbar (grün), 'bogey' = nicht checkbar ≤ 170 (orange). */
+function restClass(remaining, doubleOut) {
+  if (typeof Darts === 'undefined' || !remaining) return '';
+  if (doubleOut && Darts.BOGEY_FINISHES.has(remaining)) return 'bogey';
+  return Darts.isCheckoutPossible(remaining, !!doubleOut) ? 'co' : '';
+}
+
 /** "Best of 5 Legs" */
 function bestOf(g) { return `Best of ${g.legs_to_win * 2 - 1} Legs`; }
 

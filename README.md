@@ -16,6 +16,9 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
   Checkout-Vorschläge, Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
+  Rest im Checkout-Bereich **grün**, Bogey-Zahlen (159, 162, 163, 165, 166, 168, 169) **orange** – auch in der Live-Ansicht.
+  Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
+  (kurz tippen = normale Ziffer).
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
   Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach

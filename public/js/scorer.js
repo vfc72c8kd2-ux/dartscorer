@@ -307,7 +307,7 @@ function renderMatch() {
       h('div.row.spread',
         h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
         h('div.legs', h('small', 'Legs'), p.legsWon)),
-      h('div.rest', p.remaining),
+      h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
       h('div.meta',
         h('span', 'Ø ', h('b', fmtAvg(p.average))),
         h('span', 'Darts ', h('b', p.dartsInLeg)),
@@ -320,6 +320,9 @@ function renderMatch() {
 
   const display = h('div.s-display', h('span.hint', `${currentThrowerName()} wirft`), h('span.val', input || '0'));
   const key = (label, fn, cls = '') => h('button.key' + cls, { onclick: fn }, label);
+  // Checkout-Bereich: Tasten 1–3 grün (nur mögliche Dart-Anzahlen); gedrückt halten = gecheckt mit n Darts
+  const rem = st.players[st.turn].remaining;
+  const coMin = Darts.isCheckoutPossible(rem, !!match.double_out) ? Darts.minCheckoutDarts(rem, !!match.double_out) : 99;
 
   root.replaceChildren(
     topBar(title, match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`), h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
@@ -333,7 +336,7 @@ function renderMatch() {
       ),
       h('div.s-pad',
         display,
-        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => key(n, () => typeDigit(n))),
+        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (n <= 3 && n >= coMin ? checkoutKey(n) : key(n, () => typeDigit(n)))),
         key('⌫', backspace, '.alt'),
         key(0, () => typeDigit(0)),
         key('OK', () => submit(Number(input || 0)), '.ok'),
@@ -363,6 +366,47 @@ function enterRemaining() {
   const rest = Number(input);
   const remaining = match.state.players[match.state.turn].remaining;
   submit(remaining - rest);
+}
+
+const HOLD_MS = 450;
+
+/** Ziffern-Taste, die beim Gedrückthalten einen Checkout mit n Darts einträgt. */
+function checkoutKey(n) {
+  let timer = null;
+  let held = false;
+  const btn = h('button.key.co-key', { title: `Gedrückt halten: gecheckt mit ${n} Dart${n > 1 ? 's' : ''}` },
+    h('span', n), h('small', `halten: Check`));
+  const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    held = false;
+    btn.classList.add('holding');
+    timer = setTimeout(() => {
+      held = true;
+      btn.classList.remove('holding');
+      if (navigator.vibrate) navigator.vibrate(40);
+      checkout(n);
+    }, HOLD_MS);
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, cancel));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.addEventListener('click', (e) => {
+    if (held) { e.preventDefault(); held = false; return; } // war ein Halten, kein Tippen
+    typeDigit(n);
+  });
+  return btn;
+}
+
+/** Checkout mit n Darts: Rest wird als Aufnahme eingetragen. */
+function checkout(n) {
+  if (!match || match.state.finished) return;
+  const remaining = match.state.players[match.state.turn].remaining;
+  let v;
+  try { v = Game.buildVisit(match, match.state, { score: remaining, darts: n }); } catch (e) { toast(e.message); return; }
+  if (v.bust) { toast('Kein gültiger Checkout.'); return; }
+  input = '';
+  toast(`Gecheckt: ${remaining} mit ${n} Dart${n > 1 ? 's' : ''}`, true);
+  Outbox.addVisit(gameId, remaining, n);
 }
 
 async function submit(score) {

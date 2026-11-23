@@ -18,7 +18,7 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player .meta b { color: var(--text); font-variant-numeric: tabular-nums; }
 .s-player .legs { font-size: 1.6rem; font-weight: 800; color: var(--warn); font-variant-numeric: tabular-nums; }
 .s-player .legs small { font-size: .7rem; color: var(--muted); font-weight: 600; margin-right: .3rem; text-transform: uppercase; }
-.s-player .checkout { margin-top: .4rem; font-weight: 700; color: var(--warn); min-height: 1.4em; letter-spacing: .03em; }
+.s-player .checkout { margin-top: .4rem; font-weight: 700; color: var(--accent); min-height: 1.4em; letter-spacing: .03em; }
 .s-player .history { display: flex; gap: .35rem; margin-top: .4rem; flex-wrap: wrap; min-height: 1.6em; }
 .s-player .history span { background: var(--panel-2); padding: .05rem .45rem; border-radius: 6px; font-size: .85rem; font-variant-numeric: tabular-nums; color: var(--muted); }
 .s-player .history span.bust { color: var(--danger); text-decoration: line-through; }
@@ -77,3 +77,10 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 
 .tile-foot .marker { color: var(--text); font-weight: 600; }
 .marker-top { font-size: .85rem; font-weight: 700; white-space: nowrap; padding: .2rem .55rem; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); }
+
+/* Checkout-Tasten 1–3 */
+.key.co-key { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; background: #143d27; border-color: var(--accent); color: var(--accent);
+  position: relative; overflow: hidden; -webkit-touch-callout: none; user-select: none; touch-action: manipulation; }
+.key.co-key small { font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .8; }
+.key.co-key::before { content: ""; position: absolute; inset: 0; background: var(--accent); opacity: .35; transform: scaleX(0); transform-origin: left; }
+.key.co-key.holding::before { transform: scaleX(1); transition: transform 450ms linear; }

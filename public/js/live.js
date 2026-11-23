@@ -69,9 +69,10 @@ function card(g, flash) {
     const last = lastOf(i);
     const lastEl = h('span.last' + (last && last.bust ? '.bust' : ''), last ? last.score : '');
     const dot = turn ? h('span.dot', { title: 'am Wurf' }) : h('span');
+    const rest = h('span.rest', { class: restClass(p.remaining, g.double_out) }, p.remaining);
     return h('div.lc-side' + (i ? '.b' : '.a') + (turn ? '.turn' : ''),
       h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn)),
-      h('div.lc-score', i === 0 ? [lastEl, h('span.rest', p.remaining), dot] : [dot, h('span.rest', p.remaining), lastEl]),
+      h('div.lc-score', i === 0 ? [lastEl, rest, dot] : [dot, rest, lastEl]),
       h('div.lc-co', turn && p.suggestion ? p.suggestion.join(' ') : ''),
     );
   };

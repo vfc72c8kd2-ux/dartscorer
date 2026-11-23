@@ -31,7 +31,7 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-score .last.bust { color: var(--danger); text-decoration: line-through; }
 .lc-side.b .lc-score .last { text-align: right; }
 .lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text); justify-self: center; }
-.lc-co { text-align: center; font-size: .75rem; font-weight: 700; color: var(--warn); min-height: 1.1em; letter-spacing: .02em; }
+.lc-co { text-align: center; font-size: .75rem; font-weight: 700; color: var(--accent); min-height: 1.1em; letter-spacing: .02em; }
 .lc-foot { display: grid; grid-template-columns: repeat(6, 1fr); background: var(--panel-2); padding: .3rem .2rem; font-size: .72rem; text-align: center; color: var(--muted); }
 .lc-foot b { display: block; color: var(--text); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .lc-foot .legs b { color: var(--warn); font-size: 1.05rem; }
