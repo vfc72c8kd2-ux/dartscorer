@@ -394,3 +394,33 @@ test('Gruppenphase: 4 Gruppen auf 3 Boards werden gleichmäßig abgearbeitet', (
   assert.ok(Math.max(...finishes) - Math.min(...finishes) <= 3, `Gruppenenden: ${JSON.stringify(lastFinish)}`);
   assert.ok(svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'ko' && f.round === 1).every((f) => f.status === 'pending'));
 });
+
+test('Legs je Gruppengröße: 3er-Gruppe Best of 5, 4er-Gruppe Best of 3', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 11 }, (_, i) => player('P' + i)); // 3 Gruppen: 4/4/3
+  const c = svc.saveCompetition({ name: 'Legs', format: 'groups_ko', groups_count: 3, qualifiers: 2, legs_to_win: 2, ko_legs_to_win: 3 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const comp = svc.startCompetition(c.id, { group_legs: { 3: 3, 4: 2 } });
+  assert.deepStrictEqual(comp.group_legs, { 3: 3, 4: 2 });
+  for (const grp of comp.groups) {
+    const size = comp.entrants.filter((e) => e.group_no === grp.group_no).length;
+    const legs = comp.fixtures.filter((f) => f.stage === 'group' && f.group_no === grp.group_no).map((f) => f.games[0].legs_to_win);
+    assert.ok(legs.every((l) => l === (size === 3 ? 3 : 2)), `${size}er-Gruppe: ${legs}`);
+  }
+  // Gruppen durchspielen → K.-o.-Spiele haben die K.-o.-Legs (Best of 5)
+  comp.fixtures.filter((f) => f.stage === 'group').forEach((f) => win(svc, f.games[0].id, 0));
+  const koGames = svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'ko').flatMap((f) => f.games);
+  assert.ok(koGames.length > 0);
+  assert.ok(koGames.every((x) => x.legs_to_win === 3));
+});
+
+test('K.-o. nach Gruppen: erste Runde ohne Paarungen aus derselben Gruppe', () => {
+  for (const [groups, q] of [[2, 2], [3, 2], [4, 2], [3, 3], [5, 2], [6, 2], [4, 3], [8, 2]]) {
+    const slots = [];
+    for (let r = 1; r <= q; r++) for (let g = 1; g <= groups; g++) slots.push(`G:${g}:${r}`);
+    const { pairs } = schedule.knockoutPairs(slots);
+    const grp = (s) => (s === 'BYE' ? null : s.split(':')[1]);
+    for (const [a, b] of pairs) assert.ok(grp(a) === null || grp(a) !== grp(b), `${groups} Gruppen × ${q}: ${a} vs ${b}`);
+    assert.strictEqual(pairs.flat().filter((s) => s !== 'BYE').length, slots.length);
+  }
+});

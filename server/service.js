@@ -176,7 +176,7 @@ function createService(db, emitter) {
       placeholder2: placeholder(f.src2, byId),
       games: games.filter((g) => g.fixture_id === f.id),
     }));
-    const result = { ...c, entrants, fixtures, rounds: roundsByStage(id) };
+    const result = { ...c, group_legs: parseGroupLegs(c.group_legs), entrants, fixtures, rounds: roundsByStage(id) };
     if (c.format === 'roundrobin') result.standings = S.standings(entrants, fixtures.filter((f) => f.stage === 'league'));
     if (c.format === 'groups_ko') result.groups = groupTables(c, entrants, fixtures);
     return result;
@@ -289,7 +289,15 @@ function createService(db, emitter) {
     events.emit('competition', id);
   }
 
-  function startCompetition(id, { shuffle = false } = {}) {
+  function startCompetition(id, { shuffle = false, group_legs: groupLegs } = {}) {
+    if (groupLegs && typeof groupLegs === 'object') {
+      const clean = {};
+      for (const [size, legs] of Object.entries(groupLegs)) {
+        const sz = parseInt(size, 10);
+        if (sz >= 2 && sz <= 64) clean[sz] = intIn(legs, 1, 21, null);
+      }
+      q('UPDATE competitions SET group_legs=? WHERE id=? AND status=?').run(JSON.stringify(clean), id, 'draft');
+    }
     const c = getComp(id);
     if (c.status !== 'draft') throw userError('Wettbewerb wurde bereits gestartet.');
     let ents = entrantRows(id);
@@ -405,7 +413,13 @@ function createService(db, emitter) {
     const c = getComp(f.competition_id);
     const e1 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant1_id);
     const e2 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant2_id);
-    const legs = f.stage === 'ko' || f.stage === 'consolation' ? c.ko_legs_to_win : c.legs_to_win;
+    let legs = f.stage === 'ko' || f.stage === 'consolation' ? c.ko_legs_to_win : c.legs_to_win;
+    if (f.stage === 'group') {
+      // Legs je Gruppengröße (z. B. 3er-Gruppe Best of 5, 4er-Gruppe Best of 3)
+      const size = q('SELECT COUNT(*) AS n FROM entrants WHERE competition_id=? AND group_no=?').get(c.id, f.group_no).n;
+      const byGroup = parseGroupLegs(c.group_legs);
+      if (byGroup[size]) legs = byGroup[size];
+    }
     const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out)
                    VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
     if (c.mode === 'team') {
@@ -748,11 +762,11 @@ function createService(db, emitter) {
     let extra = '';
     if (board) { extra = ' AND g.board_id=?'; params.push(Number(board)); }
     const rows = gameRows(`WHERE g.status IN (${ph})${extra}`, ...params);
-    // Gruppenphase gleichmäßig: zuerst die Gruppe mit den meisten offenen Spielen,
+    // Gruppenphase gleichmäßig: zuerst die Gruppe mit der meisten offenen Spielzeit (Spiele × Legs),
     // bei Gleichstand die mit weniger laufenden Spielen – so werden alle Gruppen gleichzeitig fertig
     const load = new Map();
     for (const r of q(`SELECT f.competition_id AS c, f.group_no AS g,
-        SUM(CASE WHEN x.status IN ('pending','waiting') THEN 1 ELSE 0 END) AS open,
+        SUM(CASE WHEN x.status IN ('pending','waiting') THEN x.legs_to_win ELSE 0 END) AS open,
         SUM(CASE WHEN x.status='live' THEN 1 ELSE 0 END) AS live
       FROM games x JOIN fixtures f ON f.id=x.fixture_id WHERE f.stage='group' GROUP BY f.competition_id, f.group_no`).all()) {
       load.set(`${r.c}:${r.g}`, r);
@@ -937,6 +951,11 @@ function createService(db, emitter) {
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
+}
+
+function parseGroupLegs(v) {
+  if (!v) return {};
+  try { const o = typeof v === 'string' ? JSON.parse(v) : v; return o && typeof o === 'object' ? o : {}; } catch { return {}; }
 }
 
 function groupLetter(n) { return String.fromCharCode(64 + n); }

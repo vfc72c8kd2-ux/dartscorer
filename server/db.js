@@ -65,6 +65,7 @@ function openDb(file) {
       ko_legs_to_win INTEGER NOT NULL DEFAULT 3,
       double_out     INTEGER NOT NULL DEFAULT 1,
       game_schema    TEXT NOT NULL DEFAULT 'EEEEDDEEEE',
+      group_legs     TEXT,
       date           TEXT,
       location       TEXT,
       status         TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','running','finished')),
@@ -172,6 +173,8 @@ function openDb(file) {
   // Nachträglich hinzugekommene Spalten
   const gameCols = db.prepare('PRAGMA table_info(games)').all().map((c) => c.name);
   if (!gameCols.includes('marker_id')) db.exec('ALTER TABLE games ADD COLUMN marker_id INTEGER REFERENCES players(id) ON DELETE SET NULL');
+  const compCols = db.prepare('PRAGMA table_info(competitions)').all().map((c) => c.name);
+  if (!compCols.includes('group_legs')) db.exec('ALTER TABLE competitions ADD COLUMN group_legs TEXT');
   if (!gameCols.includes('starter')) db.exec('ALTER TABLE games ADD COLUMN starter INTEGER NOT NULL DEFAULT 0');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

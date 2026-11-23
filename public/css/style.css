@@ -115,10 +115,8 @@ dialog::backdrop { background: #000a; }
 tr.qual td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 details > summary { cursor: pointer; color: var(--muted); font-weight: 600; margin-top: .6rem; }
 .seed-list { margin: 0; padding-left: 1.6rem; }
-.seed-list li { padding: .2rem 0; }
-.seed-list li > * { vertical-align: middle; }
-.seed-list li { display: list-item; }
-.seed-list li span:first-child { display: inline-block; min-width: 60%; }
+.seed-list li { padding: .15rem 0; }
+.seed-list li > .seed-row { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
 table.report td.win { color: var(--accent); font-weight: 700; }
 dialog.wide { width: min(860px, 94vw); }
 .group-grid > .card + .card, .board-grid > * + * { margin-top: 0; }

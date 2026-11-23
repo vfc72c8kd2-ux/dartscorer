@@ -42,6 +42,8 @@ render();
 let refreshTimer = null;
 function softRefresh() {
   if (dialog.open || document.activeElement?.matches('input, select, textarea')) return;
+  // Teilnehmer-Auswahl im Entwurf nicht neu laden – sonst gehen schnelle Klicks verloren
+  if (app.querySelector('.seed-list')) return;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(async () => {
     if (!currentView || dialog.open) return;
@@ -407,11 +409,26 @@ async function deleteCompetition(c) {
   try { await api('DELETE', `/api/competitions/${c.id}`); location.hash = '#/competitions'; } catch (e) { toast(e.message); }
 }
 
+function groupBestOf(c, groupNo) {
+  const g = c.fixtures.find((f) => f.stage === 'group' && f.group_no === groupNo && f.games.length);
+  return g ? `Best of ${g.games[0].legs_to_win * 2 - 1}` : '';
+}
+
+/** „3er-Gruppe Bo5, 4er-Gruppe Bo3“ bzw. „Gruppe Bo5“ */
+function groupLegsLabel(c) {
+  const sizes = [...new Set(c.entrants.map((e) => e.group_no).filter(Boolean))]
+    .map((g) => c.entrants.filter((e) => e.group_no === g).length);
+  const uniq = [...new Set(sizes)].sort((a, b) => a - b);
+  const legsFor = (size) => (c.group_legs && c.group_legs[size]) || c.legs_to_win;
+  if (uniq.length < 2 && !(uniq[0] && c.group_legs && c.group_legs[uniq[0]])) return `Gruppe Bo${c.legs_to_win * 2 - 1}`;
+  return uniq.map((s) => `${s}er-Gruppe Bo${legsFor(s) * 2 - 1}`).join(', ');
+}
+
 async function viewCompetition(id) {
   const [c, boards] = await Promise.all([api('GET', `/api/competitions/${id}`), api('GET', '/api/boards')]);
   const settings = [MODE[c.mode], FORMAT[c.format], c.start_score, c.double_out ? 'Double Out' : 'Single Out',
     c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? `Best of ${c.ko_legs_to_win * 2 - 1}`
-      : `Gruppe Bo${c.legs_to_win * 2 - 1} / K.-o. Bo${c.ko_legs_to_win * 2 - 1}`,
+      : `${groupLegsLabel(c)} / K.-o. Bo${c.ko_legs_to_win * 2 - 1}`,
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
     c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
@@ -446,7 +463,9 @@ async function viewCompetition(id) {
   if (c.format === 'groups_ko') {
     body.push(h('h2', { style: 'margin:1rem 0 0' }, 'Gruppenphase'));
     body.push(h('div.group-grid', c.groups.map((g) => h('div.card',
-      h('div.row.spread', h('h2', { style: 'margin:0' }, g.name), g.complete && h('span.badge.finished', 'abgeschlossen')),
+      h('div.row.spread', h('h2', { style: 'margin:0' }, g.name,
+        h('span.muted', { style: 'font-size:.85rem;font-weight:600;margin-left:.5rem' }, groupBestOf(c, g.group_no))),
+        g.complete && h('span.badge.finished', 'abgeschlossen')),
       standingsTable(g.standings, c, c.qualifiers),
       h('details', { 'data-key': `g${g.group_no}` }, h('summary', 'Spiele'),
         h('div.matches', { style: 'margin-top:.5rem' }, c.fixtures.filter((f) => f.stage === 'group' && f.group_no === g.group_no).map((f) => fixtureRow(f, ctx))))))));
@@ -467,15 +486,42 @@ async function entrantsEditor(c) {
     : [e.player1_id, e.player2_id].filter(Boolean).map((pid) => players.find((p) => p.id === pid)?.name).join(' / '));
   const listEl = h('ol.seed-list');
   const counter = h('span.muted');
-  const save = async () => {
-    try { await api('PUT', `/api/competitions/${c.id}/entrants`, { entrants: list }); } catch (e) { toast(e.message); }
+  // Speichern strikt nacheinander, damit ein älterer Stand nie einen neueren überschreibt
+  let saving = Promise.resolve();
+  const save = () => {
+    const snapshot = list.map((e) => ({ ...e }));
+    saving = saving.then(() => api('PUT', `/api/competitions/${c.id}/entrants`, { entrants: snapshot })).catch((e) => toast(e.message));
+    return saving;
+  };
+  // Legs je Gruppengröße (nur Gruppen + K.-o.)
+  const groupLegs = { ...(c.group_legs || {}) };
+  const groupLegsBox = h('div.group-legs');
+  const renderGroupLegs = () => {
+    if (c.format !== 'groups_ko') return;
+    const n = list.length;
+    const G = c.groups_count;
+    if (n < G * 2) { groupLegsBox.replaceChildren(h('p.muted', { style: 'font-size:.85rem' }, `Für ${G} Gruppen werden mindestens ${G * 2} Teilnehmer benötigt.`)); return; }
+    const base = Math.floor(n / G);
+    const extra = n % G;
+    const sizes = [[base + 1, extra], [base, G - extra]].filter(([, k]) => k > 0);
+    groupLegsBox.replaceChildren(
+      h('div.muted', { style: 'font-size:.85rem;margin-bottom:.4rem' }, `Gruppen: ${sizes.map(([s, k]) => `${k} × ${s}er`).join(', ')}`),
+      ...sizes.map(([size]) => {
+        const cur = groupLegs[size] || c.legs_to_win;
+        return h('label.row', { style: 'gap:.6rem;margin:.25rem 0;color:var(--text);font-size:.95rem' },
+          h('span', { style: 'min-width:5.5rem' }, `${size}er-Gruppe`),
+          h('select', { style: 'width:auto', onchange: (e) => { groupLegs[size] = Number(e.target.value); } },
+            [1, 2, 3, 4, 5, 6, 7].map((l) => h('option', { value: l, selected: l === cur }, `Best of ${l * 2 - 1}`))));
+      }),
+    );
   };
   const refresh = () => {
-    listEl.replaceChildren(...list.map((e, i) => h('li',
+    renderGroupLegs();
+    listEl.replaceChildren(...list.map((e, i) => h('li', h('div.seed-row',
       h('span', nameOf(e)),
-      h('span.row', { style: 'gap:.2rem' },
+      h('span.row', { style: 'gap:.2rem;flex-wrap:nowrap' },
         h('button.small', { type: 'button', disabled: i === 0, title: 'nach oben', onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; refresh(); save(); } }, '↑'),
-        h('button.small.danger', { type: 'button', title: 'entfernen', onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×')))));
+        h('button.small.danger', { type: 'button', title: 'entfernen', onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×'))))));
     counter.textContent = `${list.length} Teilnehmer`;
   };
 
@@ -526,13 +572,16 @@ async function entrantsEditor(c) {
       h('h2', 'Setzliste'),
       h('p.muted', { style: 'font-size:.85rem' }, hint),
       listEl,
+      c.format === 'groups_ko' && h('div', h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:1rem 0' }),
+        h('h3', { style: 'margin-bottom:.4rem' }, 'Legs in der Gruppenphase'), groupLegsBox),
       h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:1rem 0' }),
       c.format !== 'roundrobin' ? h('label.check', shuffle, 'Zufällig auslosen statt Setzliste') : h('label.check', shuffle, 'Spielplan zufällig mischen'),
       h('button.primary', {
         style: 'width:100%;margin-top:.8rem',
         onclick: async () => {
           try {
-            await api('POST', `/api/competitions/${c.id}/start`, { shuffle: shuffle.checked });
+            await saving;
+            await api('POST', `/api/competitions/${c.id}/start`, { shuffle: shuffle.checked, group_legs: c.format === 'groups_ko' ? groupLegs : undefined });
             toast('Spielplan erstellt', true);
             render();
           } catch (e) { toast(e.message); }

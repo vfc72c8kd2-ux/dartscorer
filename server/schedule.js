@@ -28,7 +28,29 @@ function knockoutPairs(slots) {
   for (let p = 0; p < size / 2; p++) {
     pairs.push([slots[order[2 * p] - 1] ?? 'BYE', slots[order[2 * p + 1] - 1] ?? 'BYE']);
   }
+  avoidSameGroup(pairs);
   return { size, rounds: Math.log2(size), pairs };
+}
+
+/**
+ * Gruppenplätze ('G:<gruppe>:<platz>'): In der ersten K.-o.-Runde sollen sich keine zwei
+ * Teilnehmer derselben Gruppe treffen. Betroffene Paarungen tauschen ihren zweiten Platz
+ * mit einer anderen Paarung (Freilose bleiben, wo sie sind).
+ */
+function avoidSameGroup(pairs) {
+  const grp = (s) => (typeof s === 'string' && s.startsWith('G:') ? s.split(':')[1] : null);
+  const clash = (a, b) => grp(a) !== null && grp(a) === grp(b);
+  for (let i = 0; i < pairs.length; i++) {
+    if (!clash(pairs[i][0], pairs[i][1])) continue;
+    for (let j = 0; j < pairs.length; j++) {
+      if (j === i || pairs[j][1] === 'BYE' || pairs[j][0] === 'BYE') continue;
+      if (!clash(pairs[i][0], pairs[j][1]) && !clash(pairs[j][0], pairs[i][1])) {
+        [pairs[i][1], pairs[j][1]] = [pairs[j][1], pairs[i][1]];
+        break;
+      }
+    }
+  }
+  return pairs;
 }
 
 /** Jeder gegen jeden (Kreismethode). Liefert [{ round, a, b }]. */
