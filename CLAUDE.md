@@ -1,0 +1,90 @@
+# CLAUDE.md – Dart Manager
+
+Dart-Management-Software für einen Verein: Turniere, Ligen, Tablet-Scorer pro Board, Live-Ansicht.
+Betrieb später auf einem Raspberry Pi im Vereinsheim (lokales WLAN, mehrere Boards mit je einem Tablet).
+Funktionsübersicht und Bedienung: `README.md`. Diese Datei hält fest, was **entschieden** wurde und
+wie hier gearbeitet wird.
+
+## Arbeitsweise
+
+- **Sprache:** Mit dem Nutzer Deutsch, einfach und ohne Fachjargon (der Nutzer ist kein Entwickler und arbeitet oft am Handy).
+  Die gesamte Oberfläche, Fehlermeldungen, Kommentare, Commit-Messages und das README sind auf **Deutsch**.
+- **Tests:** `npm test` (Node-Testrunner, ~25 Tests). Vor jedem Commit ausführen; neue Regeln bekommen einen Test.
+  Wo möglich eine Gegenprobe machen (Regel abschalten → Test muss scheitern).
+- **Im Browser prüfen:** Server starten (`PORT=3123 DB_FILE=<scratch>/t.db ADMIN_PASSWORD=… npm start`) und mit
+  Playwright durchklicken; Screenshots dem Nutzer schicken. Bei Oberflächen-Änderungen immer ansehen, nicht nur testen.
+- **README** bei neuen Funktionen/Regeln mitpflegen.
+- **Git:** Entwicklung auf dem Branch des offenen PRs (#1: `claude/pensive-tesla-93hmoc`), solange er nicht gemergt ist;
+  danach neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
+- **Design bleibt wie es ist** (dunkles Theme, `public/css/style.css`). Drei modernere Entwürfe wurden gezeigt und
+  abgelehnt – kein Redesign ohne ausdrücklichen Wunsch; nur gezielte Einzelverbesserungen.
+
+## Technik
+
+- Node.js ≥ 22.5, Express, SQLite über das eingebaute **`node:sqlite`** (keine nativen Module → läuft auf dem Pi ohne Kompilieren).
+- Frontend: **Vanilla JS ohne Build-Schritt**, kleiner Helfer `h()` in `public/js/common.js`.
+  Achtung: `h()` kennt nur `tag.klasse`, **kein `#id`** (id als Attribut übergeben); `replaceChildren()` nie ein Array oder `false` übergeben.
+- Echtzeit über Server-Sent Events (`/api/live/stream`), Events werden erst nach der Transaktion verschickt.
+- Keine weiteren Abhängigkeiten ohne guten Grund.
+
+| Pfad | Inhalt |
+|---|---|
+| `shared/darts.js` | Dart-Regeln: gültige Aufnahmen, Checkout-Wege, Bogey-Zahlen (Server **und** Browser) |
+| `shared/game.js` | X01-Spielstand wird immer komplett aus den Aufnahmen berechnet (Server und Tablet offline) |
+| `server/db.js` | Schema + Migrationen (neue Spalten per `ALTER TABLE … ADD COLUMN`, nie Daten verwerfen) |
+| `server/service.js` | Fachlogik: Wettbewerbe, Begegnungen, Spiele, Turnierablauf, Schreiber, Boards |
+| `server/schedule.js` | Reine Planung: K.-o.-Paarungen, Jeder-gegen-jeden, Gruppen, Tabellen |
+| `server/auth.js` | Benutzer, Rollen, Sitzungen, CSRF (`X-DM: 1` bei ändernden Anfragen) |
+| `server/app.js` | API-Routen und Seiten |
+| `public/js/admin.js` | Verwaltung · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
+| `deploy/` | Raspberry-Pi-Installation, Update, Sicherung |
+
+**Datenmodell:** `competitions` → `entrants` (Spieler / Doppelpaar / Mannschaft) → `fixtures` (Begegnung) → `games`
+(Einzel/Doppel; Mannschaftsbegegnung = mehrere Spiele) → `visits` (Aufnahmen). Offene Plätze in Folgerunden über
+`src1/src2`: `W:<id>` Sieger, `L:<id>` Verlierer, `G:<gruppe>:<platz>`, `BYE`. Weiterleitung und Rücknahme
+(Undo) laufen über diese Quellen; Korrektur ist gesperrt, sobald die Folgebegegnung begonnen hat.
+
+## Fachliche Entscheidungen (nicht ohne Rückfrage ändern)
+
+**Turniere**
+- **Keine Setzliste.** Teilnehmer werden nur ausgewählt (Liste alphabetisch); Gruppen und K.-o.-Paarungen werden beim Start **immer ausgelost**.
+- Formate: K.-o., Jeder gegen jeden, Gruppenphase + K.-o.; jeweils optional Trostrunde
+  (K.-o.: Verlierer der 1. Runde · Gruppen + K.-o.: in der Gruppe Ausgeschiedene).
+- Erste K.-o.-Runde nach Gruppen: **keine Paarung aus derselben Gruppe** (wird automatisch getauscht).
+- Best of: Gruppenphase, K.-o., optional „mehr Legs ab Achtelfinale/Viertelfinale/Halbfinale/Finale“;
+  zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
+- **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit
+  (offene Spiele × Legs), bei Gleichstand weniger laufende Spiele. Keine festen Board-Gruppen-Zuordnungen (bewusst so gewünscht).
+- Tabellen: Sieg 2, Unentschieden 1 (nur Mannschaft); dann Spiel-/Leg-Differenz, Legs, Average. Direkter Vergleich fehlt noch.
+- Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
+  in K.-o.-Runden ungerade Spielanzahl nötig.
+
+**Schreiber** (jedes Wettbewerbsspiel hat einen festen Schreiber aus den Teilnehmern)
+- „Frei“ = spielt oder schreibt gerade kein laufendes Spiel. Beim Start eines Spiels werden beschäftigte geplante Schreiber neu eingeteilt.
+- Gruppe: freier Spieler **derselben Gruppe**, fair (wer am wenigsten geschrieben hat); sonst ein anderer freier Teilnehmer.
+- K.-o. Runde 1: freie Spieler. Ab Runde 2: **Verlierer der Vorrunde in der Reihenfolge ihres Ausscheidens**, jeder höchstens ein Spiel; der Rest hat frei.
+- Gruppen + K.-o.: **in der Gruppe Ausgeschiedene müssen mindestens ein K.-o.-Spiel schreiben**, vor den K.-o.-Verlierern, Reihenfolge = Ende ihrer Gruppe.
+- Turnierleitung kann Schreiber von Hand setzen (bleibt fest) oder auf automatisch zurückstellen.
+
+**Tablet / Boards**
+- Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
+  „Anwurf tauschen“ und „Andere Partie wählen“. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
+- Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
+- Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
+- Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
+  Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
+- Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
+
+**Live-Ansicht**
+- Nur kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
+  bzw. Mannschaftsbegegnung mit Zwischenstand. **Keine** Listen „Als Nächstes“/„Ergebnisse“.
+- Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
+
+**Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
+
+## Offene Punkte / Ideen
+
+- Test im Vereinsheim und auf einem echten Raspberry Pi steht noch aus.
+- USB-Stick wird unter Raspberry Pi OS Lite nicht automatisch eingehängt (Sicherung dann nur lokal).
+- Möglich, aber noch nicht gewünscht: direkter Vergleich in Tabellen, Cricket, Eingabe Dart für Dart, Export (PDF/CSV),
+  Zugriff von außen (z. B. Cloudflare Tunnel mit HTTPS).
