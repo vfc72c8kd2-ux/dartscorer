@@ -68,7 +68,8 @@ wie hier gearbeitet wird.
 
 **Tablet / Boards**
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
-  „Anwurf tauschen“ und „Andere Partie wählen“. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
+  „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
+  „⇄ Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.

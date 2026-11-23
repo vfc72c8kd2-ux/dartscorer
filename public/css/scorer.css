@@ -104,3 +104,13 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .next-other { background: none; border: 0; color: var(--muted); text-decoration: underline; font-weight: 600; padding: .4rem; }
 .next-empty { font-size: 1.4rem; color: var(--muted); }
 @media (orientation: portrait) { .next-vs { grid-template-columns: 1fr; } .next-dash { font-size: 1.6rem; } }
+
+/* Anwurf vor dem ersten Wurf */
+.s-starter { display: flex; align-items: center; gap: 1rem; margin: 0 .6rem .6rem; padding: .6rem .8rem .6rem 1.1rem; background: #13251b; border: 2px solid var(--accent); border-radius: 12px; }
+.s-starter-text { font-size: 1.25rem; font-weight: 600; white-space: nowrap; }
+.s-starter-text b { color: var(--accent); font-weight: 800; }
+.s-starter-hint { flex: 1; color: var(--muted); font-size: .9rem; }
+.s-starter-btn { font-size: 1.15rem; padding: .7rem 1.3rem; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 10px; font-weight: 800; white-space: nowrap; }
+.s-player.pickable:not(.active) { cursor: pointer; }
+.s-player.pickable:not(.active):active { border-color: var(--accent); }
+@media (max-width: 760px), (orientation: portrait) { .s-starter-hint { display: none; } }

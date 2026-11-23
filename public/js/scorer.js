@@ -375,10 +375,15 @@ function renderMatch() {
     `${match.start_score} · ${bestOf(match)} · Leg ${st.currentLeg}`].filter(Boolean).join(' · ');
   const currentLeg = st.legs[st.legs.length - 1];
 
+  // Vor dem ersten Wurf: Anwurf deutlich sichtbar wechselbar
+  const canSwap = match.visits.length === 0 && !match.pending;
   const panels = [0, 1].map((i) => {
     const p = st.players[i];
     const hist = currentLeg.visits.filter((v) => v.slot === i).slice(-6);
-    return h('div.s-player' + (st.turn === i ? '.active' : ''),
+    return h('div.s-player' + (st.turn === i ? '.active' : '') + (canSwap ? '.pickable' : ''), {
+      onclick: canSwap && st.turn !== i ? () => setStarter(i) : null,
+      title: canSwap && st.turn !== i ? 'Antippen: dieser Spieler beginnt' : null,
+    },
       h('div.row.spread',
         h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
         h('div.legs', h('small', 'Legs'), p.legsWon)),
@@ -401,11 +406,14 @@ function renderMatch() {
 
   root.replaceChildren(
     topBar(title,
-      match.visits.length === 0 && h('button.small', { onclick: swapStarter }, '⇄ Anwurf'),
       match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`),
       h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
+    canSwap ? h('div.s-starter',
+      h('span.s-starter-text', '🎯 Anwurf: ', h('b', currentThrowerName())),
+      h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
+      h('button.s-starter-btn', { onclick: swapStarter }, '⇄ Anwurf tauschen')) : '',
     h('div.s-input',
       h('div.s-quick',
         QUICK.map((q) => key(q === 0 ? 'No Score' : q, () => submit(q), q === 0 ? '.zero' : '.quick')),
@@ -425,9 +433,11 @@ function renderMatch() {
   updateSync();
 }
 
-async function swapStarter() {
+function swapStarter() { return setStarter(match.starter ? 0 : 1); }
+
+async function setStarter(side) {
   try {
-    Outbox.setServer(await api('PUT', `/api/games/${gameId}/starter`, { starter: match.starter ? 0 : 1 }));
+    Outbox.setServer(await api('PUT', `/api/games/${gameId}/starter`, { starter: side }));
     refreshView();
   } catch (e) { toast(e.status ? e.message : 'Anwurf tauschen geht nur mit Verbindung.'); }
 }

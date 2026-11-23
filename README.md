@@ -127,8 +127,8 @@ sudo systemctl start dartscorer
    „Andere Partie wählen“ öffnet die Liste. Zuerst kommt ein Spiel, das die Turnierleitung dem Board
    zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
    bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen; startet ein anderes Tablet
-   die Begegnung zuerst, springt die Anzeige automatisch weiter. Den Anwurf kann man auch im Spiel noch
-   tauschen, solange kein Wurf eingetragen ist.
+   die Begegnung zuerst, springt die Anzeige automatisch weiter. Vor dem ersten Wurf zeigt das Spiel einen deutlichen
+   Balken „🎯 Anwurf: …“ mit „⇄ Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
 4. Die Liste (über „Andere Partie wählen“) zeigt
    - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),
    - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
