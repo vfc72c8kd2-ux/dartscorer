@@ -54,18 +54,19 @@ function avoidSameGroup(pairs) {
 }
 
 /**
- * K.-o. nach Gruppen: Freilose bekommen die Weitergekommenen mit dem höchsten Average der Gruppenphase.
+ * K.-o. nach Gruppen: Freilose bekommen zuerst die Gruppensieger (dann die Zweiten …). Innerhalb desselben
+ * Gruppenplatzes entscheiden die wenigsten abgegebenen Legs der Gruppenphase, bei Gleichstand der höhere Average.
  * slots: [{ fx, n, position, bye, entrantId }] – bye = Gegner ist ein Freilos.
- * info(entrantId) → { average, place, group }. Liefert neue Zuordnung (entrantId je Platz).
+ * info(entrantId) → { legsAgainst, average, place, group }. Liefert neue Zuordnung (entrantId je Platz).
  * Ablauf: Die Besten tauschen ihren Platz mit dem bisherigen Inhaber eines Freilos-Platzes;
  * danach werden Paarungen aus derselben Gruppe durch Tausch wieder aufgelöst.
  */
-function byesByAverage(slots, info) {
+function byesByRecord(slots, info) {
   const out = slots.map((s) => ({ ...s }));
   const byes = out.filter((s) => s.bye).sort((a, b) => a.position - b.position);
   if (!byes.length) return out;
   const rank = out.map((s) => s.entrantId).filter((e) => e != null)
-    .sort((a, b) => info(b).average - info(a).average || info(a).place - info(b).place || a - b);
+    .sort((a, b) => info(a).place - info(b).place || info(a).legsAgainst - info(b).legsAgainst || info(b).average - info(a).average || a - b);
   rank.slice(0, byes.length).forEach((want, i) => {
     const holder = out.find((s) => s.entrantId === want);
     if (holder !== byes[i]) [holder.entrantId, byes[i].entrantId] = [byes[i].entrantId, holder.entrantId];
@@ -157,4 +158,4 @@ function standings(entrants, fixtures) {
       || y.legsFor - x.legsFor || y.average - x.average || x.name.localeCompare(y.name));
 }
 
-module.exports = { seedOrder, nextPow2, knockoutPairs, byesByAverage, roundRobin, snakeGroups, standings };
+module.exports = { seedOrder, nextPow2, knockoutPairs, byesByRecord, roundRobin, snakeGroups, standings };

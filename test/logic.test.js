@@ -658,7 +658,7 @@ test('Schreiber: werden Spieler der eigenen Gruppe frei, ersetzen sie einen grup
   assert.ok(free.includes(after.marker_id));
 });
 
-test('K.-o. nach Gruppen: Freilose an die Weitergekommenen mit dem höchsten Average', () => {
+test('K.-o. nach Gruppen: Freilose an Gruppensieger, unter ihnen wenigste Gegenlegs, dann Average', () => {
   for (let run = 0; run < 5; run++) {
     const { svc, player } = setup();
     const skill = new Map();
@@ -680,12 +680,36 @@ test('K.-o. nach Gruppen: Freilose an die Weitergekommenen mit dem höchsten Ave
       }
     }
     comp = svc.getCompetition(c.id);
-    const quali = comp.groups.flatMap((gr) => gr.standings.slice(0, 2).map((r) => ({ id: r.entrantId, avg: r.average, group: gr.group_no })));
-    const best = [...quali].sort((a, b) => b.avg - a.avg).slice(0, 2).map((q) => q.id).sort();
+    const quali = comp.groups.flatMap((gr) => gr.standings.slice(0, 2).map((r, i) => ({ id: r.entrantId, against: r.legsAgainst, avg: r.average, place: i, group: gr.group_no })));
+    const best = [...quali].sort((a, b) => a.place - b.place || a.against - b.against || b.avg - a.avg).slice(0, 2).map((q) => q.id).sort();
     const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
     const byeHolders = r1.filter((f) => f.src1 === 'BYE' || f.src2 === 'BYE').map((f) => f.entrant1_id ?? f.entrant2_id).sort();
-    assert.deepStrictEqual(byeHolders, best, 'Freilose an die zwei besten Averages');
+    assert.deepStrictEqual(byeHolders, best, 'Freilose: Gruppensieger, wenigste Gegenlegs, dann Average');
     const grp = new Map(quali.map((q) => [q.id, q.group]));
     for (const f of r1.filter((x) => x.entrant1_id && x.entrant2_id)) assert.notStrictEqual(grp.get(f.entrant1_id), grp.get(f.entrant2_id), 'keine Paarung aus derselben Gruppe');
   }
+});
+
+test('Freilos-Vergabe: Gruppensieger zuerst, unter ihnen Gegenlegs, dann Average', () => {
+  // 6 Plätze: 2 Freilose (fx 1 und 3), 2 Paarungen; 3 Gruppensieger
+  const slots = [
+    { fx: 1, n: 1, position: 0, bye: true, entrantId: 11 },
+    { fx: 2, n: 1, position: 1, bye: false, entrantId: 12 }, { fx: 2, n: 2, position: 1, bye: false, entrantId: 13 },
+    { fx: 3, n: 1, position: 2, bye: true, entrantId: 14 },
+    { fx: 4, n: 1, position: 3, bye: false, entrantId: 15 }, { fx: 4, n: 2, position: 3, bye: false, entrantId: 16 },
+  ];
+  const info = new Map([
+    [11, { legsAgainst: 3, average: 70, place: 1, group: 1 }], // Sieger, aber meiste Gegenlegs → kein Freilos
+    [12, { legsAgainst: 0, average: 45, place: 2, group: 2 }], // Zweiter: trotz 0 Gegenlegs kein Freilos
+    [13, { legsAgainst: 2, average: 60, place: 1, group: 3 }], // Sieger, 2 Gegenlegs, Ø 60
+    [14, { legsAgainst: 2, average: 55, place: 2, group: 1 }],
+    [15, { legsAgainst: 2, average: 65, place: 1, group: 2 }], // Sieger, 2 Gegenlegs, Ø 65 → vor 13
+    [16, { legsAgainst: 4, average: 80, place: 2, group: 3 }],
+  ]);
+  const out = schedule.byesByRecord(slots, (e) => info.get(e));
+  const byes = out.filter((s) => s.bye).map((s) => s.entrantId);
+  assert.deepStrictEqual(byes, [15, 13]);
+  // Rest: keine Paarung aus derselben Gruppe
+  const pairs = [2, 4].map((fx) => out.filter((s) => s.fx === fx).map((s) => info.get(s.entrantId).group));
+  for (const [a, b] of pairs) assert.notStrictEqual(a, b);
 });

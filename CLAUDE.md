@@ -51,8 +51,8 @@ wie hier gearbeitet wird.
 - Formate: K.-o., Jeder gegen jeden, Gruppenphase + K.-o.; jeweils optional Trostrunde
   (K.-o.: Verlierer der 1. Runde · Gruppen + K.-o.: in der Gruppe Ausgeschiedene).
 - Erste K.-o.-Runde nach Gruppen: **keine Paarung aus derselben Gruppe** (wird automatisch getauscht).
-- **Freilose nach Gruppen an die besten Averages** der Gruppenphase (Wunsch des Nutzers, „fair“), unabhängig vom Gruppenplatz;
-  Gleichstand → besserer Gruppenplatz. `S.byesByAverage` beim Befüllen in `syncGroupStage` (K.-o. und Trostrunde).
+- **Freilose nach Gruppen: Gruppensieger zuerst** (dann Zweite …); innerhalb desselben Platzes wenigste abgegebene Legs der
+  Gruppenphase, Gleichstand → höherer Average (Wunsch des Nutzers; Zwischenstände „nur Average“ bzw. „Legs vor Platz“ verworfen). `S.byesByRecord` in `syncGroupStage` (K.-o. und Trostrunde).
 - Best of: Gruppenphase, K.-o., optional „mehr Legs ab Achtelfinale/Viertelfinale/Halbfinale/Finale“;
   zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
 - **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit
