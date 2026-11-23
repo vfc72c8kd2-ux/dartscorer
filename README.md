@@ -7,7 +7,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Spielerverwaltung** – Spieler anlegen, bearbeiten, löschen; Statistiken (Spiele, Siege, 3-Dart-Average).
 - **Einzel, Doppel und Mannschaft** – Teilnehmer sind Spieler, Doppelpaare oder Mannschaften (mit Kader).
 - **Turniere** – K.-o.-System, Jeder gegen jeden oder **Gruppenphase + K.-o.**, jeweils optional mit **Trostrunde**.
-  Setzliste oder Auslosung, automatische Freilose, eigene Leg-Anzahl für Gruppen- und K.-o.-Phase.
+  Gruppen und Paarungen werden beim Start ausgelost, Freilose automatisch.
+  Best of je Phase: z. B. Gruppenphase Best of 3, K.-o. Best of 3 und **ab Halbfinale Best of 5**.
 - **Ligen** – Spieltage nach dem Kreissystem, optional Hin- und Rückrunde, automatische Tabelle
   (Punkte, Spiele, Legs, Differenz, Average). **Mannschaftsligen** mit frei definierbarem Spielplan pro
   Begegnung (z. B. `EEEEDDEEEE` = 4 Einzel, 2 Doppel, 4 Einzel) und Aufstellung pro Spiel.
@@ -140,13 +141,15 @@ sudo systemctl start dartscorer
 
 | Format | Ablauf |
 |---|---|
-| K.-o. | Setzliste nach Standard-Setzung (1 vs. 16, 8 vs. 9 …), fehlende Plätze = Freilose für die Gesetzten |
+| K.-o. | Paarungen werden ausgelost, fehlende Plätze werden Freilose |
 | K.-o. + Trostrunde | Die Verlierer der ersten Runde spielen ein eigenes K.-o.-Turnier |
-| Gruppen + K.-o. | Schlangensystem-Verteilung, jeder gegen jeden in der Gruppe; die besten *n* je Gruppe kommen weiter (Gruppensieger gegen Zweite anderer Gruppen) |
+| Gruppen + K.-o. | Gruppen werden ausgelost, jeder gegen jeden in der Gruppe; die besten *n* je Gruppe kommen weiter (Gruppensieger gegen Zweite anderer Gruppen) |
 | Gruppen + K.-o. + Trostrunde | Alle in der Gruppenphase Ausgeschiedenen spielen ein eigenes K.-o.-Turnier |
 | Jeder gegen jeden / Liga | Spieltage nach dem Kreissystem, optional Hin- und Rückrunde |
 
-- **Legs je Gruppengröße:** Beim Starten eines Turniers mit Gruppenphase zeigt die Setzliste die entstehenden
+- **Best of je Phase:** Gruppenphase, K.-o.-Runde und optional „ab Achtelfinale/Viertelfinale/Halbfinale/Finale“
+  mit eigenem Best of (gilt auch für die Trostrunde).
+- **Legs je Gruppengröße:** Beim Starten eines Turniers mit Gruppenphase zeigt die Teilnehmerliste die entstehenden
   Gruppengrößen (z. B. „2 × 4er, 1 × 3er“); für jede Größe ist „Best of …“ wählbar – etwa 4er-Gruppen Best of 3,
   3er-Gruppen Best of 5, damit kleine Gruppen nicht zu früh fertig sind.
 - **Keine Gruppen-Duelle in der ersten K.-o.-Runde:** Treffen laut Setzung zwei Spieler derselben Gruppe

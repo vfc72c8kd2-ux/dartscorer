@@ -75,6 +75,11 @@ function formData(form) {
   return data;
 }
 
+/** Auswahl „Best of 1 … Best of 13“; Wert = Legs zum Sieg. */
+function bestOfSelect(name, value, disabled) {
+  return select(name, value, [1, 2, 3, 4, 5, 6, 7].map((l) => [l, `Best of ${l * 2 - 1}`]), disabled);
+}
+
 function select(name, value, options, disabled) {
   return h('select', { name, disabled }, options.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
 }
@@ -366,9 +371,12 @@ function competitionDialog(c) {
       h('input', { name: 'game_schema', value: v('game_schema', 'EEEEDDEEEE'), disabled: locked, placeholder: 'z. B. EEEEDDEEEE' })),
     h('div.fields',
       h('div.field', h('label', 'Spiel'), select('start_score', v('start_score', 501), [[301, '301'], [501, '501'], [701, '701']], locked)),
-      fld('legs_to_win', isLeague ? 'Legs zum Sieg' : 'Legs zum Sieg (Gruppe/Liga)', h('input', { type: 'number', name: 'legs_to_win', min: 1, max: 21, value: v('legs_to_win', 3), disabled: locked })),
-      !isLeague && fld('ko_legs_to_win', 'Legs zum Sieg (K.-o.)', h('input', { type: 'number', name: 'ko_legs_to_win', min: 1, max: 21, value: v('ko_legs_to_win', 3), disabled: locked })),
+      fld('legs_to_win', isLeague ? 'Modus' : 'Gruppenphase / Jeder gegen jeden', bestOfSelect('legs_to_win', v('legs_to_win', 2), locked)),
+      !isLeague && fld('ko_legs_to_win', 'K.-o.-Runde', bestOfSelect('ko_legs_to_win', v('ko_legs_to_win', 3), locked)),
     ),
+    !isLeague && (fields.ko_late = h('div.fields',
+      h('div.field', h('label', 'Mehr Legs ab …'), select('ko_late_from', v('ko_late_from', ''), [['', '– nein –'], [3, 'Achtelfinale'], [2, 'Viertelfinale'], [1, 'Halbfinale'], [0, 'Finale']], locked)),
+      h('div.field.late-legs', h('label', 'dann'), bestOfSelect('ko_late_legs', v('ko_late_legs', 3), locked)))),
     h('div.row', { style: 'gap:1.5rem;margin-bottom:.8rem' },
       h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: v('double_out', 1) !== 0, disabled: locked }), 'Double Out'),
       isLeague && h('label.check', h('input', { type: 'checkbox', name: 'double_round', checked: !!v('double_round', 0), disabled: locked }), 'Hin- und Rückrunde'),
@@ -385,6 +393,11 @@ function competitionDialog(c) {
     fields.groups_count.hidden = fields.qualifiers.hidden = format !== 'groups_ko';
     fields.game_schema.hidden = mode !== 'team';
     if (fields.ko_legs_to_win) fields.ko_legs_to_win.hidden = format === 'roundrobin';
+    if (fields.ko_late) {
+      fields.ko_late.hidden = format === 'roundrobin';
+      fields.ko_late.querySelector('.late-legs').hidden = form.elements.ko_late_from.value === '';
+    }
+    if (fields.legs_to_win) fields.legs_to_win.querySelector('label').textContent = isLeague ? 'Modus' : format === 'groups_ko' ? 'Gruppenphase' : 'Modus';
     if (fields.consolation) fields.consolation.hidden = format === 'roundrobin';
     form.querySelector('.hint-consolation').textContent = format === 'roundrobin' || !form.elements.consolation?.checked ? ''
       : format === 'ko' ? 'Trostrunde: Die Verlierer der ersten K.-o.-Runde spielen ein eigenes K.-o.-Turnier.'
@@ -397,8 +410,9 @@ function competitionDialog(c) {
     try {
       const saved = await api(c.id ? 'PUT' : 'POST', c.id ? `/api/competitions/${c.id}` : '/api/competitions', formData(form));
       closeDialog();
-      location.hash = `#/competitions/${saved.id}`;
-      render();
+      const target = `#/competitions/${saved.id}`;
+      // Bei neuer Adresse zeichnet hashchange die Seite – nicht doppelt rendern
+      if (location.hash !== target) location.hash = target; else render();
     } catch (err) { toast(err.message); }
   };
   openDialog(form, true);
@@ -414,6 +428,13 @@ function groupBestOf(c, groupNo) {
   return g ? `Best of ${g.games[0].legs_to_win * 2 - 1}` : '';
 }
 
+const LATE_ROUND = { 0: 'Finale', 1: 'Halbfinale', 2: 'Viertelfinale', 3: 'Achtelfinale' };
+/** „K.-o. Bo3, ab Halbfinale Bo5“ */
+function koLegsLabel(c) {
+  const base = `K.-o. Bo${c.ko_legs_to_win * 2 - 1}`;
+  return c.ko_late_from != null && c.ko_late_legs ? `${base}, ab ${LATE_ROUND[c.ko_late_from]} Bo${c.ko_late_legs * 2 - 1}` : base;
+}
+
 /** „3er-Gruppe Bo5, 4er-Gruppe Bo3“ bzw. „Gruppe Bo5“ */
 function groupLegsLabel(c) {
   const sizes = [...new Set(c.entrants.map((e) => e.group_no).filter(Boolean))]
@@ -427,8 +448,8 @@ function groupLegsLabel(c) {
 async function viewCompetition(id) {
   const [c, boards] = await Promise.all([api('GET', `/api/competitions/${id}`), api('GET', '/api/boards')]);
   const settings = [MODE[c.mode], FORMAT[c.format], c.start_score, c.double_out ? 'Double Out' : 'Single Out',
-    c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? `Best of ${c.ko_legs_to_win * 2 - 1}`
-      : `${groupLegsLabel(c)} / K.-o. Bo${c.ko_legs_to_win * 2 - 1}`,
+    c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? koLegsLabel(c)
+      : `${groupLegsLabel(c)} / ${koLegsLabel(c)}`,
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
     c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
@@ -520,7 +541,6 @@ async function entrantsEditor(c) {
     listEl.replaceChildren(...list.map((e, i) => h('li', h('div.seed-row',
       h('span', nameOf(e)),
       h('span.row', { style: 'gap:.2rem;flex-wrap:nowrap' },
-        h('button.small', { type: 'button', disabled: i === 0, title: 'nach oben', onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; refresh(); save(); } }, '↑'),
         h('button.small.danger', { type: 'button', title: 'entfernen', onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×'))))));
     counter.textContent = `${list.length} Teilnehmer`;
   };
@@ -559,34 +579,31 @@ async function entrantsEditor(c) {
   refresh();
   renderPicker();
 
-  const shuffle = h('input', { type: 'checkbox', checked: c.format !== 'roundrobin' });
   const hint = c.format === 'groups_ko'
-    ? `${c.groups_count} Gruppen, die besten ${c.qualifiers} je Gruppe kommen weiter. Verteilung nach Setzliste (Schlangensystem).`
-    : c.format === 'ko' ? 'Reihenfolge = Setzliste (Nr. 1 oben). Fehlende Plätze werden Freilose für die Gesetzten.' : 'Jeder spielt gegen jeden.';
+    ? `${c.groups_count} Gruppen, die besten ${c.qualifiers} je Gruppe kommen weiter. Die Gruppen werden beim Start ausgelost.`
+    : c.format === 'ko' ? 'Die Paarungen (und ggf. Freilose) werden beim Start ausgelost.' : 'Jeder spielt gegen jeden; die Reihenfolge der Spiele wird beim Start ausgelost.';
   return h('div.grid', { style: 'grid-template-columns:minmax(0,3fr) minmax(0,2fr)' },
     h('div.card',
       h('div.row.spread', h('h2', { style: 'margin:0' }, c.mode === 'team' ? 'Mannschaften wählen' : c.mode === 'double' ? 'Doppelpaare bilden' : 'Spieler wählen'), counter),
       h('div', { style: 'margin-top:.8rem' }, picker),
     ),
     h('div.card',
-      h('h2', 'Setzliste'),
+      h('h2', 'Teilnehmer'),
       h('p.muted', { style: 'font-size:.85rem' }, hint),
       listEl,
       c.format === 'groups_ko' && h('div', h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:1rem 0' }),
         h('h3', { style: 'margin-bottom:.4rem' }, 'Legs in der Gruppenphase'), groupLegsBox),
-      h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:1rem 0' }),
-      c.format !== 'roundrobin' ? h('label.check', shuffle, 'Zufällig auslosen statt Setzliste') : h('label.check', shuffle, 'Spielplan zufällig mischen'),
       h('button.primary', {
         style: 'width:100%;margin-top:.8rem',
         onclick: async () => {
           try {
             await saving;
-            await api('POST', `/api/competitions/${c.id}/start`, { shuffle: shuffle.checked, group_legs: c.format === 'groups_ko' ? groupLegs : undefined });
+            await api('POST', `/api/competitions/${c.id}/start`, { shuffle: true, group_legs: c.format === 'groups_ko' ? groupLegs : undefined });
             toast('Spielplan erstellt', true);
             render();
           } catch (e) { toast(e.message); }
         },
-      }, 'Starten & Spielplan erstellen'),
+      }, 'Auslosen & Spielplan erstellen'),
     ),
   );
 }

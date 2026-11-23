@@ -229,6 +229,8 @@ function createService(db, emitter) {
       start_score: startScore(data.start_score),
       legs_to_win: legs,
       ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs),
+      ko_late_from: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_from, 0, 5, null),
+      ko_late_legs: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_legs, 1, 21, null),
       double_out: data.double_out === undefined ? 1 : bool(data.double_out) ? 1 : 0,
       game_schema: schema || 'EEEEDDEEEE',
       date: data.date || null,
@@ -414,6 +416,11 @@ function createService(db, emitter) {
     const e1 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant1_id);
     const e2 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant2_id);
     let legs = f.stage === 'ko' || f.stage === 'consolation' ? c.ko_legs_to_win : c.legs_to_win;
+    if ((f.stage === 'ko' || f.stage === 'consolation') && c.ko_late_from != null && c.ko_late_legs) {
+      // z. B. ab Halbfinale Best of 5: Runden vor dem Finale zählen
+      const last = q('SELECT MAX(round) AS n FROM fixtures WHERE competition_id=? AND stage=?').get(c.id, f.stage).n;
+      if (last - f.round <= c.ko_late_from) legs = c.ko_late_legs;
+    }
     if (f.stage === 'group') {
       // Legs je Gruppengröße (z. B. 3er-Gruppe Best of 5, 4er-Gruppe Best of 3)
       const size = q('SELECT COUNT(*) AS n FROM entrants WHERE competition_id=? AND group_no=?').get(c.id, f.group_no).n;

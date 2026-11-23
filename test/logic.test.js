@@ -424,3 +424,25 @@ test('K.-o. nach Gruppen: erste Runde ohne Paarungen aus derselben Gruppe', () =
     assert.strictEqual(pairs.flat().filter((s) => s !== 'BYE').length, slots.length);
   }
 });
+
+test('K.-o.: Best of 3, ab Halbfinale Best of 5', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 16 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'KO', format: 'ko', start_score: 301, ko_legs_to_win: 2, ko_late_from: '1', ko_late_legs: 3 });
+  assert.strictEqual(c.ko_late_from, 1);
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id, { shuffle: true });
+  for (let guard = 0; guard < 40; guard++) {
+    const open = svc.listGames({ status: 'pending' });
+    if (!open.length) break;
+    win(svc, open[0].id, 0);
+  }
+  const comp = svc.getCompetition(c.id);
+  const legsByRound = {};
+  comp.fixtures.filter((f) => f.stage === 'ko').forEach((f) => { legsByRound[f.round] = f.games[0].legs_to_win; });
+  assert.deepStrictEqual(legsByRound, { 1: 2, 2: 2, 3: 3, 4: 3 }, 'Achtel/Viertel Bo3, Halbfinale/Finale Bo5');
+  assert.strictEqual(comp.status, 'finished');
+  // ohne Angabe: alle Runden gleich
+  const c2 = svc.saveCompetition({ name: 'KO2', format: 'ko', ko_legs_to_win: 3, ko_late_from: '' });
+  assert.strictEqual(c2.ko_late_from, null);
+});
