@@ -284,3 +284,22 @@ test('Schreiber: von Hand setzen und zurücksetzen', () => {
   assert.strictEqual(back.marker_locked, 0);
   assert.ok(back.marker_id && ![g.a1, g.b1].includes(back.marker_id));
 });
+
+test('Schreiber: K.-o. – die zuerst ausgeschiedenen Verlierer schreiben', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'KO2', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  // Erste Runde in umgekehrter Reihenfolge beenden
+  const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1).reverse();
+  const loserIds = [];
+  for (const f of r1) {
+    const g = win(svc, f.games[0].id, 0);
+    loserIds.push(g.b1);
+  }
+  comp = svc.getCompetition(c.id);
+  const markers = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 2).map((f) => f.games[0].marker_id);
+  // Nur zwei Halbfinals: die beiden zuerst Ausgeschiedenen schreiben, die anderen sind frei
+  assert.deepStrictEqual(new Set(markers), new Set(loserIds.slice(0, 2)));
+});

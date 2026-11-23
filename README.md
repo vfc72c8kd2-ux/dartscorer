@@ -97,12 +97,12 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 |---|---|
 | Gruppenphase | ein freier Spieler **derselben Gruppe**; spielt die ganze Gruppe gerade, ein anderer freier Turnierteilnehmer |
 | K.-o., 1. Runde | freie Spieler (z. B. mit Freilos oder deren Spiel noch nicht läuft) |
-| K.-o., ab 2. Runde | die **Verlierer der Vorrunde** – bevorzugt aus den beiden Zubringer-Spielen, jeder höchstens ein Spiel; reicht das nicht, noch aktive Spieler, dann alle |
+| K.-o., ab 2. Runde | die **Verlierer der Vorrunde** in der Reihenfolge, in der sie frei geworden sind (wer zuerst ausscheidet, schreibt zuerst), jeder höchstens ein Spiel. Sind alle Spiele der Runde besetzt, haben die übrigen Verlierer frei. Reichen die Verlierer nicht, schreiben noch aktive Spieler |
 | Trostrunde | wie K.-o. |
 | Liga (Einzel/Doppel) | Teilnehmer der Liga |
 | Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
 
-- **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat.
+- **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat (außer bei den K.-o.-Verlierern, dort gilt die Reihenfolge des Ausscheidens).
 - **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel. Beginnt ein Spiel, werden geplante Schreiber
   offener Spiele, die jetzt beschäftigt sind, sofort neu eingeteilt; beim Start eines Spiels wird noch einmal geprüft.
 - Die Turnierleitung kann den Schreiber im **Spielaufruf** von Hand ändern (bleibt dann fest) oder auf „automatisch“ zurücksetzen.

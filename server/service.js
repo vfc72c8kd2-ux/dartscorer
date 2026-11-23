@@ -419,8 +419,8 @@ function createService(db, emitter) {
   // =====================================================================
   // Schreiber
   //   Gruppe:  freier Spieler derselben Gruppe, sonst freier Turnierteilnehmer
-  //   K.-o.:   Runde 1 freie Spieler; ab Runde 2 zuerst die Verlierer der Vorrunde
-  //            (jeder höchstens ein Spiel), bevorzugt aus den eigenen Zubringer-Spielen
+  //   K.-o.:   Runde 1 freie Spieler; ab Runde 2 die Verlierer der Vorrunde in der
+  //            Reihenfolge, in der sie frei wurden (jeder höchstens ein Spiel, Rest ist frei)
   //   Liga:    Teilnehmer des Wettbewerbs; Mannschaft: Kader der beiden Mannschaften
   //   Fair:    innerhalb einer Stufe gewinnt, wer bisher am wenigsten geschrieben hat
   //   Frei:    spielt oder schreibt gerade kein laufendes Spiel
@@ -452,8 +452,10 @@ function createService(db, emitter) {
       return [ents.filter((e) => e.group_no === f.group_no).flatMap(entrantPlayers), all];
     }
     if ((f.stage === 'ko' || f.stage === 'consolation') && f.round > 1) {
-      const prev = fixtureRows('WHERE f.competition_id=? AND f.stage=? AND f.round=?', c.id, f.stage, f.round - 1);
-      const feeders = new Set([f.src1, f.src2].filter((s) => s && s.startsWith('W:')).map((s) => Number(s.slice(2))));
+      // Verlierer der Vorrunde in der Reihenfolge, in der sie frei geworden sind
+      const prev = q(`SELECT x.*, (SELECT MAX(v.id) FROM visits v JOIN games g2 ON g2.id=v.game_id WHERE g2.fixture_id=x.id) AS done_at
+        FROM fixtures x WHERE x.competition_id=? AND x.stage=? AND x.round=? AND x.status='finished'
+        ORDER BY done_at, x.id`).all(c.id, f.stage, f.round - 1);
       const byId = new Map(ents.map((e) => [e.id, e]));
       // Wer in dieser Runde schon schreibt, hat seine Pflicht erfüllt
       const writing = new Set(q(`SELECT g.marker_id FROM games g JOIN fixtures x ON x.id=g.fixture_id
@@ -464,7 +466,9 @@ function createService(db, emitter) {
         const l = loserOf(x);
         if (l && x.stage !== 'group') entrantPlayers(byId.get(l)).forEach((p) => stillIn.delete(p));
       }
-      return [losers(prev.filter((x) => feeders.has(x.id))), losers(prev), [...stillIn], all];
+      const firstFree = losers(prev);
+      firstFree.ordered = true;
+      return [firstFree, [...stillIn], all];
     }
     return [all];
   }
@@ -489,7 +493,8 @@ function createService(db, emitter) {
     for (const tier of markerTiers(g, f, c)) {
       const cand = [...new Set(tier)].filter((p) => !own.has(p) && !busy.has(p));
       if (!cand.length) continue;
-      cand.sort((x, y) => (counts.get(x) || 0) - (counts.get(y) || 0) || (x === g.marker_id ? -1 : y === g.marker_id ? 1 : 0) || x - y);
+      // Geordnete Stufe (K.-o.-Verlierer): wer zuerst frei war, schreibt zuerst; sonst fair nach Anzahl
+      if (!tier.ordered) cand.sort((x, y) => (counts.get(x) || 0) - (counts.get(y) || 0) || (x === g.marker_id ? -1 : y === g.marker_id ? 1 : 0) || x - y);
       pick = cand[0];
       break;
     }
