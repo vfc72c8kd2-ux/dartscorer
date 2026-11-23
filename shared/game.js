@@ -1,9 +1,13 @@
-'use strict';
 /*
  * X01-Spiellogik. Der Spielstand wird immer vollständig aus der Liste der
- * Aufnahmen (visits) berechnet – dadurch sind Undo und Live-Ansicht trivial.
+ * Aufnahmen (visits) berechnet – dadurch sind Undo, Live-Ansicht und der
+ * Offline-Modus des Scorers (gleicher Code im Browser) trivial.
  */
-const Darts = require('../shared/darts');
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory(require('./darts'));
+  else root.Game = factory(root.Darts);
+})(typeof self !== 'undefined' ? self : this, function (Darts) {
+'use strict';
 
 /**
  * @param {object} match  { start_score, legs_to_win, double_out }
@@ -82,13 +86,15 @@ function computeState(match, visits) {
     turn: winner === null ? leg.turn : null,
     players,
     legs: legs.map((l) => ({ number: l.number, starter: l.starter, winner: l.winner, visits: l.visits })),
-    lastVisit: visits.length ? visits[visits.length - 1] : null,
+    lastVisit: visits.length ? pickVisit(visits[visits.length - 1]) : null,
   };
 }
 
 function newLeg(number, starter, start) {
   return { number, starter, turn: starter, remaining: [start, start], darts: [0, 0], visits: [], winner: null };
 }
+
+function pickVisit(v) { return { id: v.id, leg: v.leg, slot: v.slot, score: v.score, darts: v.darts, bust: !!v.bust }; }
 
 function round2(n) { return Math.round(n * 100) / 100; }
 
@@ -130,4 +136,5 @@ function userError(msg) {
   return e;
 }
 
-module.exports = { computeState, buildVisit, userError };
+return { computeState, buildVisit, userError };
+});

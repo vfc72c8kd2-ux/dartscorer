@@ -58,3 +58,9 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
   .s-quick { grid-template-columns: repeat(4, 1fr); }
   .s-player .meta { gap: .6rem; font-size: .8rem; }
 }
+
+/* Übertragungsstatus */
+#sync { display: inline-flex; align-items: center; }
+.sync-bad { background: var(--danger); border-color: var(--danger); color: #fff; }
+.sync-wait { font-size: .8rem; font-weight: 700; color: var(--warn); animation: pulse 1.2s infinite; }
+.s-player .history span.pending { outline: 1px dashed var(--warn); }

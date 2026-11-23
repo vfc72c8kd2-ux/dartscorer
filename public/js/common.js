@@ -4,13 +4,45 @@
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : {},
+    headers: { 'X-DM': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    goToLogin();
+    throw httpError('Bitte anmelden.', 401);
+  }
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`);
+  if (!res.ok) throw httpError(data.error || `Fehler ${res.status}`, res.status);
   return data;
+}
+
+function httpError(message, status) {
+  const e = new Error(message);
+  e.status = status;
+  return e;
+}
+
+function goToLogin() {
+  location.href = '/login?next=' + encodeURIComponent(location.pathname + location.hash);
+}
+
+async function logout() {
+  try { await api('POST', '/api/auth/logout'); } catch { /* egal */ }
+  location.href = '/login';
+}
+
+const ROLE_LABEL = { admin: 'Admin', scorer: 'Schreiber' };
+
+/** Benutzer-Anzeige mit Abmelden-Knopf für die Kopfzeile. */
+async function userMenu(container) {
+  try {
+    const { user } = await api('GET', '/api/auth/me');
+    if (!user) return;
+    container.replaceChildren(
+      h('span.muted', { style: 'font-size:.85rem' }, `${user.username} · ${ROLE_LABEL[user.role]}`),
+      h('button.small', { onclick: logout }, 'Abmelden'));
+  } catch { /* offline */ }
 }
 
 /** Mini-Hyperscript: h('div.card', {onclick}, 'Text', child) */

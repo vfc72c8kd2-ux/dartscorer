@@ -78,7 +78,27 @@ function openDb(file) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_visits_match ON visits(match_id, id);
+
+    CREATE TABLE IF NOT EXISTS users (
+      id            INTEGER PRIMARY KEY AUTOINCREMENT,
+      username      TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      password_hash TEXT NOT NULL,
+      role          TEXT NOT NULL CHECK (role IN ('admin','scorer')),
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
+
+  // Migration: Geräte-ID je Aufnahme für idempotente Offline-Übertragung
+  const visitCols = db.prepare('PRAGMA table_info(visits)').all().map((c) => c.name);
+  if (!visitCols.includes('client_id')) db.exec('ALTER TABLE visits ADD COLUMN client_id TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_client ON visits(match_id, client_id) WHERE client_id IS NOT NULL');
   return db;
 }
 

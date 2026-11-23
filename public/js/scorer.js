@@ -1,42 +1,69 @@
-/* Tablet-Scorer: Spiel wählen, Aufnahmen eintragen, automatische Übertragung. */
+/* Tablet-Scorer: Spiel wählen, Aufnahmen eintragen, Übertragung über den Offline-Puffer (outbox.js). */
 'use strict';
 
 const root = document.getElementById('app');
 const dialog = document.getElementById('dialog');
 const QUICK = [26, 41, 45, 60, 81, 85, 100, 140, 180, 0];
+const LIST_CACHE = 'dm_scorer_list_v1';
 
-let match = null;     // aktuelles Spiel inkl. state
+let matchId = null;   // geöffnetes Spiel
+let match = null;     // lokaler Stand (Server + offene Eingaben), siehe Outbox.view
 let input = '';       // aktuelle Eingabe
-let busy = false;
 let wakeLock = null;
+let sseOnline = false;
 
 window.addEventListener('hashchange', route);
 route();
 
-// Live-Synchronisation: falls dasselbe Spiel woanders geändert wird
-const conn = { el: null };
+// Änderungen aus dem Puffer (Übertragung, Konflikt, Verbindungsstatus)
+Outbox.subscribe((id, info) => {
+  if (info && info.conflict) {
+    toast(`${info.conflict} ${info.dropped} nicht übertragene Eingabe(n) verworfen – Stand vom Server übernommen.`);
+  }
+  if (id === null) return updateSync();
+  if (id === matchId) refreshView(); else updateSync();
+});
+
+// Live-Synchronisation: falls dasselbe Spiel auf einem anderen Gerät geändert wird
 const es = liveStream({
   match: (m) => {
-    if (match && m.id === match.id && !busy) { match = m; if (!match.state.finished) renderMatch(); else renderFinished(); }
-    else if (!match && ![...root.querySelectorAll('select')].some((s) => s.value)) renderList();
+    if (matchId && m.id === matchId) {
+      const e = Outbox.entry(matchId);
+      const known = e && e.server.visits.length ? e.server.visits[e.server.visits.length - 1].id : 0;
+      const lastId = m.state.lastVisit ? m.state.lastVisit.id : 0;
+      if (e && !e.ops.length && lastId !== known) reloadMatch();
+    } else if (!matchId && ![...root.querySelectorAll('select')].some((s) => s.value)) renderList();
   },
 });
-es.onerror = () => conn.el?.classList.add('off');
-es.onopen = () => conn.el?.classList.remove('off');
+es.onerror = () => { sseOnline = false; updateSync(); };
+es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); };
 
 function route() {
   const id = Number((location.hash.match(/match=(\d+)/) || [])[1]);
-  if (id) openMatch(id); else { match = null; releaseWake(); renderList(); }
+  if (id) openMatch(id); else { matchId = null; match = null; releaseWake(); renderList(); }
+}
+
+function refreshView() {
+  if (!matchId) return;
+  match = Outbox.view(matchId);
+  if (!match) return;
+  if (match.state.finished) renderFinished(); else renderMatch();
 }
 
 // ---------------- Spielauswahl ----------------
 async function renderList() {
   let matches = [];
   let players = [];
+  let offline = false;
   try {
     [matches, players] = await Promise.all([api('GET', '/api/matches?status=live,pending'), api('GET', '/api/players')]);
-  } catch (e) { toast(e.message); }
-  if (match) return; // inzwischen wurde ein Spiel geöffnet
+    try { localStorage.setItem(LIST_CACHE, JSON.stringify({ matches, players })); } catch { /* egal */ }
+  } catch (e) {
+    if (e.status === 401) return;
+    offline = true;
+    try { ({ matches, players } = JSON.parse(localStorage.getItem(LIST_CACHE)) || { matches: [], players: [] }); } catch { /* leer */ }
+  }
+  if (matchId) return; // inzwischen wurde ein Spiel geöffnet
 
   const live = matches.filter((m) => m.status === 'live');
   const pending = matches.filter((m) => m.status === 'pending');
@@ -47,19 +74,22 @@ async function renderList() {
     m.status === 'live' && h('div.muted', `Legs ${m.legs1} : ${m.legs2}`));
 
   root.replaceChildren(
-    topBar('Dart Scorer', h('a.btn.small', { href: '/', target: '_blank' }, 'Verwaltung')),
+    topBar('Dart Scorer', h('span.row', { id: 'user', style: 'gap:.5rem' })),
     h('div.s-list',
       h('div', { style: 'max-width:820px;margin:0 auto' },
+        offline && h('div.card', { style: 'border-color:var(--warn)' }, 'Keine Verbindung zum Server – zeige zwischengespeicherte Spiele. Eingaben werden lokal gespeichert und später übertragen.'),
         live.length > 0 && h('h3', 'Laufende Spiele'), live.map(tile),
         h('h3', 'Offene Spiele'),
         pending.length ? pending.map(tile) : h('p.muted', 'Keine offenen Spiele aus Turnieren oder Ligen.'),
         h('h3', { style: 'margin-top:1.5rem' }, 'Freies Spiel'),
-        friendlyForm(players),
+        friendlyForm(players, offline),
       )),
   );
+  userMenu(document.getElementById('user'));
+  updateSync();
 }
 
-function friendlyForm(players) {
+function friendlyForm(players, offline) {
   const opts = (sel) => [h('option', { value: '' }, 'Spieler wählen…'), ...players.map((p) => h('option', { value: p.id, selected: p.id === sel }, p.name))];
   const form = h('form.card',
     h('div.fields',
@@ -71,7 +101,7 @@ function friendlyForm(players) {
       h('div.field', h('label', 'Legs zum Sieg'), h('input', { type: 'number', name: 'legs_to_win', value: 3, min: 1, max: 21 })),
       h('div.field', h('label', ' '), h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: true }), 'Double Out')),
     ),
-    h('button.primary', { type: 'submit', style: 'width:100%;padding:.9rem;font-size:1.1rem' }, 'Spiel starten'),
+    h('button.primary', { type: 'submit', disabled: offline, style: 'width:100%;padding:.9rem;font-size:1.1rem' }, offline ? 'Neues Spiel nur mit Verbindung' : 'Spiel starten'),
   );
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -86,22 +116,50 @@ function friendlyForm(players) {
 }
 
 function topBar(title, ...right) {
-  conn.el = h('span.conn', { title: 'Verbindung zum Server' });
-  return h('div.s-top', conn.el, h('div.title', title), ...right);
+  return h('div.s-top', h('span', { id: 'sync' }), h('div.title', title), ...right);
+}
+
+/** Verbindungs-/Übertragungsanzeige in der Kopfzeile. */
+function updateSync() {
+  const el = document.getElementById('sync');
+  if (!el) return;
+  const n = Outbox.pendingCount();
+  const st = Outbox.status;
+  const online = st.online && sseOnline;
+  let node;
+  if (st.authRequired) {
+    node = h('button.small.sync-bad', { onclick: goToLogin, title: 'Eingaben bleiben gespeichert' }, `Anmeldung abgelaufen · ${n} wartend – neu anmelden`);
+  } else if (n && !st.online) {
+    node = h('button.small.sync-bad', { onclick: () => Outbox.retryNow(), title: 'Erneut versuchen' }, `Offline · ${n} wartend`);
+  } else if (n) {
+    node = h('span.sync-wait', `Übertrage ${n} …`);
+  } else {
+    node = h('span.conn' + (online ? '' : '.off'), { title: online ? 'Verbunden' : 'Keine Verbindung' });
+  }
+  el.replaceChildren(node);
 }
 
 // ---------------- Spiel ----------------
 async function openMatch(id) {
-  try {
-    match = await api('GET', `/api/matches/${id}`);
-  } catch (e) {
-    toast(e.message);
-    location.hash = '';
-    return;
-  }
+  matchId = id;
   input = '';
   requestWake();
-  if (match.state.finished) renderFinished(); else renderMatch();
+  if (Outbox.entry(id)) refreshView(); // sofort lokalen Stand zeigen
+  try {
+    Outbox.setServer(await api('GET', `/api/matches/${id}`));
+  } catch (e) {
+    if (e.status === 401) return;
+    if (!Outbox.entry(id)) {
+      toast(e.status ? e.message : 'Keine Verbindung – Spiel ist auf diesem Gerät nicht gespeichert.');
+      location.hash = '';
+      return;
+    }
+  }
+  if (matchId === id) refreshView();
+}
+
+async function reloadMatch() {
+  try { if (Outbox.setServer(await api('GET', `/api/matches/${matchId}`))) refreshView(); } catch { /* offline */ }
 }
 
 function renderMatch() {
@@ -123,7 +181,7 @@ function renderMatch() {
         h('span', 'Darts ', h('b', p.dartsInLeg)),
         h('span', '180er ', h('b', p.count180)),
         h('span', 'Checkout ', h('b', `${p.checkouts}/${p.checkoutAttempts}`))),
-      h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : ''), v.score))),
+      h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : '') + (v.id == null ? '.pending' : ''), v.score))),
       h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''),
     );
   });
@@ -152,6 +210,7 @@ function renderMatch() {
     ),
   );
   updateDisplay(display);
+  updateSync();
 }
 
 function updateDisplay(display = document.querySelector('.s-display')) {
@@ -176,7 +235,7 @@ function enterRemaining() {
 }
 
 async function submit(score) {
-  if (busy || !match || match.state.finished) return;
+  if (!match || match.state.finished) return;
   if (!Darts.isValidVisitScore(score)) { toast(`${score} ist keine gültige Aufnahme.`); return; }
   const st = match.state;
   const remaining = st.players[st.turn].remaining;
@@ -188,18 +247,11 @@ async function submit(score) {
       if (!darts) return;
     }
   }
-  busy = true;
-  try {
-    match = await api('POST', `/api/matches/${match.id}/visits`, { score, darts });
-    input = '';
-    const last = match.state.lastVisit;
-    if (last && last.bust) toast('Überworfen – Bust!');
-    if (match.state.finished) renderFinished(); else renderMatch();
-  } catch (e) {
-    toast(e.message);
-  } finally {
-    busy = false;
-  }
+  let v;
+  try { v = Game.buildVisit(match, match.state, { score, darts }); } catch (e) { toast(e.message); return; }
+  input = '';
+  if (v.bust) toast('Überworfen – Bust!');
+  Outbox.addVisit(matchId, score, darts);   // zeigt sofort an, überträgt im Hintergrund
 }
 
 function askDarts(min) {
@@ -215,20 +267,23 @@ function askDarts(min) {
   });
 }
 
-async function undo() {
-  if (busy) return;
-  busy = true;
+function undo() {
   try {
-    match = await api('DELETE', `/api/matches/${match.id}/visits/last`);
+    Outbox.undo(matchId);
     input = '';
-    renderMatch();
-  } catch (e) { toast(e.message); } finally { busy = false; }
+  } catch (e) { toast(e.message); }
 }
 
 async function editBoard() {
   const board = prompt('Board-Nummer / Bezeichnung:', match.board || '');
   if (board === null) return;
-  try { match = await api('PUT', `/api/matches/${match.id}/board`, { board }); renderMatch(); } catch (e) { toast(e.message); }
+  try {
+    const m = await api('PUT', `/api/matches/${match.id}/board`, { board });
+    const e = Outbox.entry(matchId);
+    if (e) { e.server.board = m.board; Outbox.setServer(e.server, { force: false }); }
+    match.board = m.board;
+    renderMatch();
+  } catch (e) { toast(e.status ? e.message : 'Board kann nur mit Verbindung geändert werden.'); }
 }
 
 function renderFinished() {
@@ -246,9 +301,10 @@ function renderFinished() {
     ['Bestes Leg', (p) => (p.bestLeg ? `${p.bestLeg} Darts` : '–')],
   ];
   root.replaceChildren(
-    topBar(match.competition_name || 'Freies Spiel'),
+    topBar(match.competition_name || 'Freies Spiel', h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     h('div.s-finished',
       h('div.muted', 'Spiel beendet'),
+      match.pending > 0 && h('div', { style: 'color:var(--warn);margin-top:.4rem' }, `${match.pending} Eingabe(n) werden noch übertragen …`),
       h('div.winner', `🏆 ${names[st.winner]}`),
       h('table',
         h('thead', h('tr', h('th', names[0]), h('th'), h('th', names[1]))),
@@ -258,6 +314,7 @@ function renderFinished() {
         h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel')),
     ),
   );
+  updateSync();
 }
 
 // Hardware-Tastatur

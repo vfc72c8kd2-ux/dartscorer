@@ -1,7 +1,7 @@
 'use strict';
 /* Fachlogik: Spieler, Wettbewerbe, Matches, Aufnahmen. */
 const { tx } = require('./db');
-const { computeState, buildVisit, userError } = require('./game');
+const { computeState, buildVisit, userError } = require('../shared/game');
 const schedule = require('./schedule');
 
 function createService(db, emitter) {
@@ -215,8 +215,8 @@ function createService(db, emitter) {
   function getMatch(id) {
     const m = matchRows('WHERE m.id=?', id)[0];
     if (!m) throw notFound('Spiel');
-    const visits = q('SELECT * FROM visits WHERE match_id=? ORDER BY id').all(id);
-    return { ...m, state: computeState(m, visits) };
+    const visits = q('SELECT id, leg, slot, score, darts, bust, client_id FROM visits WHERE match_id=? ORDER BY id').all(id);
+    return { ...m, visits, state: computeState(m, visits) };
   }
 
   function createFriendly(data) {
@@ -267,12 +267,32 @@ function createService(db, emitter) {
     updateCompetitionStatus(m.competition_id);
   }
 
+  function conflict() {
+    const e = new Error('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
+    e.status = 409;
+    return e;
+  }
+
+  /** ID der letzten Aufnahme (0 = keine) – Basis für Konflikterkennung. */
+  function lastVisitId(m) { return m.visits.length ? m.visits[m.visits.length - 1].id : 0; }
+
+  /**
+   * Aufnahme eintragen.
+   * input.client_id: eindeutige ID vom Gerät → doppelte Übertragung wird ignoriert.
+   * input.base: letzte Aufnahme-ID, die das Gerät kannte → sonst 409 Konflikt.
+   */
   function addVisit(id, input) {
+    const clientId = input.client_id ? String(input.client_id).slice(0, 64) : null;
+    if (clientId) {
+      const dup = q('SELECT id FROM visits WHERE match_id=? AND client_id=?').get(id, clientId);
+      if (dup) return getMatch(id);
+    }
     const result = tx(db, () => {
       const m = getMatch(id);
       if (m.status === 'waiting' || m.status === 'bye') throw userError('Dieses Spiel kann noch nicht gespielt werden.');
+      if (input.base != null && Number(input.base) !== lastVisitId(m)) throw conflict();
       const v = buildVisit(m, m.state, input);
-      q('INSERT INTO visits (match_id, leg, slot, score, darts, bust) VALUES (?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust);
+      q('INSERT INTO visits (match_id, leg, slot, score, darts, bust, client_id) VALUES (?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, clientId);
       syncMatch(id);
       return getMatch(id);
     });
@@ -281,11 +301,26 @@ function createService(db, emitter) {
     return result;
   }
 
-  function undoVisit(id) {
+  /**
+   * Letzte Aufnahme löschen.
+   * expect / expectClient: ID bzw. Geräte-ID der Aufnahme, die das Gerät löschen will.
+   * Existiert sie nicht (mehr), ist nichts zu tun (Wiederholung nach Verbindungsabbruch).
+   * Ist sie nicht die letzte Aufnahme, gibt es einen Konflikt (409).
+   */
+  function undoVisit(id, { expect, expectClient } = {}) {
+    if (expectClient) {
+      const row = q('SELECT id FROM visits WHERE match_id=? AND client_id=?').get(id, String(expectClient));
+      if (!row) return getMatch(id);
+      expect = row.id;
+    } else if (expect != null && expect !== '') {
+      const exists = q('SELECT id FROM visits WHERE match_id=? AND id=?').get(id, Number(expect));
+      if (!exists) return getMatch(id);
+    }
     const result = tx(db, () => {
       getMatch(id);
       const last = q('SELECT id FROM visits WHERE match_id=? ORDER BY id DESC LIMIT 1').get(id);
       if (!last) throw userError('Keine Aufnahme zum Rückgängigmachen.');
+      if (expect != null && expect !== '' && last.id !== Number(expect)) throw conflict();
       q('DELETE FROM visits WHERE id=?').run(last.id);
       syncMatch(id);
       return getMatch(id);

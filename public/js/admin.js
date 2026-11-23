@@ -10,7 +10,9 @@ const routes = [
   [/^players$/, viewPlayers],
   [/^competitions$/, viewCompetitions],
   [/^competitions\/(\d+)$/, viewCompetition],
+  [/^users$/, viewUsers],
 ];
+userMenu(document.getElementById('user'));
 
 async function render() {
   const path = location.hash.replace(/^#\/?/, '');
@@ -340,4 +342,57 @@ function standingsTable(rows) {
       h('td.r.num', fmtAvg(r.average)), h('td.r.num', h('strong', r.points)),
     ))),
   ));
+}
+
+// ---------------- Benutzer ----------------
+async function viewUsers() {
+  const [users, me] = await Promise.all([api('GET', '/api/users'), api('GET', '/api/auth/me')]);
+  return h('div.stack',
+    h('div.row.spread', h('h1', 'Benutzer'), h('button.primary', { onclick: () => userDialog() }, '+ Benutzer anlegen')),
+    h('div.card',
+      h('p.muted', { style: 'margin-top:0' },
+        h('strong', 'Admin'), ': Verwaltung, Turniere, Ligen, Spieler, Benutzer und Scorer. ',
+        h('strong', 'Schreiber'), ': nur Scorer (Spiele eintragen, freie Spiele starten). ',
+        'Die Live-Ansicht ist ohne Anmeldung sichtbar.'),
+      h('div.table-wrap', h('table',
+        h('thead', h('tr', h('th', 'Benutzername'), h('th', 'Rolle'), h('th', 'Angelegt'), h('th'))),
+        h('tbody', users.map((u) => h('tr',
+          h('td', h('strong', u.username), u.id === me.user.id && h('span.muted', ' (du)')),
+          h('td', h('span.badge' + (u.role === 'admin' ? '.finished' : ''), ROLE_LABEL[u.role])),
+          h('td', fmtDate(u.created_at)),
+          h('td.r', h('div.row', { style: 'justify-content:flex-end;gap:.4rem' },
+            h('button.small', { onclick: () => userDialog(u) }, 'Bearbeiten'),
+            u.id !== me.user.id && h('button.small.danger', { onclick: () => deleteUser(u) }, 'Löschen'))),
+        ))),
+      )),
+    ),
+  );
+}
+
+function userDialog(u = {}) {
+  const form = h('form',
+    h('h2', u.id ? 'Benutzer bearbeiten' : 'Neuer Benutzer'),
+    h('div.field', h('label', 'Benutzername *'), h('input', { name: 'username', value: u.username || '', required: true, autocomplete: 'off', autocapitalize: 'none' })),
+    h('div.field', h('label', 'Rolle'), select('role', u.role || 'scorer', [['scorer', 'Schreiber (nur Scorer)'], ['admin', 'Admin (alles)']])),
+    h('div.field', h('label', u.id ? 'Neues Passwort (leer lassen = unverändert)' : 'Passwort * (mind. 6 Zeichen)'),
+      h('input', { name: 'password', type: 'password', autocomplete: 'new-password', required: !u.id, minlength: 6 })),
+    h('div.row', { style: 'justify-content:flex-end' },
+      h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
+      h('button.primary', { type: 'submit' }, 'Speichern')),
+  );
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(u.id ? 'PUT' : 'POST', u.id ? `/api/users/${u.id}` : '/api/users', formData(form));
+      closeDialog();
+      toast('Gespeichert', true);
+      render();
+    } catch (err) { toast(err.message); }
+  };
+  openDialog(form);
+}
+
+async function deleteUser(u) {
+  if (!confirm(`Benutzer ${u.username} löschen?`)) return;
+  try { await api('DELETE', `/api/users/${u.id}`); render(); } catch (e) { toast(e.message); }
 }

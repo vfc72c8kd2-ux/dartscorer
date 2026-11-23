@@ -1,0 +1,123 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const { openDb } = require('../server/db');
+const { createApp } = require('../server/app');
+
+async function startServer() {
+  const { app } = createApp(openDb(':memory:'));
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  return { server, base };
+}
+
+/** Kleiner HTTP-Client mit Cookie-Speicher. */
+function client(base) {
+  let cookie = '';
+  return async (method, url, body, { csrf = true } = {}) => {
+    const res = await fetch(base + url, {
+      method,
+      redirect: 'manual',
+      headers: { ...(csrf ? { 'X-DM': '1' } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cookie ? { Cookie: cookie } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch { data = text; }
+    return { status: res.status, data, location: res.headers.get('location') };
+  };
+}
+
+test('Ersteinrichtung, Login und Rollen', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const anon = client(base);
+  const admin = client(base);
+  const scorer = client(base);
+
+  assert.strictEqual((await anon('GET', '/api/auth/me')).data.setupNeeded, true);
+  assert.strictEqual((await anon('GET', '/api/players')).status, 401);
+  assert.strictEqual((await anon('GET', '/')).status, 302, 'Verwaltung leitet zum Login');
+  assert.strictEqual((await anon('GET', '/live')).status, 200, 'Live ist öffentlich');
+  assert.strictEqual((await anon('GET', '/api/live')).status, 200);
+
+  assert.strictEqual((await admin('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' })).status, 200);
+  assert.strictEqual((await anon('POST', '/api/auth/setup', { username: 'x', password: 'geheim123' })).status, 403, 'Setup nur einmal');
+
+  // CSRF-Header ist Pflicht
+  assert.strictEqual((await admin('POST', '/api/players', { name: 'A' }, { csrf: false })).status, 403);
+  const p1 = (await admin('POST', '/api/players', { name: 'Anna' })).data;
+  const p2 = (await admin('POST', '/api/players', { name: 'Ben' })).data;
+
+  assert.strictEqual((await admin('POST', '/api/users', { username: 'tablet', password: 'abc', role: 'scorer' })).status, 400, 'Passwort zu kurz');
+  assert.strictEqual((await admin('POST', '/api/users', { username: 'tablet', password: 'tablet1', role: 'scorer' })).status, 200);
+
+  assert.strictEqual((await scorer('POST', '/api/auth/login', { username: 'tablet', password: 'falsch' })).status, 401);
+  assert.strictEqual((await scorer('POST', '/api/auth/login', { username: 'tablet', password: 'tablet1' })).status, 200);
+
+  // Schreiber: Scorer ja, Verwaltung nein
+  assert.strictEqual((await scorer('GET', '/scorer')).status, 200);
+  assert.match((await scorer('GET', '/')).location, /denied=1/);
+  assert.strictEqual((await scorer('GET', '/api/competitions')).status, 403);
+  assert.strictEqual((await scorer('POST', '/api/players', { name: 'X' })).status, 403);
+  assert.strictEqual((await scorer('GET', '/api/users')).status, 403);
+  const m = await scorer('POST', '/api/matches', { player1_id: p1.id, player2_id: p2.id, start_score: 301, legs_to_win: 1 });
+  assert.strictEqual(m.status, 200);
+  assert.strictEqual((await scorer('POST', `/api/matches/${m.data.id}/visits`, { score: 60 })).status, 200);
+
+  // Letzter Admin bleibt geschützt
+  const users = (await admin('GET', '/api/users')).data;
+  const me = users.find((u) => u.username === 'chef');
+  assert.strictEqual((await admin('DELETE', `/api/users/${me.id}`)).status, 400);
+  assert.strictEqual((await admin('PUT', `/api/users/${me.id}`, { role: 'scorer' })).status, 400);
+
+  // Passwortänderung beendet Sitzungen des Benutzers
+  const tablet = users.find((u) => u.username === 'tablet');
+  await admin('PUT', `/api/users/${tablet.id}`, { password: 'neuesPW1' });
+  assert.strictEqual((await scorer('GET', '/api/matches')).status, 401);
+
+  await admin('POST', '/api/auth/logout');
+  assert.strictEqual((await admin('GET', '/api/players')).status, 401);
+});
+
+test('Offline-Übertragung: Wiederholung und Konflikte', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const api = client(base);
+  await api('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
+  const a = (await api('POST', '/api/players', { name: 'A' })).data;
+  const b = (await api('POST', '/api/players', { name: 'B' })).data;
+  const id = (await api('POST', '/api/matches', { player1_id: a.id, player2_id: b.id, start_score: 501, legs_to_win: 1 })).data.id;
+  const url = `/api/matches/${id}/visits`;
+
+  // Doppelt gesendete Aufnahme (Antwort ging verloren) wird nur einmal gezählt
+  let r = await api('POST', url, { score: 100, client_id: 'c1', base: 0 });
+  const firstId = r.data.visits[0].id;
+  r = await api('POST', url, { score: 100, client_id: 'c1', base: 0 });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.data.visits.length, 1);
+
+  // Veralteter Stand → Konflikt
+  r = await api('POST', url, { score: 60, client_id: 'c2', base: 0 });
+  assert.strictEqual(r.status, 409);
+  r = await api('POST', url, { score: 60, client_id: 'c2', base: firstId });
+  assert.strictEqual(r.status, 200);
+
+  // Undo per Geräte-ID, Wiederholung ist harmlos
+  r = await api('DELETE', `${url}/last?expect_client=c2`);
+  assert.strictEqual(r.data.visits.length, 1);
+  r = await api('DELETE', `${url}/last?expect_client=c2`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.data.visits.length, 1, 'zweites Undo löscht nichts weiter');
+
+  // Undo einer Aufnahme, die nicht mehr die letzte ist → Konflikt
+  await api('POST', url, { score: 45, client_id: 'c3' });
+  r = await api('DELETE', `${url}/last?expect_client=c1`);
+  assert.strictEqual(r.status, 409);
+
+  // Geräte-IDs werden öffentlich nicht ausgeliefert
+  const live = (await client(base)('GET', '/api/live')).data;
+  assert.ok(!JSON.stringify(live).includes('c3'));
+});

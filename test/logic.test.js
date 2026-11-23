@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const Darts = require('../shared/darts');
-const { computeState, buildVisit } = require('../server/game');
+const { computeState, buildVisit } = require('../shared/game');
 const schedule = require('../server/schedule');
 const { openDb } = require('../server/db');
 const { createService } = require('../server/service');

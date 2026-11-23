@@ -1,0 +1,205 @@
+/*
+ * Offline-Puffer für den Scorer.
+ *
+ * Jede Eingabe (Aufnahme oder Undo) landet zuerst als "Operation" im
+ * localStorage und wird dann der Reihe nach an den Server geschickt.
+ * Der angezeigte Spielstand = letzter Server-Stand + noch offene Operationen,
+ * berechnet mit derselben Spiellogik wie auf dem Server (shared/game.js).
+ *
+ * - Jede Aufnahme trägt eine Geräte-ID (client_id): wird sie nach einem
+ *   Verbindungsabbruch doppelt gesendet, ignoriert der Server die Wiederholung.
+ * - Jede Aufnahme trägt die zuletzt bekannte Server-Aufnahme (base): hat
+ *   jemand anderes das Spiel inzwischen verändert, meldet der Server 409.
+ * - Netzwerkfehler, 5xx, 401 (Login abgelaufen) und 429 → später erneut versuchen.
+ *   Andere Fehler (z. B. Konflikt) → offene Eingaben dieses Spiels verwerfen
+ *   und den Server-Stand übernehmen.
+ */
+'use strict';
+
+const Outbox = (() => {
+  const KEY = 'dm_outbox_v1';
+  const listeners = new Set();
+  let store = load();          // { [matchId]: { server: Match, ops: Op[], touched: number } }
+  let flushing = false;
+  let retryTimer = null;
+  let retryDelay = 1000;
+  let inflight = null;         // gerade gesendete Operation (darf lokal nicht entfernt werden)
+  let status = { online: navigator.onLine, authRequired: false, lastError: null };
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
+  }
+  function save() {
+    // Alte Einträge ohne offene Operationen aufräumen (max. 15 behalten)
+    const ids = Object.keys(store).sort((a, b) => store[b].touched - store[a].touched);
+    ids.slice(15).forEach((id) => { if (!store[id].ops.length) delete store[id]; });
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* Speicher voll/gesperrt */ }
+  }
+  function emit(matchId, info) { listeners.forEach((fn) => fn(matchId, info)); }
+
+  function uid() {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  const lastServerId = (m) => (m.visits.length ? m.visits[m.visits.length - 1].id : 0);
+
+  /** Server-Stand übernehmen (nur wenn nichts mehr offen ist, sonst würde er Eingaben überdecken). */
+  function setServer(match, { force = false } = {}) {
+    const e = store[match.id];
+    if (e && e.ops.length && !force) return false;
+    store[match.id] = { server: match, ops: e && !force ? e.ops : [], touched: Date.now() };
+    save();
+    return true;
+  }
+
+  function entry(matchId) { return store[matchId] || null; }
+
+  /** Lokaler Stand: Server-Aufnahmen + offene Operationen. */
+  function view(matchId) {
+    const e = store[matchId];
+    if (!e) return null;
+    const m = e.server;
+    const visits = m.visits.map((v) => ({ ...v }));
+    for (const op of e.ops) {
+      if (op.type === 'visit') {
+        const st = Game.computeState(m, visits);
+        try {
+          const v = Game.buildVisit(m, st, op);
+          visits.push({ ...v, id: null, client_id: op.client_id, pending: true });
+        } catch { /* ungültig geworden – Server entscheidet */ }
+      } else if (op.type === 'undo') {
+        visits.pop();
+      }
+    }
+    return { ...m, visits, state: Game.computeState(m, visits), pending: e.ops.length };
+  }
+
+  function addVisit(matchId, score, darts) {
+    const e = store[matchId];
+    e.ops.push({ type: 'visit', client_id: uid(), score, darts: darts ?? null });
+    e.touched = Date.now();
+    save();
+    emit(matchId);
+    flush();
+  }
+
+  function undo(matchId) {
+    const e = store[matchId];
+    const v = view(matchId);
+    const last = v.visits[v.visits.length - 1];
+    if (!last) throw new Error('Keine Aufnahme zum Rückgängigmachen.');
+    const lastOp = e.ops[e.ops.length - 1];
+    if (last.pending && lastOp && lastOp.type === 'visit' && lastOp.client_id === last.client_id && lastOp !== inflight) {
+      e.ops.pop(); // noch nicht gesendet → einfach entfernen
+    } else {
+      e.ops.push({ type: 'undo', expect: last.id, expect_client: last.client_id || null });
+    }
+    e.touched = Date.now();
+    save();
+    emit(matchId);
+    flush();
+  }
+
+  function pendingCount() {
+    return Object.values(store).reduce((n, e) => n + e.ops.length, 0);
+  }
+
+  async function request(method, url, body) {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 10000);
+    let res;
+    try {
+      res = await fetch(url, {
+        method, signal: ctrl.signal,
+        headers: { 'X-DM': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch {
+      const e = new Error('Keine Verbindung zum Server.');
+      e.network = true;
+      throw e;
+    } finally { clearTimeout(t); }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { const e = new Error(data.error || `Fehler ${res.status}`); e.status = res.status; throw e; }
+    return data;
+  }
+
+  const retryable = (e) => e.network || e.status >= 500 || e.status === 401 || e.status === 429 || e.status === 403 && /Ungültige Anfrage/.test(e.message);
+
+  async function flush() {
+    if (flushing) return;
+    flushing = true;
+    clearTimeout(retryTimer);
+    try {
+      for (const id of Object.keys(store)) {
+        const e = store[id];
+        while (e.ops.length) {
+          const op = e.ops[0];
+          inflight = op;
+          try {
+            let m;
+            if (op.type === 'visit') {
+              m = await request('POST', `/api/matches/${id}/visits`, { score: op.score, darts: op.darts, client_id: op.client_id, base: lastServerId(e.server) });
+            } else {
+              const qs = new URLSearchParams();
+              if (op.expect_client) qs.set('expect_client', op.expect_client);
+              else if (op.expect != null) qs.set('expect', op.expect);
+              m = await request('DELETE', `/api/matches/${id}/visits/last?${qs}`);
+            }
+            if (e.ops[0] === op) e.ops.shift();
+            e.server = m;
+            e.touched = Date.now();
+            save();
+            setStatus({ online: true, authRequired: false, lastError: null });
+            retryDelay = 1000;
+            emit(Number(id));
+          } catch (err) {
+            if (retryable(err)) {
+              setStatus({ online: !err.network, authRequired: err.status === 401, lastError: err.message });
+              scheduleRetry();
+              return;
+            }
+            // Konflikt / ungültig: offene Eingaben dieses Spiels verwerfen
+            const dropped = e.ops.length;
+            e.ops = [];
+            try { e.server = await request('GET', `/api/matches/${id}`); } catch { /* später */ }
+            save();
+            emit(Number(id), { conflict: err.message, dropped });
+          } finally {
+            inflight = null;
+          }
+        }
+      }
+    } finally {
+      flushing = false;
+    }
+  }
+
+  function scheduleRetry() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(flush, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 15000);
+  }
+
+  function setStatus(s) {
+    const changed = JSON.stringify(s) !== JSON.stringify(status);
+    status = s;
+    if (changed) emit(null);
+  }
+
+  window.addEventListener('online', () => { retryDelay = 1000; flush(); });
+  window.addEventListener('offline', () => setStatus({ ...status, online: false }));
+  window.addEventListener('beforeunload', (ev) => { if (pendingCount()) { ev.preventDefault(); ev.returnValue = ''; } });
+  // Beim Laden: Reste aus einer früheren Sitzung übertragen
+  setTimeout(flush, 0);
+
+  return {
+    view, entry, setServer, addVisit, undo, flush, pendingCount,
+    get status() { return status; },
+    retryNow() { retryDelay = 1000; flush(); },
+    subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    _reset() { store = {}; save(); },
+  };
+})();
