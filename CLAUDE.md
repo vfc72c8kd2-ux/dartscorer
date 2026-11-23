@@ -79,6 +79,8 @@ wie hier gearbeitet wird.
   „⇄ Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
+- **Checkout-Wege** (Double Out) aus fester Tabelle nach dartcoach.de/dart-checkout (`CHECKOUT_TABLE` in `shared/darts.js`,
+  erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
   Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.

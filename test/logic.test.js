@@ -19,6 +19,27 @@ test('Checkout-Vorschläge', () => {
   assert.strictEqual(Darts.isValidVisitScore(180), true);
 });
 
+test('Checkout-Wege nach dartcoach.de-Tabelle', () => {
+  const val = (d) => (d === 'Bull' ? 50 : d === '25' ? 25 : { S: 1, D: 2, T: 3 }[d[0]] * Number(d.slice(1)));
+  // Beispiele aus der Tabelle
+  assert.deepStrictEqual(Darts.checkoutSuggestion(135), ['Bull', 'T15', 'D20']);
+  assert.deepStrictEqual(Darts.checkoutSuggestion(110), ['T20', 'S10', 'D20']);
+  assert.deepStrictEqual(Darts.checkoutSuggestion(60), ['S20', 'D20']);
+  assert.deepStrictEqual(Darts.checkoutSuggestion(50), ['S18', 'D16']);
+  assert.deepStrictEqual(Darts.checkoutSuggestion(41), ['S9', 'D16']);
+  // Mindest-Darts bleiben unabhängig von der Empfehlung (50 = Bull mit einem Dart)
+  assert.strictEqual(Darts.minCheckoutDarts(50), 1);
+  assert.strictEqual(Darts.minCheckoutDarts(110), 2);
+  // Jeder Weg ergibt genau den Rest, endet auf einem Doppel und gibt es genau für checkbare Reste
+  for (let n = 2; n <= 170; n++) {
+    const p = Darts.checkoutSuggestion(n);
+    assert.strictEqual(!!p, Darts.isCheckoutPossible(n), `Rest ${n}`);
+    if (!p) continue;
+    assert.strictEqual(p.reduce((a, d) => a + val(d), 0), n, `Summe ${n}`);
+    assert.ok(/^D|^Bull$/.test(p[p.length - 1]), `Doppel am Ende ${n}`);
+  }
+});
+
 const match = { start_score: 101, legs_to_win: 2, double_out: 1 };
 
 function play(m, inputs) {
