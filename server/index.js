@@ -16,12 +16,14 @@ if (auth.userCount() === 0 && process.env.ADMIN_PASSWORD) {
   console.log(`Admin-Konto „${process.env.ADMIN_USER || 'admin'}“ angelegt.`);
 }
 
+const portSuffix = PORT === 80 ? '' : `:${PORT}`;
+
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Dartscorer läuft auf http://localhost:${PORT}`);
-  if (auth.userCount() === 0) console.log(`  Ersteinrichtung: http://localhost:${PORT}/login – erstes Admin-Konto anlegen`);
+  console.log(`Dartscorer läuft auf http://localhost${portSuffix}`);
+  if (auth.userCount() === 0) console.log(`  Ersteinrichtung: http://localhost${portSuffix}/login – erstes Admin-Konto anlegen`);
   for (const addrs of Object.values(os.networkInterfaces())) {
     for (const a of addrs || []) {
-      if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Tablet): http://${a.address}:${PORT}/scorer`);
+      if (a.family === 'IPv4' && !a.internal) console.log(`  Im Netzwerk (Tablet): http://${a.address}${portSuffix}/scorer`);
     }
   }
 });

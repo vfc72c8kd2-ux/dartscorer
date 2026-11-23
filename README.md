@@ -50,7 +50,64 @@ Danach unter *Benutzer* je Tablet (oder für alle Schreiber) ein Konto mit Rolle
 Tablet und Rechner müssen im selben Netzwerk sein. Tipp: Scorer-Seite auf dem Tablet
 „Zum Home-Bildschirm hinzufügen“, dann läuft sie im Vollbild.
 
-Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000), `DB_FILE` (Standard `data/dartscorer.db`).
+Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000, auf dem Pi 80), `DB_FILE` (Standard `data/dartscorer.db`, auf dem Pi `/var/lib/dartscorer/dartscorer.db`).
+
+## Betrieb im Vereinsheim (Raspberry Pi)
+
+```
+WLAN-Router ── LAN-Kabel ── Raspberry Pi (Server + Datenbank)
+     │
+     └─ WLAN ── Tablets (je Board eins, /scorer) · TV/Beamer (/live) · Handys (/live)
+```
+
+**Hardware:** Raspberry Pi 4 oder 5 (ab 2 GB), offizielles Netzteil, gute SD-Karte (A2) oder USB-SSD,
+eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft problemlos ein Dutzend Boards.
+
+**Einrichtung:**
+
+1. Mit dem *Raspberry Pi Imager* „Raspberry Pi OS Lite (64-bit)“ auf die SD-Karte schreiben.
+   In den Einstellungen des Imagers Benutzer/Passwort festlegen und **SSH aktivieren**.
+2. Pi per LAN-Kabel an den Router, einschalten, vom PC aus verbinden: `ssh <benutzer>@raspberrypi.local`
+3. Installieren:
+   ```bash
+   sudo apt update && sudo apt install -y git
+   git clone https://github.com/vfc72c8kd2-ux/dartscorer.git
+   cd dartscorer
+   git checkout claude/pensive-tesla-93hmoc
+   sudo ./deploy/install-pi.sh
+   ```
+   Optional `--hostname dartpi` (dann zusätzlich `http://dartpi.local`) oder `--port 3000`.
+4. Im Router dem Pi eine **feste IP** geben (DHCP-Reservierung), z. B. `192.168.1.10`.
+5. Im Browser `http://192.168.1.10/` öffnen → Admin-Konto anlegen → Boards, Schreiber-Konten, Spieler anlegen.
+6. Auf jedem Tablet `http://192.168.1.10/scorer` öffnen, anmelden, Board wählen und die Seite zum
+   Startbildschirm hinzufügen. **Bildschirm-Abschaltung in den Tablet-Einstellungen auf „nie“ stellen**
+   (das automatische Wachhalten funktioniert im lokalen Netz ohne HTTPS nicht).
+7. Am TV `http://192.168.1.10/live` öffnen.
+
+Das Installationsskript richtet Node.js 22, den Autostart-Dienst `dartscorer` (läuft nach Neustart oder
+Stromausfall von selbst wieder an) und eine stündliche Sicherung ein. Es kann gefahrlos erneut ausgeführt werden.
+
+| Aufgabe | Befehl |
+|---|---|
+| Status | `systemctl status dartscorer` |
+| Protokoll ansehen | `journalctl -u dartscorer -f` |
+| Neu starten | `sudo systemctl restart dartscorer` |
+| Update auf neueste Version | `./deploy/update.sh` (sichert vorher die Datenbank) |
+| Sicherung sofort | `sudo dartscorer-backup` |
+
+**Daten & Sicherungen:** Die Datenbank liegt in `/var/lib/dartscorer/dartscorer.db`. Sicherungen landen
+stündlich (nur wenn sich etwas geändert hat) in `/var/lib/dartscorer/backups` – die letzten 60 bleiben erhalten.
+Ist ein USB-Stick eingehängt (`/media/…` oder `/mnt/…`), wird jede Sicherung zusätzlich in den Ordner
+`dartscorer-backups` auf dem Stick kopiert.
+
+**Wiederherstellen:**
+```bash
+sudo systemctl stop dartscorer
+sudo cp /var/lib/dartscorer/backups/dartscorer-<datum>.db /var/lib/dartscorer/dartscorer.db
+sudo rm -f /var/lib/dartscorer/dartscorer.db-wal /var/lib/dartscorer/dartscorer.db-shm
+sudo chown <benutzer>: /var/lib/dartscorer/dartscorer.db
+sudo systemctl start dartscorer
+```
 
 ## Ablauf
 
