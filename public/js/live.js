@@ -151,13 +151,15 @@ function renderTV(changedId) {
   const unit = Math.max(8, Math.min(best.tw / 30, best.th / 22));
   // Rest so groß wie möglich: drei Ziffern müssen in eine Kachelhälfte passen,
   // und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik bleibt die restliche Höhe
-  const half = best.tw / 2 - unit * 1.5;
-  const rest = Math.max(24, Math.min(unit * 9, half / 2.3, best.th - unit * 13.2));
+  // Daneben (außen) steht die letzte Aufnahme in gut einem Drittel der Größe
+  const half = best.tw / 2 - unit * 1.8;
+  const rest = Math.max(24, Math.min(unit * 9, half / 2.75, best.th - unit * 12));
+  const last = Math.max(12, rest * 0.34);
   const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
   // Namen auf den „Nächstes Spiel“-Kacheln: so groß, wie Breite und Höhe es erlauben
   const nextName = Math.max(14, Math.min(unit * 3.4, best.tw / 15, (best.th - unit * 9) / 3.4));
   const grid = h('div.tv-grid', {
-    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
+    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --last: ${Math.round(last)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
   }, tiles.map((t) => t.el()));
   root.replaceChildren(head, grid);
   // Sicherheitsnetz: Passt eine Kachel nicht (z. B. mit Ausbullen-Streifen oder Checkout-Weg),
@@ -167,13 +169,16 @@ function renderTV(changedId) {
     const body = tile.querySelector('.lc-body');
     const cut = (s) => {
       const box = body.getBoundingClientRect();
-      return [...s.children].some((ch) => { const r = ch.getBoundingClientRect(); return r.bottom > box.bottom + 1 || r.top < box.top - 1; });
+      if ([...s.children].some((ch) => { const r = ch.getBoundingClientRect(); return r.bottom > box.bottom + 1 || r.top < box.top - 1; })) return true;
+      // zu breit (Rest und letzte Aufnahme nebeneinander)
+      return s.scrollWidth > s.clientWidth + 3 || [...s.querySelectorAll('.rest')].some((e) => e.scrollWidth > e.clientWidth + 3);
     };
     let r = rest;
     let c = check;
     while (r > 24 && sides.some(cut)) {
       r *= 0.92; c *= 0.92;
       tile.style.setProperty('--rest', `${Math.round(r)}px`);
+      tile.style.setProperty('--last', `${Math.round(Math.max(12, r * 0.34))}px`);
       tile.style.setProperty('--check', `${Math.round(c)}px`);
     }
   }

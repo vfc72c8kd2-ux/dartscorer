@@ -53,6 +53,41 @@ function avoidSameGroup(pairs) {
   return pairs;
 }
 
+/**
+ * K.-o. nach Gruppen: Freilose bekommen die Weitergekommenen mit dem höchsten Average der Gruppenphase.
+ * slots: [{ fx, n, position, bye, entrantId }] – bye = Gegner ist ein Freilos.
+ * info(entrantId) → { average, place, group }. Liefert neue Zuordnung (entrantId je Platz).
+ * Ablauf: Die Besten tauschen ihren Platz mit dem bisherigen Inhaber eines Freilos-Platzes;
+ * danach werden Paarungen aus derselben Gruppe durch Tausch wieder aufgelöst.
+ */
+function byesByAverage(slots, info) {
+  const out = slots.map((s) => ({ ...s }));
+  const byes = out.filter((s) => s.bye).sort((a, b) => a.position - b.position);
+  if (!byes.length) return out;
+  const rank = out.map((s) => s.entrantId).filter((e) => e != null)
+    .sort((a, b) => info(b).average - info(a).average || info(a).place - info(b).place || a - b);
+  rank.slice(0, byes.length).forEach((want, i) => {
+    const holder = out.find((s) => s.entrantId === want);
+    if (holder !== byes[i]) [holder.entrantId, byes[i].entrantId] = [byes[i].entrantId, holder.entrantId];
+  });
+  // Paarungen ohne Freilos: niemand gegen jemanden aus derselben Gruppe
+  const byFx = new Map();
+  for (const s of out) if (!s.bye) byFx.set(s.fx, [...(byFx.get(s.fx) || []), s]);
+  const pairs = [...byFx.values()].filter((p) => p.length === 2).map((p) => p.sort((a, b) => a.n - b.n));
+  const clash = (x, y) => x.entrantId != null && y.entrantId != null && info(x.entrantId).group === info(y.entrantId).group;
+  for (const p of pairs) {
+    if (!clash(p[0], p[1])) continue;
+    for (const o of pairs) {
+      if (o === p) continue;
+      const swap = () => { [p[1].entrantId, o[1].entrantId] = [o[1].entrantId, p[1].entrantId]; };
+      swap();
+      if (!clash(p[0], p[1]) && !clash(o[0], o[1])) break;
+      swap(); // zurück
+    }
+  }
+  return out;
+}
+
 /** Jeder gegen jeden (Kreismethode). Liefert [{ round, a, b }]. */
 function roundRobin(ids, doubleRound = false) {
   const list = [...ids];
@@ -122,4 +157,4 @@ function standings(entrants, fixtures) {
       || y.legsFor - x.legsFor || y.average - x.average || x.name.localeCompare(y.name));
 }
 
-module.exports = { seedOrder, nextPow2, knockoutPairs, roundRobin, snakeGroups, standings };
+module.exports = { seedOrder, nextPow2, knockoutPairs, byesByAverage, roundRobin, snakeGroups, standings };

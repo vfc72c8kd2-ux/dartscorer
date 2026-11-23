@@ -657,3 +657,35 @@ test('Schreiber: werden Spieler der eigenen Gruppe frei, ersetzen sie einen grup
   assert.strictEqual(groupOf.get(after.marker_id), 1, 'jetzt Schreiber aus der eigenen Gruppe');
   assert.ok(free.includes(after.marker_id));
 });
+
+test('K.-o. nach Gruppen: Freilose an die Weitergekommenen mit dem höchsten Average', () => {
+  for (let run = 0; run < 5; run++) {
+    const { svc, player } = setup();
+    const skill = new Map();
+    const ids = Array.from({ length: 9 }, (_, i) => { const p = player('P' + i); skill.set(p, 60 + 12 * i); return p; });
+    const c = svc.saveCompetition({ name: 'F', format: 'groups_ko', groups_count: 3, qualifiers: 2, ...S301 });
+    svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+    let comp = svc.startCompetition(c.id);
+    // Der Stärkere gewinnt; seine Aufnahmen bestimmen den Average (höhere „skill“ = höherer Average)
+    for (const f of comp.fixtures.filter((x) => x.stage === 'group')) {
+      let g = svc.getGame(f.games[0].id);
+      const side = skill.get(g.a1) > skill.get(g.b1) ? 0 : 1;
+      const s = skill.get(side ? g.b1 : g.a1);
+      while (!g.state.finished) {
+        const rem = g.state.players[g.state.turn].remaining;
+        let sc = g.state.turn === side ? (rem > 170 ? Math.min(s, rem - 2) : rem) : 0;
+        while (!Darts.isValidVisitScore(sc) || (rem - sc > 0 && rem - sc < 2)) sc--;
+        if (sc === rem && !Darts.isCheckoutPossible(rem)) sc = rem - 40;
+        g = svc.addVisit(g.id, { score: sc });
+      }
+    }
+    comp = svc.getCompetition(c.id);
+    const quali = comp.groups.flatMap((gr) => gr.standings.slice(0, 2).map((r) => ({ id: r.entrantId, avg: r.average, group: gr.group_no })));
+    const best = [...quali].sort((a, b) => b.avg - a.avg).slice(0, 2).map((q) => q.id).sort();
+    const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+    const byeHolders = r1.filter((f) => f.src1 === 'BYE' || f.src2 === 'BYE').map((f) => f.entrant1_id ?? f.entrant2_id).sort();
+    assert.deepStrictEqual(byeHolders, best, 'Freilose an die zwei besten Averages');
+    const grp = new Map(quali.map((q) => [q.id, q.group]));
+    for (const f of r1.filter((x) => x.entrant1_id && x.entrant2_id)) assert.notStrictEqual(grp.get(f.entrant1_id), grp.get(f.entrant2_id), 'keine Paarung aus derselben Gruppe');
+  }
+});

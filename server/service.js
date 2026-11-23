@@ -234,12 +234,19 @@ function createService(db, emitter) {
     const games = gameRows('WHERE f.competition_id=? ORDER BY g.game_no', id);
     const raw = fixtureRows('WHERE f.competition_id=? ORDER BY f.stage, f.group_no, f.round, f.position', id);
     const byId = new Map(raw.map((f) => [f.id, f]));
+    // Freilos-Plätze nach Gruppen: gehen an die besten Averages („Bester Ø“, „2. bester Ø“ …)
+    const byeRank = new Map();
+    for (const stage of ['ko', 'consolation']) {
+      raw.filter((f) => f.stage === stage && f.round === 1 && [f.src1, f.src2].includes('BYE') && [f.src1, f.src2].some((s) => (s || '').startsWith('G:')))
+        .sort((a, b) => a.position - b.position)
+        .forEach((f, i) => byeRank.set(f.id, i ? `${i + 1}. bester Ø` : 'Bester Ø'));
+    }
     const fixtures = raw.map((f) => ({
       ...f,
       name1: names.get(f.entrant1_id) || null,
       name2: names.get(f.entrant2_id) || null,
-      placeholder1: placeholder(f.src1, byId),
-      placeholder2: placeholder(f.src2, byId),
+      placeholder1: byeRank.has(f.id) && f.src2 === 'BYE' ? byeRank.get(f.id) : placeholder(f.src1, byId),
+      placeholder2: byeRank.has(f.id) && f.src1 === 'BYE' ? byeRank.get(f.id) : placeholder(f.src2, byId),
       games: games.filter((g) => g.fixture_id === f.id),
     }));
     const result = { ...c, group_legs: parseGroupLegs(c.group_legs), entrants, fixtures, rounds: roundsByStage(id) };
@@ -772,18 +779,25 @@ function createService(db, emitter) {
         tables[g] = S.standings(ents.filter((e) => e.group_no === g), groupFx.filter((f) => f.group_no === g));
       }
     }
-    for (const t of targets) {
-      for (const n of [1, 2]) {
-        const src = t[`src${n}`];
-        if (!src || !src.startsWith('G:')) continue;
-        const [, g, r] = src.split(':').map(Number);
-        if (complete) {
+    if (!complete) {
+      for (const t of targets) for (const n of [1, 2]) if ((t[`src${n}`] || '').startsWith('G:')) clearSlot(t, n);
+      return;
+    }
+    // Platz → Teilnehmer laut Tabelle; dann Freilose an die besten Averages (je K.-o.- und Trostrunde)
+    const info = new Map();
+    for (let g = 1; g <= c.groups_count; g++) tables[g].forEach((row, i) => info.set(row.entrantId, { average: row.average, place: i + 1, group: g }));
+    for (const stage of ['ko', 'consolation']) {
+      const slots = [];
+      for (const t of targets.filter((x) => x.stage === stage)) {
+        for (const n of [1, 2]) {
+          const src = t[`src${n}`];
+          if (!src || !src.startsWith('G:')) continue;
+          const [, g, r] = src.split(':').map(Number);
           const row = tables[g][r - 1];
-          if (row) setSlot(t, n, row.entrantId);
-        } else {
-          clearSlot(t, n);
+          slots.push({ t, fx: t.id, n, position: t.position, bye: t[`src${3 - n}`] === 'BYE', entrantId: row ? row.entrantId : null });
         }
       }
+      for (const s of S.byesByAverage(slots, (e) => info.get(e))) if (s.entrantId != null) setSlot(s.t, s.n, s.entrantId);
     }
   }
 

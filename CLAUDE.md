@@ -51,6 +51,8 @@ wie hier gearbeitet wird.
 - Formate: K.-o., Jeder gegen jeden, Gruppenphase + K.-o.; jeweils optional Trostrunde
   (K.-o.: Verlierer der 1. Runde · Gruppen + K.-o.: in der Gruppe Ausgeschiedene).
 - Erste K.-o.-Runde nach Gruppen: **keine Paarung aus derselben Gruppe** (wird automatisch getauscht).
+- **Freilose nach Gruppen an die besten Averages** der Gruppenphase (Wunsch des Nutzers, „fair“), unabhängig vom Gruppenplatz;
+  Gleichstand → besserer Gruppenplatz. `S.byesByAverage` beim Befüllen in `syncGroupStage` (K.-o. und Trostrunde).
 - Best of: Gruppenphase, K.-o., optional „mehr Legs ab Achtelfinale/Viertelfinale/Halbfinale/Finale“;
   zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
 - **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit
@@ -97,7 +99,8 @@ wie hier gearbeitet wird.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, 2 übereinander, 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
-  „zuletzt …“ unter dem Rest. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
+  letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
+  Passt eine Kachel nicht (Checkout-Weg, Ausbullen-Streifen), wird nur dort der Rest verkleinert. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
 - Bestleistungen je Wettbewerb: Shortgame = gewonnenes Leg mit ≤ 18 Darts; Highscore = Aufnahme ≥ 171; Highfinish = Checkout ≥ 100;

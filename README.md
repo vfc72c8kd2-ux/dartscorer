@@ -169,6 +169,9 @@ sudo systemctl start dartscorer
   3er-Gruppen Best of 5, damit kleine Gruppen nicht zu früh fertig sind.
 - **Keine Gruppen-Duelle in der ersten K.-o.-Runde:** Treffen laut Setzung zwei Spieler derselben Gruppe
   aufeinander, werden die Paarungen automatisch getauscht (auch in der Trostrunde).
+- **Freilose nach Average:** Gibt es nach der Gruppenphase Freilose (z. B. 6 Spieler in der K.-o.-Runde), bekommen
+  sie die Weitergekommenen mit dem **höchsten Average der Gruppenphase** (bei Gleichstand der bessere Gruppenplatz).
+  Im Baum stehen die Plätze bis dahin als „Bester Ø“, „2. bester Ø“.
 - **Gruppen gleichmäßig abarbeiten:** Wird ein Board frei, kommt die Gruppe mit der meisten noch offenen Spielzeit
   (offene Spiele × Legs) dran (bei Gleichstand die mit weniger laufenden Spielen), innerhalb der Gruppe in Rundenreihenfolge. So werden alle
   Gruppen etwa gleichzeitig fertig – auch bei mehr Gruppen als Boards (z. B. 4 Gruppen auf 3 Boards: die Boards

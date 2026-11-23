@@ -27,7 +27,7 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-name .oth { color: var(--muted); font-weight: 600; }
 .lc-score { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem; align-items: center; margin-top: .1rem; }
 .lc-score .rest { text-align: center; font-size: clamp(1.7rem, 2.6vw, 2.2rem); font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.lc-score .last { font-size: .95rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-score .last { font-size: 1.1rem; font-weight: 800; color: #cbd5e1; font-variant-numeric: tabular-nums; }
 .lc-score .last.bust { color: var(--danger); text-decoration: line-through; }
 .lc-side.b .lc-score .last { text-align: right; }
 .lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text); justify-self: center; }
@@ -70,11 +70,13 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .4em .5em; border-width: .14em; }
 .tv .lc-name { font-size: 1.35em; }
 .tv .lc-name.dbl { font-size: 1.05em; }
-.tv .lc-score { display: flex; flex-direction: column; align-items: center; margin-top: .1em; }
-.tv .lc-score .rest { order: 1; font-size: var(--rest); line-height: 1; }
-.tv .lc-score .last { order: 2; font-size: 1em; min-height: 1.25em; text-align: center !important; }
-.tv .lc-score .last:not(:empty)::before { content: "zuletzt "; font-weight: 500; }
-.tv .lc-score .dot { display: none; }
+.tv .lc-score { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .3em; margin-top: .1em; }
+.tv .lc-score .rest { font-size: var(--rest); line-height: 1; text-align: center; }
+/* Letzte Aufnahme als Zahl neben dem Rest (außen), feste Breite für 3 Ziffern */
+.tv .lc-score .last { font-size: var(--last); font-weight: 800; color: #cbd5e1; min-width: 2em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tv .lc-side.a .lc-score .last { text-align: left; }
+.tv .lc-side.b .lc-score .last { text-align: right; }
+.tv .lc-score .dot { visibility: hidden; width: 0; }
 .tv .lc-co { font-size: 1em; min-height: 1.3em; margin-top: .15em; }
 .tv .lc-check { font-size: var(--check); }
 .tv .lc-foot { font-size: .75em; padding: .35em .3em; }
