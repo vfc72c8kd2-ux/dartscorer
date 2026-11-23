@@ -96,6 +96,14 @@ wie hier gearbeitet wird.
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   „zuletzt …“ unter dem Rest. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
+**Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
+- Bestleistungen je Wettbewerb: Shortgame = gewonnenes Leg mit ≤ 18 Darts; Highscore = Aufnahme ≥ 171; Highfinish = Checkout ≥ 100;
+  Bullfinish = Checkout mit `visits.bull_finish`. Im Doppel zählt der Spieler, der geworfen hat (Shortgame: das Paar).
+  Gleiche Werte eines Spielers werden mit Anzahl zusammengefasst.
+- Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
+  (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
+- Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
+
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 
 ## Offene Punkte / Ideen

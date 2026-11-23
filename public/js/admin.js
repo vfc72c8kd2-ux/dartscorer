@@ -632,13 +632,15 @@ function fixtureRow(f, { c, boards }) {
       canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten ▶'),
       isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
     h('div.match',
-      h('div', { class: w1 ? 'win' : f.name1 ? '' : 'tbd' }, label(1)),
+      h('div', { class: w1 ? 'win' : f.name1 ? '' : 'tbd' }, label(1), show && h('span.avg', ` Ø ${avgOf(f.points1, f.darts1)}`)),
       h('div.score', show ? `${f.score1} : ${f.score2}` : 'vs'),
-      h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, label(2)),
+      h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, show && h('span.avg', `Ø ${avgOf(f.points2, f.darts2)} `), label(2)),
     ),
     isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
   );
 }
+
+const avgOf = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
 
 function bracket(fixtures, rounds, ctx) {
   const cols = [];

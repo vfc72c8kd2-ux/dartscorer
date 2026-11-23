@@ -23,6 +23,12 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
   (kurz tippen = normale Ziffer).
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
+- **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger grün), Tabellen,
+  K.-o.-Baum mit Averages, Event-Average und **Bestleistungen** (Shortgame 9–18 Darts, Highscore 171/174/177/180,
+  Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. Antippen eines Spiels zeigt die Highlights:
+  Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen.
+- **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
+  Checkout-Dialog „🎯 Mit Bull gecheckt?“ bzw. nach dem Checken per Halten ein kurzer Knopf am Tablet.
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
   (mit Schreiber), damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):

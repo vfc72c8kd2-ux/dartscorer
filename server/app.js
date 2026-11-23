@@ -94,6 +94,7 @@ function createApp(db) {
   // Schreiber dürfen ein Spiel auf ihr Board holen; laufende Spiele nur Admins umhängen (force)
   app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force, takeOver: !!req.body.take_over })));
   app.put('/api/games/:id/starter', anyUser, wrap((req) => svc.setStarter(id(req), req.body.starter)));
+  app.put('/api/games/:id/bullfinish', anyUser, wrap((req) => svc.setBullFinish(id(req), req.body)));
   app.put('/api/games/:id/marker', admin, wrap((req) => svc.setMarker(id(req), req.body.player_id)));
   app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
@@ -102,6 +103,12 @@ function createApp(db) {
   // ---------- Live-Bereich (öffentlich, nur lesend) ----------
   app.get('/api/live', wrap(() => liveSnapshot()));
   app.get('/api/live/next', wrap(() => svc.liveNext()));
+
+  // ---------- Statistiken (öffentlich, nur lesend) ----------
+  app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
+  app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
+  app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));
+  app.get('/api/public/games/:id', wrap((req) => svc.gameDetail(id(req))));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
@@ -142,6 +149,7 @@ function createApp(db) {
   app.get(['/', '/index.html'], auth.requirePage('admin'), page('index.html'));
   app.get(['/scorer', '/scorer.html'], auth.requirePage('admin', 'scorer'), page('scorer.html'));
   app.get(['/live', '/live.html'], page('live.html'));
+  app.get(['/turnier', '/turnier.html'], page('turnier.html'));
   app.get(['/login', '/login.html'], page('login.html'));
   app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
   app.use(express.static(PUBLIC, { index: false }));

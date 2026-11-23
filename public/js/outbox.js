@@ -78,10 +78,24 @@ const Outbox = (() => {
 
   function addVisit(matchId, score, darts, extra = {}) {
     const e = store[matchId];
-    e.ops.push({ type: 'visit', client_id: uid(), score, darts: darts ?? null, ...extra });
+    const op = { type: 'visit', client_id: uid(), score, darts: darts ?? null, ...extra };
+    e.ops.push(op);
     e.touched = Date.now();
     save();
     emit(matchId);
+    flush();
+    return op.client_id;
+  }
+
+  /** Checkout als Bull-Finish markieren – noch nicht gesendet: direkt an der Aufnahme, sonst eigene Operation. */
+  function flagBull(matchId, clientId) {
+    const e = store[matchId];
+    if (!e) return;
+    const pending = e.ops.find((o) => o.type === 'visit' && o.client_id === clientId);
+    if (pending && pending !== inflight) pending.bull_finish = 1;
+    else e.ops.push({ type: 'flag', client_id: clientId, bull_finish: 1 });
+    e.touched = Date.now();
+    save();
     flush();
   }
 
@@ -141,7 +155,9 @@ const Outbox = (() => {
           try {
             let m;
             if (op.type === 'visit') {
-              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, bull: op.bull, winner: op.winner, client_id: op.client_id, base: lastServerId(e.server) });
+              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, bull: op.bull, winner: op.winner, bull_finish: op.bull_finish, client_id: op.client_id, base: lastServerId(e.server) });
+            } else if (op.type === 'flag') {
+              m = await request('PUT', `/api/games/${id}/bullfinish`, { client_id: op.client_id, value: 1 });
             } else {
               const qs = new URLSearchParams();
               if (op.expect_client) qs.set('expect_client', op.expect_client);
@@ -196,7 +212,7 @@ const Outbox = (() => {
   setTimeout(flush, 0);
 
   return {
-    view, entry, setServer, addVisit, undo, flush, pendingCount,
+    view, entry, setServer, addVisit, undo, flagBull, flush, pendingCount,
     get status() { return status; },
     retryNow() { retryDelay = 1000; flush(); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

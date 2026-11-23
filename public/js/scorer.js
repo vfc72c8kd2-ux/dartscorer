@@ -521,7 +521,23 @@ function checkout(n) {
   if (v.bust) { toast('Kein gültiger Checkout.'); return; }
   input = '';
   toast(`Gecheckt: ${remaining} mit ${n} Dart${n > 1 ? 's' : ''}`, true);
-  Outbox.addVisit(gameId, remaining, n);
+  const cid = Outbox.addVisit(gameId, remaining, n);
+  offerBullFinish(remaining, n, cid);
+}
+
+/** Nach einem Checkout kurz fragen, ob der letzte Dart im Bull war (nur wenn das möglich, aber nicht zwingend war). */
+let bullBar = null;
+function offerBullFinish(remaining, darts, clientId) {
+  if (!match.double_out || !Darts.bullFinishPossible(remaining, darts) || Darts.bullFinishRequired(remaining, darts)) return;
+  if (bullBar) bullBar.remove();
+  const gid = gameId;
+  bullBar = h('div.bull-bar',
+    h('span', `🎯 ${remaining} mit Bull gecheckt?`),
+    h('button', { onclick: () => { Outbox.flagBull(gid, clientId); toast('Als Bull-Finish gespeichert', true); bullBar.remove(); bullBar = null; } }, 'Ja, Bull-Finish'),
+    h('button.bull-bar-x', { 'aria-label': 'Schließen', onclick: () => { bullBar.remove(); bullBar = null; } }, '×'));
+  document.body.append(bullBar);
+  const me = bullBar;
+  setTimeout(() => { if (bullBar === me) { me.remove(); bullBar = null; } }, 8000);
 }
 
 async function submit(score) {
@@ -530,25 +546,34 @@ async function submit(score) {
   const st = match.state;
   const remaining = st.players[st.turn].remaining;
   let darts;
+  let bullFinish = 0;
+  let asked = false;
   if (score === remaining && Darts.isCheckoutPossible(remaining, !!match.double_out)) {
     const min = Darts.minCheckoutDarts(remaining, !!match.double_out);
     if (min < 3) {
-      darts = await askDarts(min);
-      if (!darts) return;
+      const answer = await askDarts(min, remaining);
+      if (!answer) return;
+      ({ darts, bull: bullFinish } = answer);
+      asked = true;
     }
   }
   let v;
-  try { v = Game.buildVisit(match, match.state, { score, darts }); } catch (e) { toast(e.message); return; }
+  try { v = Game.buildVisit(match, match.state, { score, darts, bull_finish: bullFinish }); } catch (e) { toast(e.message); return; }
   input = '';
   if (v.bust) toast('Überworfen – Bust!');
-  Outbox.addVisit(gameId, score, darts);   // zeigt sofort an, überträgt im Hintergrund
+  const cid = Outbox.addVisit(gameId, score, darts, bullFinish ? { bull_finish: 1 } : {});   // zeigt sofort an, überträgt im Hintergrund
+  if (!v.bust && score === remaining && !asked) offerBullFinish(remaining, v.darts, cid);
 }
 
-function askDarts(min) {
+function askDarts(min, remaining) {
   return new Promise((resolve) => {
-    const done = (v) => { dialog.close(); resolve(v); };
+    let bull = false;
+    const done = (n) => { dialog.close(); resolve(n ? { darts: n, bull: bull && Darts.bullFinishPossible(remaining, n) ? 1 : 0 } : null); };
+    const canBull = match.double_out && [1, 2, 3].some((n) => n >= min && Darts.bullFinishPossible(remaining, n) && !Darts.bullFinishRequired(remaining, n));
+    const toggle = canBull && h('button.bull-toggle', { type: 'button', onclick: () => { bull = !bull; toggle.classList.toggle('on', bull); toggle.textContent = bull ? '🎯 Bull-Finish ✓' : '🎯 Mit Bull gecheckt?'; } }, '🎯 Mit Bull gecheckt?');
     dialog.replaceChildren(
       h('h2', 'Checkout! Mit wie vielen Darts?'),
+      toggle,
       h('div.choice', [1, 2, 3].map((n) => h('button' + (n === 3 ? '.primary' : ''), { disabled: n < min, onclick: () => done(n) }, n))),
       h('div.row', { style: 'justify-content:flex-end;margin-top:1rem' }, h('button', { onclick: () => done(null) }, 'Abbrechen')),
     );

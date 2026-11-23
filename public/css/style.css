@@ -124,3 +124,5 @@ dialog.wide { width: min(860px, 94vw); }
 /* Rest im Checkout-Bereich grün, Bogey-Zahlen orange (Scorer + Live) */
 .rest.co { color: var(--accent); }
 .rest.bogey { color: var(--warn); }
+
+.match .avg { color: var(--muted); font-size: .82em; font-weight: 500; }

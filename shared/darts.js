@@ -81,7 +81,24 @@
     return minCheckoutDarts(remaining, doubleOut) !== null;
   }
 
+  /** Kann der Rest mit genau `darts` Darts auf Bull (50) beendet werden? */
+  function bullFinishPossible(remaining, darts = 3) {
+    if (remaining === 50) return true;
+    if (darts < 2 || remaining <= 50) return false;
+    return search(remaining - 50, Math.min(darts - 1, 2), SETUP_ORDER) !== null
+      || (darts >= 3 && search(remaining - 50, 1, SETUP_ORDER) !== null);
+  }
+
+  /** Muss der Rest (mit Double-Out) zwingend über Bull beendet werden (z. B. 170, 167, 161, 50 mit 1 Dart)? */
+  function bullFinishRequired(remaining, darts = 3) {
+    const noBull = DOUBLE_ORDER.filter((s) => s.label !== 'Bull');
+    for (let d = 1; d <= darts; d++) if (search(remaining, d, noBull)) return false;
+    return bullFinishPossible(remaining, darts);
+  }
+
   return {
+    bullFinishPossible,
+    bullFinishRequired,
     IMPOSSIBLE_SCORES,
     BOGEY_FINISHES,
     isValidVisitScore,

@@ -552,3 +552,39 @@ test('Nächste Begegnungen: niemand ist an zwei Boards eingeplant (als Spieler o
     assert.strictEqual(new Set(people).size, people.length, `Durchlauf ${run}: doppelt eingeplant`);
   }
 });
+
+test('Bestleistungen und Spieldetails', () => {
+  const { svc, player } = setup();
+  const [a, b, c] = ['Anna', 'Bernd', 'Carla'].map(player);
+  const comp = svc.saveCompetition({ name: 'Cup', kind: 'league', start_score: 501, legs_to_win: 2 });
+  svc.setEntrants(comp.id, [a, b, c].map((p) => ({ player1_id: p })));
+  const f = svc.startCompetition(comp.id).fixtures.find((x) => x.games[0].a1 === a || x.games[0].b1 === a);
+  const g = f.games[0];
+  const annaSide = g.a1 === a ? 0 : 1;
+  const play = (score, opts = {}) => svc.addVisit(g.id, { score, ...opts });
+  // Leg 1: Anna 180, 180, 141 (9-Darter mit 141-Finish) – Anna muss werfen, wenn sie dran ist
+  const turn = () => svc.getGame(g.id).state.turn;
+  const annaThrows = (s, o) => { if (turn() !== annaSide) play(0); play(s, o); };
+  annaThrows(180); annaThrows(180); annaThrows(141);
+  // Leg 2: Anna 177, 174, 150 (Finish 150, Bull über den Schalter – wäre auch über D15 möglich)
+  annaThrows(177); annaThrows(174); annaThrows(150, { darts: 3, bull_finish: true });
+  const r = svc.records(comp.id);
+  assert.deepStrictEqual(r.highscore.map((x) => x.value), [180, 180, 177, 174]);
+  assert.ok(r.highscore.every((x) => x.name === 'Anna'));
+  assert.deepStrictEqual(r.highfinish.map((x) => x.value), [150, 141]);
+  assert.deepStrictEqual(r.shortgame.map((x) => x.value), [9, 9]);
+  assert.deepStrictEqual(r.bullfinish.map((x) => x.value), [150]);
+  // Zwingendes Bull-Finish wird automatisch erkannt (170)
+  const d = svc.gameDetail(g.id);
+  assert.strictEqual(d.state.finished, true);
+  assert.strictEqual(d.legs.length, 2);
+  assert.strictEqual(d.legs[0].finish, 141);
+  assert.strictEqual(d.legs[1].bullFinish, true);
+  assert.strictEqual(d.state.players[annaSide].count171, 4);
+  assert.ok(!('visits' in d) || !d.visits.some((v) => 'client_id' in v));
+  const g2 = svc.createFriendly({ a: [player('X')], b: [player('Y')] });
+  svc.addVisit(g2.id, { score: 171 }); svc.addVisit(g2.id, { score: 0 }); svc.addVisit(g2.id, { score: 160 }); svc.addVisit(g2.id, { score: 0 });
+  const last = svc.addVisit(g2.id, { score: 170 });
+  assert.strictEqual(svc.gameDetail(g2.id).legs[0].bullFinish, true, '170 geht nur über Bull');
+  assert.ok(last);
+});

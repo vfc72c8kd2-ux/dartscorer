@@ -20,7 +20,7 @@ function computeState(match, visits) {
   const legsWon = [0, 0];
   const stats = [0, 1].map(() => ({
     points: 0, darts: 0, first9Points: 0, first9Darts: 0,
-    count180: 0, count140: 0, count100: 0, highestFinish: 0,
+    count180: 0, count171: 0, count140: 0, count100: 0, highestFinish: 0,
     checkoutAttempts: 0, checkouts: 0, bestLeg: null,
   }));
   const legs = [];
@@ -55,6 +55,7 @@ function computeState(match, visits) {
     st.points += points;
     st.darts += v.darts;
     if (leg.darts[slot] <= 9) { st.first9Points += points; st.first9Darts += v.darts; }
+    if (points >= 171) st.count171++;
     if (points === 180) st.count180++;
     else if (points >= 140) st.count140++;
     else if (points >= 100) st.count100++;
@@ -86,6 +87,7 @@ function computeState(match, visits) {
     first9Average: s.first9Darts ? round2((s.first9Points / s.first9Darts) * 3) : 0,
     dartsThrown: s.darts,
     count180: s.count180,
+    count171: s.count171,
     count140: s.count140,
     count100: s.count100,
     highestFinish: s.highestFinish,
@@ -157,7 +159,12 @@ function buildVisit(match, state, input) {
       }
     }
   }
-  return { leg: state.currentLeg, slot, score, darts, bust: bust ? 1 : 0 };
+  // Bull-Finish: zwingend über Bull → automatisch, sonst Angabe des Schreibers
+  let bullFinish = 0;
+  if (!bust && after === 0 && doubleOut) {
+    bullFinish = Darts.bullFinishRequired(remaining, darts) ? 1 : input.bull_finish && Darts.bullFinishPossible(remaining, darts) ? 1 : 0;
+  }
+  return { leg: state.currentLeg, slot, score, darts, bust: bust ? 1 : 0, bull_finish: bullFinish };
 }
 
 function userError(msg) {

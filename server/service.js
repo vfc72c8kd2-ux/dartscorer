@@ -837,7 +837,7 @@ function createService(db, emitter) {
   function getGame(id) {
     const g = gameRows('WHERE g.id=?', id)[0];
     if (!g) throw notFound('Spiel');
-    const visits = q('SELECT id, leg, slot, score, darts, bust, bull, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
+    const visits = q('SELECT id, leg, slot, score, darts, bust, bull, bull_finish, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
     return { ...g, visits, state: computeState(g, visits) };
   }
 
@@ -996,7 +996,7 @@ function createService(db, emitter) {
       if (input.base != null && Number(input.base) !== lastVisitId(g)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
       if (!g.visits.length) ensureMarker(id);
       const v = buildVisit(g, g.state, input);
-      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, bull, client_id) VALUES (?,?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, v.bull ? 1 : 0, clientId);
+      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, bull, bull_finish, client_id) VALUES (?,?,?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, v.bull ? 1 : 0, v.bull_finish ? 1 : 0, clientId);
       syncGame(id);
       return getGame(id);
     });
@@ -1029,6 +1029,97 @@ function createService(db, emitter) {
     return result;
   }
 
+  /** Checkout nachträglich als Bull-Finish markieren (Tablet: „Mit Bull gecheckt?“). */
+  function setBullFinish(id, { client_id: clientId, visit_id: visitId, value = 1 }) {
+    const v = clientId
+      ? q('SELECT * FROM visits WHERE game_id=? AND client_id=?').get(id, String(clientId))
+      : q('SELECT * FROM visits WHERE game_id=? AND id=?').get(id, Number(visitId));
+    if (!v) throw notFound('Aufnahme');
+    q('UPDATE visits SET bull_finish=? WHERE id=?').run(value ? 1 : 0, v.id);
+    emitGame(id);
+    return getGame(id);
+  }
+
+  // =====================================================================
+  // Statistiken (öffentlich)
+  // =====================================================================
+  /** Spieldetails ohne Geräte-IDs: Statistik je Seite und jedes Leg. */
+  function gameDetail(id) {
+    const g = getGame(id);
+    const legs = g.state.legs.map((l) => {
+      const fin = l.visits[l.visits.length - 1];
+      const raw = fin && g.visits.find((v) => v.id === fin.id);
+      return {
+        number: l.number, starter: l.starter, winner: l.winner, bull: !!l.bull,
+        darts: [0, 1].map((i) => l.visits.filter((v) => v.slot === i).reduce((n, v) => n + v.darts, 0)),
+        finish: l.winner != null && !l.bull ? fin.score : null,
+        bullFinish: !!(raw && raw.bull_finish),
+        visits: l.visits.map((v) => ({ slot: v.slot, score: v.score, bust: v.bust, remaining: v.remaining, darts: v.darts })),
+      };
+    });
+    const { visits, ...rest } = g;
+    return { ...rest, legs };
+  }
+
+  /** Öffentliche Liste der gestarteten Wettbewerbe. */
+  function publicCompetitions() {
+    return listCompetitions().filter((c) => c.status !== 'draft');
+  }
+
+  function publicCompetition(id) {
+    const c = getCompetition(id);
+    if (c.status === 'draft') throw notFound('Wettbewerb');
+    return c;
+  }
+
+  /**
+   * Bestleistungen eines Wettbewerbs:
+   *  shortgame  – gewonnene Legs mit 9–18 Darts
+   *  highscore  – Aufnahmen 171, 174, 177, 180
+   *  highfinish – Checkouts ab 100
+   *  bullfinish – Checkouts mit dem letzten Dart im Bull
+   * Im Doppel zählt der Spieler, der geworfen hat.
+   */
+  function records(compId) {
+    getComp(compId);
+    const games = q(`SELECT g.* FROM games g JOIN fixtures f ON f.id=g.fixture_id WHERE f.competition_id=? AND g.status IN ('live','finished')`).all(compId);
+    const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
+    const out = { shortgame: [], highscore: [], highfinish: [], bullfinish: [] };
+    for (const g of games) {
+      const visits = q('SELECT * FROM visits WHERE game_id=? ORDER BY id').all(g.id);
+      const sides = [[g.a1, g.a2].filter(Boolean), [g.b1, g.b2].filter(Boolean)];
+      // Werfer je Aufnahme (Doppel: Partner wechseln sich ab, im nächsten Leg beginnt der andere)
+      const perLegCount = new Map();
+      const legDarts = new Map();
+      for (const v of visits) {
+        if (v.bull) continue;
+        const key = `${v.leg}:${v.slot}`;
+        const k = perLegCount.get(key) || 0;
+        perLegCount.set(key, k + 1);
+        legDarts.set(key, (legDarts.get(key) || 0) + v.darts);
+        const s = sides[v.slot];
+        const pid = s.length > 1 ? s[(k + v.leg - 1) % 2] : s[0];
+        const entry = { player_id: pid, name: names.get(pid), game_id: g.id };
+        if (!v.bust && v.score >= 171) out.highscore.push({ ...entry, value: v.score });
+        const finished = !v.bust && visits.filter((x) => x.leg === v.leg && x.slot === v.slot && x.id <= v.id && !x.bust).reduce((n, x) => n + x.score, 0) === g.start_score;
+        if (finished) {
+          if (v.score >= 100) out.highfinish.push({ ...entry, value: v.score });
+          if (v.bull_finish) out.bullfinish.push({ ...entry, value: v.score });
+          const dartsUsed = legDarts.get(key);
+          if (dartsUsed <= 18) {
+            const team = sides[v.slot];
+            out.shortgame.push({ player_id: team[0], name: team.map((p) => names.get(p)).join(' / '), game_id: g.id, value: dartsUsed });
+          }
+        }
+      }
+    }
+    out.highscore.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    out.highfinish.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    out.bullfinish.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+    out.shortgame.sort((a, b) => a.value - b.value || a.name.localeCompare(b.name));
+    return out;
+  }
+
   function deleteGame(id) {
     const g = q('SELECT * FROM games WHERE id=?').get(id);
     if (!g) throw notFound('Spiel');
@@ -1042,6 +1133,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
+    gameDetail, publicCompetitions, publicCompetition, records, setBullFinish,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
 }

@@ -184,6 +184,7 @@ function openDb(file) {
   if (!gameCols.includes('bull_after')) db.exec('ALTER TABLE games ADD COLUMN bull_after INTEGER');
   const visitCols = db.prepare('PRAGMA table_info(visits)').all().map((c) => c.name);
   if (!visitCols.includes('bull')) db.exec('ALTER TABLE visits ADD COLUMN bull INTEGER NOT NULL DEFAULT 0');
+  if (!visitCols.includes('bull_finish')) db.exec('ALTER TABLE visits ADD COLUMN bull_finish INTEGER NOT NULL DEFAULT 0');
   if (!compCols.includes('ko_late_legs')) db.exec('ALTER TABLE competitions ADD COLUMN ko_late_legs INTEGER');
   if (!gameCols.includes('starter')) db.exec('ALTER TABLE games ADD COLUMN starter INTEGER NOT NULL DEFAULT 0');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');

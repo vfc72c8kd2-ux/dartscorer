@@ -1,0 +1,228 @@
+/*
+ * Öffentliche Turnierseite (ohne Login): Spiele mit Averages, Tabellen, K.-o.-Baum,
+ * Bestleistungen und Spieldetails (Highlights).
+ */
+'use strict';
+
+const app = document.getElementById('app');
+const dialog = document.getElementById('dialog');
+let current = null; // () => Promise<Node> – aktuelle Ansicht für die Live-Aktualisierung
+
+const pub = (url) => fetch(url).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Fehler'); return r.json(); });
+const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
+const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', rekorde: 'Bestleistungen' };
+
+window.addEventListener('hashchange', route);
+route();
+
+// Bei neuen Würfen/Ergebnissen still aktualisieren
+let t = null;
+liveStream({ game: soft, competition: soft });
+function soft() {
+  if (dialog.open || !current) return;
+  clearTimeout(t);
+  t = setTimeout(async () => {
+    const y = window.scrollY;
+    try { app.replaceChildren(await current()); window.scrollTo(0, y); } catch { /* egal */ }
+  }, 800);
+}
+
+async function route() {
+  const m = location.hash.match(/^#\/c\/(\d+)(?:\/(\w+))?(?:\/(\w+))?/);
+  current = m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
+  try { app.replaceChildren(await current()); } catch (e) { app.replaceChildren(h('div.empty', e.message)); }
+}
+
+// ---------------- Übersicht ----------------
+async function viewList() {
+  const comps = await pub('/api/public/competitions');
+  const running = comps.filter((c) => c.status === 'running');
+  const done = comps.filter((c) => c.status === 'finished');
+  const item = (c) => h('a.tn-item', { href: `#/c/${c.id}` },
+    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(' · '))),
+    h('span.badge' + (c.status === 'running' ? '.live' : '.finished'), c.status === 'running' ? 'läuft' : 'beendet'));
+  return h('div.stack',
+    h('h1', 'Turniere & Statistiken'),
+    running.length > 0 && h('div.card', h('h2', 'Laufend'), running.map(item)),
+    done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), done.map(item)),
+    !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
+}
+
+// ---------------- Wettbewerb ----------------
+async function viewCompetition(id, tab, sub) {
+  const c = await pub(`/api/public/competitions/${id}`);
+  const fx = c.fixtures.filter((f) => f.status !== 'bye');
+  const games = fx.flatMap((f) => f.games);
+  const pts = games.reduce((n, g) => n + g.points1 + g.points2, 0);
+  const darts = games.reduce((n, g) => n + g.darts1 + g.darts2, 0);
+  const tabs = ['spiele', c.format !== 'ko' && 'tabelle', c.format !== 'roundrobin' && 'ko', c.consolation && 'trost', 'rekorde'].filter(Boolean);
+  if (!tabs.includes(tab)) tab = 'spiele';
+  let body;
+  if (tab === 'spiele') body = gamesTab(c, sub);
+  else if (tab === 'tabelle') body = tablesTab(c);
+  else if (tab === 'ko') body = bracketTab(c, 'ko');
+  else if (tab === 'trost') body = bracketTab(c, 'consolation');
+  else body = await recordsTab(c, sub);
+  return h('div.stack',
+    h('a', { href: '#/' }, '← Alle Turniere'),
+    h('div.tn-head',
+      h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(' · '))),
+      h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
+    h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
+    body);
+}
+
+/** Spielzeile wie im Turnierportal: Namen mit Average, Sieger grün, Legs rechts. */
+function gameRow(g, no) {
+  const played = g.status === 'live' || g.status === 'finished';
+  const side = (i) => h('div.tg-side' + (g.winner_side === i ? '.win' : ''),
+    h('span.tg-name', g.names[i], played && h('span.tg-avg', ` (${avg1(g[`points${i + 1}`], g[`darts${i + 1}`])})`)),
+    h('span.tg-legs', played ? g[`legs${i + 1}`] : ''));
+  return h('button.tg', { onclick: () => played && openGame(g.id), disabled: !played },
+    h('span.tg-no', no),
+    h('div.tg-main', side(0), side(1)),
+    h('div.tg-info',
+      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? h('span.tg-stats', '📊') : h('span.muted', 'offen'),
+      g.marker_name && h('span.tg-marker', `✎ ${g.marker_name}`)));
+}
+
+function gamesTab(c, sub) {
+  const groupFx = c.fixtures.filter((f) => f.stage === 'group' || f.stage === 'league');
+  const groups = [...new Set(groupFx.map((f) => f.group_no).filter(Boolean))].sort();
+  const filter = sub && sub !== 'alle' ? Number(sub) : null;
+  const list = groupFx.filter((f) => !filter || f.group_no === filter).sort((a, b) => a.round - b.round || (a.group_no || 0) - (b.group_no || 0) || a.position - b.position);
+  const rows = list.flatMap((f) => f.games.map((g) => ({ f, g })));
+  return h('div.stack',
+    groups.length > 1 && h('nav.tn-sub',
+      groups.map((n) => h('a' + (filter === n ? '.on' : ''), { href: `#/c/${c.id}/spiele/${n}` }, `Gruppe ${groupLetter(n)}`)),
+      h('a' + (!filter ? '.on' : ''), { href: `#/c/${c.id}/spiele/alle` }, 'Alle')),
+    rows.length ? h('div.card.tg-list', rows.map(({ g }, i) => gameRow(g, i + 1))) : h('div.card.empty', 'Noch keine Spiele.'),
+    filter && c.groups && h('div.card', h('h2', 'Tabelle'), standings(c.groups.find((x) => x.group_no === filter)?.standings || [], c, c.qualifiers)));
+}
+
+function tablesTab(c) {
+  if (c.groups) {
+    return h('div.stack', c.groups.map((g) => h('div.card', h('h2', g.name), standings(g.standings, c, c.qualifiers))));
+  }
+  return h('div.card', h('h2', 'Tabelle'), standings(c.standings || [], c, 0));
+}
+
+function standings(rows, c, qualifiers) {
+  const team = c.mode === 'team';
+  return h('div.table-wrap', h('table',
+    h('thead', h('tr', h('th', 'Pl.'), h('th', team ? 'Mannschaft' : 'Spieler'), h('th.r', 'Sp'),
+      h('th.r', 'Pkt'), h('th.r', 'Legs'), h('th.r', 'Ø'))),
+    h('tbody', rows.map((r, i) => h('tr' + (qualifiers && i < qualifiers ? '.qual' : ''),
+      h('td.num', `${i + 1}.`), h('td.st-name', h('strong', r.name)), h('td.r.num', r.played),
+      h('td.r.num', h('strong', `${r.points}:${r.played * 2 - r.points}`)), h('td.r.num', `${r.legsFor}:${r.legsAgainst}`),
+      h('td.r.num', avg1(r.average * 1, 3))))),
+  ));
+}
+
+function bracketTab(c, stage) {
+  const fx = c.fixtures.filter((f) => f.stage === stage);
+  const rounds = c.rounds[stage] || 0;
+  if (!fx.length) return h('div.card.empty', 'Noch kein K.-o.-Baum.');
+  const cell = (f, n) => {
+    const g = f.games[0];
+    const played = g && (g.status === 'live' || g.status === 'finished');
+    const name = f[`name${n}`] || (f[`src${n}`] === 'BYE' ? '(Freilos)' : f[`placeholder${n}`] || 'offen');
+    const won = f.winner_entrant_id && f.winner_entrant_id === f[`entrant${n}_id`];
+    const score = f.status === 'bye' ? (won ? 1 : 0) : played ? f[`score${n}`] : '';
+    return h('div.kb-row' + (won ? '.win' : f.status === 'finished' ? '.lose' : ''),
+      h('span.kb-name', name),
+      played && g.kind !== undefined && c.mode !== 'team' && h('span.kb-avg', `Ø ${avg1(g[`points${n}`], g[`darts${n}`])}`),
+      h('span.kb-score', score));
+  };
+  return h('div.card', h('div.kb', Array.from({ length: rounds }, (_, r) => h('div.kb-round',
+    h('h3', roundName(r + 1, rounds)),
+    fx.filter((f) => f.round === r + 1).sort((a, b) => a.position - b.position).map((f) => {
+      const g = f.games[0];
+      const played = g && (g.status === 'live' || g.status === 'finished');
+      return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
+        cell(f, 1), cell(f, 2));
+    })))));
+}
+
+// ---------------- Bestleistungen ----------------
+async function recordsTab(c, sub) {
+  const r = await pub(`/api/public/competitions/${c.id}/records`);
+  const byPlayer = sub === 'spieler';
+  const sections = [
+    { key: 'shortgame', title: "Shortgame '9 – 18'", unit: 'Darts' },
+    { key: 'highscore', title: "Highscore '171 – 180'", unit: '' },
+    { key: 'highfinish', title: 'Highfinish ab 100', unit: '' },
+    { key: 'bullfinish', title: 'Bullfinish', unit: '' },
+  ];
+  const nav = h('nav.tn-sub',
+    h('a' + (!byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde` }, 'Nach Bestleistungsart'),
+    h('a' + (byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde/spieler` }, 'Nach Spieler'));
+  if (!byPlayer) {
+    return h('div.stack', nav, sections.map((s) => {
+      // gleiche Werte eines Spielers zusammenfassen (Anzahl)
+      const rows = [];
+      for (const e of r[s.key]) {
+        const same = rows.find((x) => x.name === e.name && x.value === e.value);
+        if (same) same.count++; else rows.push({ ...e, count: 1 });
+      }
+      rows.sort((a, b) => (s.key === 'shortgame' ? a.value - b.value : b.value - a.value) || b.count - a.count || a.name.localeCompare(b.name, 'de'));
+      return h('div.card.rec',
+        h('h2', s.title),
+        rows.length ? h('table', h('thead', h('tr', h('th', 'Name'), h('th.r', `Anzahl (${r[s.key].length})`), h('th.r', 'Wert'))),
+          h('tbody', rows.map((e) => h('tr', { class: 'clickable', onclick: () => openGame(e.game_id) },
+            h('td', e.name), h('td.r.num', e.count), h('td.r.num', h('strong', `${e.value}${s.unit ? ' ' + s.unit : ''}`))))))
+          : h('p.muted', 'Noch keine.'));
+    }));
+  }
+  const players = new Map();
+  for (const s of sections) for (const e of r[s.key]) {
+    if (!players.has(e.name)) players.set(e.name, []);
+    players.get(e.name).push({ ...e, title: s.title, unit: s.unit });
+  }
+  const list = [...players].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'de'));
+  return h('div.stack', nav, list.length ? list.map(([name, items]) => h('div.card.rec',
+    h('h2', name, h('span.muted', { style: 'font-size:.85rem;margin-left:.5rem' }, `${items.length} Bestleistung${items.length > 1 ? 'en' : ''}`)),
+    h('table', h('tbody', items.map((e) => h('tr', { class: 'clickable', onclick: () => openGame(e.game_id) },
+      h('td', e.title), h('td.r.num', h('strong', `${e.value}${e.unit ? ' ' + e.unit : ''}`)))))))) : h('div.card.empty', 'Noch keine Bestleistungen.'));
+}
+
+// ---------------- Spieldetails (Highlights) ----------------
+async function openGame(id) {
+  const g = await pub(`/api/public/games/${id}`);
+  const st = g.state;
+  const [p0, p1] = st.players;
+  const row = (label, f, hi) => h('tr', h('td.num', { class: hi && hi(0) ? 'best' : '' }, f(p0)), h('td.muted', label), h('td.num', { class: hi && hi(1) ? 'best' : '' }, f(p1)));
+  const better = (key, low) => (i) => { const a = st.players[i][key]; const b = st.players[1 - i][key]; return a != null && a !== 0 && (b == null || (low ? a < b : a > b)); };
+  const legs = g.legs.filter((l) => l.winner != null || l.visits.length);
+  dialog.replaceChildren(h('div.gd',
+    h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(' · ')),
+      h('button.small', { onclick: () => dialog.close() }, 'Schließen')),
+    h('div.gd-score',
+      h('div' + (st.winner === 0 ? '.win' : ''), g.names[0]),
+      h('div.gd-legs', `${p0.legsWon} : ${p1.legsWon}`),
+      h('div' + (st.winner === 1 ? '.win' : ''), g.names[1])),
+    g.marker_name && h('div.muted', { style: 'text-align:center;margin-top:-.4rem' }, `✎ Schreiber: ${g.marker_name}`),
+    h('table.gd-stats', h('tbody',
+      row('Ø 3-Dart', (p) => fmtAvg(p.average), better('average')),
+      row('Ø First 9', (p) => fmtAvg(p.first9Average), better('first9Average')),
+      row('180', (p) => p.count180, better('count180')),
+      row('171+', (p) => p.count171, better('count171')),
+      row('140+', (p) => p.count140),
+      row('100+', (p) => p.count100),
+      row('Höchstes Finish', (p) => p.highestFinish || '–', better('highestFinish')),
+      row('Checkout', (p) => `${p.checkouts}/${p.checkoutAttempts}`),
+      row('Bestes Leg', (p) => (p.bestLeg ? `${p.bestLeg} Darts` : '–'), better('bestLeg', true)),
+      row('Darts gesamt', (p) => p.dartsThrown))),
+    h('h3', { style: 'margin-top:1rem' }, 'Legs'),
+    legs.map((l) => h('details.gd-leg',
+      h('summary',
+        h('span', `Leg ${l.number}`),
+        l.winner != null
+          ? h('span', h('b', g.names[l.winner]), l.bull ? ' · per Ausbullen' : ` · ${l.darts[l.winner]} Darts · Finish ${l.finish}${l.bullFinish ? ' (Bull)' : ''}`)
+          : h('span.muted', 'läuft')),
+      h('div.gd-visits', [0, 1].map((i) => h('div',
+        h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ' · Anwurf' : '')),
+        l.visits.filter((v) => v.slot === i).map((v) => h('div.gd-visit' + (v.bust ? '.bust' : '') + (v.score >= 171 ? '.max' : '') + (v.remaining === 0 ? '.fin' : ''),
+          h('span', v.score), h('span.muted', v.remaining))))))))));
+  dialog.showModal();
+}
