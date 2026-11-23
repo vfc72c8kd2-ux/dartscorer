@@ -75,7 +75,8 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player .name .oth { color: var(--muted); font-weight: 600; }
 .s-player .name .nm { min-width: 0; }
 
-.tile-foot .marker { color: var(--text); font-weight: 600; }
+.tile-foot .marker { color: #bfdbfe; background: #1e3a5f; border: 1px solid #3b82f6; border-radius: 99px; padding: .1rem .65rem; font-weight: 600; }
+.tile-foot .marker b { color: #fff; }
 .marker-top { font-size: .85rem; font-weight: 700; white-space: nowrap; padding: .2rem .55rem; border-radius: 99px; background: var(--panel-2); border: 1px solid var(--line); }
 
 /* Checkout-Tasten 1–3 */
@@ -114,3 +115,20 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player.pickable:not(.active) { cursor: pointer; }
 .s-player.pickable:not(.active):active { border-color: var(--accent); }
 @media (max-width: 760px), (orientation: portrait) { .s-starter-hint { display: none; } }
+
+/* Schreiber auf der Anzeige der nächsten Begegnung */
+.next-marker { display: flex; align-items: center; gap: 1rem; background: #1e3a5f; border: 2px solid #3b82f6; border-radius: 14px; padding: .7rem 1.6rem; }
+.next-marker-label { color: #bfdbfe; font-weight: 700; font-size: 1.1rem; text-transform: uppercase; letter-spacing: .06em; }
+.next-marker-name { color: #fff; font-weight: 900; font-size: clamp(1.5rem, 3.2vw, 2.3rem); }
+.marker-top { background: #1e3a5f; border-color: #3b82f6; color: #fff; }
+
+/* Ausbullen */
+.s-bull { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; margin: 0 .6rem .6rem; padding: 1.2rem; background: #2a1f0d; border: 2px solid var(--warn); border-radius: 16px; text-align: center; }
+.s-bull-title { font-size: 2.4rem; font-weight: 900; color: var(--warn); }
+.s-bull-text { font-size: 1.15rem; color: var(--text); max-width: 46rem; }
+.s-bull-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; width: min(900px, 100%); }
+.s-bull-btn { display: flex; flex-direction: column; gap: .3rem; padding: 1.4rem 1rem; border-radius: 14px; background: var(--panel); border: 2px solid var(--line); color: var(--text); }
+.s-bull-btn span { font-size: clamp(1.4rem, 3vw, 2.2rem); font-weight: 900; }
+.s-bull-btn small { color: var(--muted); font-size: .95rem; }
+.s-bull-btn:active { border-color: var(--accent); }
+.s-bull-undo { background: none; border: 0; color: var(--muted); text-decoration: underline; }

@@ -136,7 +136,7 @@ async function renderList() {
       h('div.tile-foot',
         h('span.muted', `${g.start_score} · ${bestOf(g)}${g.status === 'live' ? ` · Legs ${g.legs1}:${g.legs2}` : ''}`),
         g.needs_lineup && h('span.badge.pending', 'Aufstellung fehlt'),
-        g.marker_name && h('span.marker', `✎ Schreiber: ${g.marker_name}`),
+        g.marker_name && h('span.marker', '✎ Schreiber: ', h('b', g.marker_name)),
         busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
         action && h('span.tile-action', action)));
   };
@@ -226,9 +226,9 @@ function renderNext(g, data, busyBoard, offline) {
     h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
     g.is_team && h('div.next-meta', fixtureTitle(g)),
     h('div.next-vs', player(0), h('div.next-dash', '–'), player(1)),
+    g.marker_name && h('div.next-marker', h('span.next-marker-label', '✎ Schreiber'), h('span.next-marker-name', g.marker_name)),
     h('div.next-info',
-      h('span', `${g.start_score} · ${bestOf(g)}`),
-      g.marker_name && h('span.next-marker', `✎ Schreiber: ${g.marker_name}`)),
+      h('span', `${g.start_score} · ${bestOf(g)}${g.bull_after ? ` · Ausbullen ab ${g.bull_after} Darts` : ''}`)),
     h('div.next-warn',
       g.needs_lineup && h('span.badge.pending', 'Aufstellung wird beim Start eingetragen'),
       busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
@@ -281,6 +281,7 @@ function friendlyForm(players, offline) {
       h('div.field', h('label', 'Art'), kind),
       h('div.field', h('label', 'Spiel'), h('select', { name: 'start_score' }, ['301', '501', '701'].map((v) => h('option', { value: v, selected: v === '501' }, v)))),
       h('div.field', h('label', 'Legs zum Sieg'), h('input', { type: 'number', name: 'legs_to_win', value: 3, min: 1, max: 21 })),
+      h('div.field', h('label', 'Ausbullen ab'), h('select', { name: 'bull_after' }, [['', 'nie'], ['30', '30 Darts'], ['45', '45 Darts'], ['60', '60 Darts'], ['75', '75 Darts'], ['90', '90 Darts']].map(([v, l]) => h('option', { value: v }, l)))),
       h('div.field', h('label', ' '), h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: true }), 'Double Out')),
     ),
     h('div.fields',
@@ -297,7 +298,7 @@ function friendlyForm(players, offline) {
     try {
       const g = await api('POST', '/api/games', {
         kind: d.kind, a: dbl ? [d.a1, d.a2] : [d.a1], b: dbl ? [d.b1, d.b2] : [d.b1],
-        start_score: d.start_score, legs_to_win: d.legs_to_win, double_out: form.elements.double_out.checked, board_id: board?.id || null,
+        start_score: d.start_score, legs_to_win: d.legs_to_win, bull_after: d.bull_after, double_out: form.elements.double_out.checked, board_id: board?.id || null,
       });
       location.hash = `game=${g.id}`;
     } catch (err) { toast(err.message); }
@@ -390,7 +391,7 @@ function renderMatch() {
       h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
       h('div.meta',
         h('span', 'Ø ', h('b', fmtAvg(p.average))),
-        h('span', 'Darts ', h('b', p.dartsInLeg)),
+        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg)),
         h('span', '180er ', h('b', p.count180)),
         h('span', 'Checkout ', h('b', `${p.checkouts}/${p.checkoutAttempts}`))),
       h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : '') + (v.id == null ? '.pending' : ''), v.score))),
@@ -414,7 +415,7 @@ function renderMatch() {
       h('span.s-starter-text', '🎯 Anwurf: ', h('b', currentThrowerName())),
       h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
       h('button.s-starter-btn', { onclick: swapStarter }, '⇄ Anwurf tauschen')) : '',
-    h('div.s-input',
+    st.bullOff ? bullOffPanel(st) : h('div.s-input',
       h('div.s-quick',
         QUICK.map((q) => key(q === 0 ? 'No Score' : q, () => submit(q), q === 0 ? '.zero' : '.quick')),
         key('↶ Undo', undo, '.undo'),
@@ -431,6 +432,23 @@ function renderMatch() {
   );
   updateDisplay(display);
   updateSync();
+}
+
+/** Beide haben die Dart-Grenze erreicht: Wer hat den Bullwurf gewonnen? */
+function bullOffPanel(st) {
+  return h('div.s-bull',
+    h('div.s-bull-title', '🎯 Ausbullen!'),
+    h('div.s-bull-text', `Beide Spieler haben ${st.bullAfter} Darts geworfen. Jeder wirft einen Dart auf das Bull – wer war näher?`),
+    h('div.s-bull-btns', [0, 1].map((i) => h('button.s-bull-btn', { onclick: () => bullWinner(i) },
+      h('span', match.names[i]), h('small', 'hat das Bull gewonnen')))),
+    h('button.s-bull-undo', { onclick: undo }, '↶ Letzte Aufnahme korrigieren'));
+}
+
+function bullWinner(i) {
+  if (!confirm(`${match.names[i]} gewinnt das Leg durch Ausbullen?`)) return;
+  try { Game.buildVisit(match, match.state, { bull: true, winner: i }); } catch (e) { toast(e.message); return; }
+  toast(`Leg an ${match.names[i]} (Bull)`, true);
+  Outbox.addVisit(gameId, 0, 0, { bull: 1, winner: i });
 }
 
 function swapStarter() { return setStarter(match.starter ? 0 : 1); }

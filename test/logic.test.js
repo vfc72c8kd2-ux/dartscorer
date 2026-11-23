@@ -446,3 +446,49 @@ test('K.-o.: Best of 3, ab Halbfinale Best of 5', () => {
   const c2 = svc.saveCompetition({ name: 'KO2', format: 'ko', ko_legs_to_win: 3, ko_late_from: '' });
   assert.strictEqual(c2.ko_late_from, null);
 });
+
+test('Ausbullen ab 45 Darts', () => {
+  const { svc, player } = setup();
+  const g0 = svc.createFriendly({ a: [player('A')], b: [player('B')], start_score: 501, legs_to_win: 2, bull_after: 45 });
+  assert.strictEqual(g0.bull_after, 45);
+  // Beide werfen nur 20er-Aufnahmen: nach je 15 Aufnahmen (45 Darts) muss ausgebullt werden
+  let g = g0;
+  for (let i = 0; i < 29; i++) g = svc.addVisit(g0.id, { score: 20 });
+  assert.strictEqual(g.state.bullOff, false, 'erst A hat 45 Darts');
+  g = svc.addVisit(g0.id, { score: 20 });
+  assert.strictEqual(g.state.bullOff, true, 'beide haben 45 Darts');
+  assert.throws(() => svc.addVisit(g0.id, { score: 20 }), /ausgebullt/);
+  g = svc.addVisit(g0.id, { bull: true, winner: 1 });
+  assert.strictEqual(g.state.players[1].legsWon, 1, 'B gewinnt das Leg per Bull');
+  assert.strictEqual(g.state.currentLeg, 2);
+  assert.strictEqual(g.state.bullOff, false);
+  assert.ok(g.state.lastVisit.bull);
+  // Undo nimmt den Bullwurf zurück
+  g = svc.undoVisit(g0.id);
+  assert.strictEqual(g.state.bullOff, true);
+  // Bull ohne Grenze nicht erlaubt; Wettbewerb gibt die Einstellung an die Spiele weiter
+  const g2 = svc.createFriendly({ a: [player('C')], b: [player('D')] });
+  assert.throws(() => svc.addVisit(g2.id, { bull: true, winner: 0 }), /erst nötig/);
+  const c = svc.saveCompetition({ name: 'L', kind: 'league', bull_after: '60' });
+  svc.setEntrants(c.id, [player('E'), player('F')].map((p) => ({ player1_id: p })));
+  assert.strictEqual(svc.startCompetition(c.id).fixtures[0].games[0].bull_after, 60);
+});
+
+test('Schreiber: Spieler eines gerade aufs Board geholten Spiels schreiben nicht woanders', () => {
+  const { svc, player } = setup();
+  const b1 = svc.saveBoard({ name: 'Board 1' }).id;
+  const b2 = svc.saveBoard({ name: 'Board 2' }).id;
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const games = svc.listGames({ status: 'pending' });
+  const g1 = svc.setBoard(games[0].id, b1);              // Tablet 1 holt Spiel 1 (noch kein Wurf)
+  const playing = new Set([g1.a1, g1.b1]);
+  const g2 = games.find((g) => g.id !== g1.id && !playing.has(g.a1) && !playing.has(g.b1));
+  const started = svc.addVisit(svc.setBoard(g2.id, b2).id, { score: 60 });
+  assert.ok(!playing.has(started.marker_id), 'Schreiber von Spiel 2 spielt nicht gerade auf Board 1');
+  // Alle anderen offenen Spiele: kein geplanter Schreiber ist gerade beschäftigt
+  const busy = new Set([g1.a1, g1.b1, started.a1, started.b1, started.marker_id, svc.getGame(g1.id).marker_id]);
+  for (const g of svc.listGames({ status: 'pending' }).filter((x) => !x.board_id)) assert.ok(!busy.has(g.marker_id), `${g.label}: ${g.marker_name}`);
+});

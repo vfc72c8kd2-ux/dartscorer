@@ -377,6 +377,9 @@ function competitionDialog(c) {
     !isLeague && (fields.ko_late = h('div.fields',
       h('div.field', h('label', 'Mehr Legs ab …'), select('ko_late_from', v('ko_late_from', ''), [['', '– nein –'], [3, 'Achtelfinale'], [2, 'Viertelfinale'], [1, 'Halbfinale'], [0, 'Finale']], locked)),
       h('div.field.late-legs', h('label', 'dann'), bestOfSelect('ko_late_legs', v('ko_late_legs', 3), locked)))),
+    h('div.fields',
+      h('div.field', h('label', 'Ausbullen ab (Darts je Spieler und Leg)'),
+        select('bull_after', v('bull_after', ''), [['', 'nie'], [30, '30 Darts'], [45, '45 Darts'], [60, '60 Darts'], [75, '75 Darts'], [90, '90 Darts']], locked))),
     h('div.row', { style: 'gap:1.5rem;margin-bottom:.8rem' },
       h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: v('double_out', 1) !== 0, disabled: locked }), 'Double Out'),
       isLeague && h('label.check', h('input', { type: 'checkbox', name: 'double_round', checked: !!v('double_round', 0), disabled: locked }), 'Hin- und Rückrunde'),
@@ -451,6 +454,7 @@ async function viewCompetition(id) {
     c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? koLegsLabel(c)
       : `${groupLegsLabel(c)} / ${koLegsLabel(c)}`,
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
+    c.bull_after && `Ausbullen ab ${c.bull_after} Darts`,
     c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
     h('div.row.spread',

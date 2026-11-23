@@ -14,6 +14,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Begegnung (z. B. `EEEEDDEEEE` = 4 Einzel, 2 Doppel, 4 Einzel) und Aufstellung pro Spiel.
 - **Mehrere Boards & Tablets** – jedes Tablet wird einem Board zugeordnet; mehrere Spiele laufen parallel.
 - **Feste Schreiber** – jedes Turnierspiel bekommt automatisch und fair verteilt einen Schreiber aus den Teilnehmern.
+- **Ausbullen ab 30/45/60/… Darts** – haben beide Spieler im Leg die Grenze erreicht, fragt das Tablet, wer den
+  Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „AUSBULLEN“ und danach „BULL“.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
   Checkout-Vorschläge, Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
@@ -184,7 +186,8 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
 
 - **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat (außer bei den K.-o.-Verlierern, dort gilt die Reihenfolge des Ausscheidens).
-- **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel. Beginnt ein Spiel, werden geplante Schreiber
+- **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel und steht nicht im Spiel, das auf einem freien Board
+  als nächstes dran ist. Beginnt ein Spiel, werden geplante Schreiber
   offener Spiele, die jetzt beschäftigt sind, sofort neu eingeteilt; beim Start eines Spiels wird noch einmal geprüft.
 - Die Turnierleitung kann den Schreiber im **Spielaufruf** von Hand ändern (bleibt dann fest) oder auf „automatisch“ zurücksetzen.
 - Freie Spiele (ohne Wettbewerb) haben keinen automatischen Schreiber.

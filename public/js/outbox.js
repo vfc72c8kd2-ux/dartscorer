@@ -76,9 +76,9 @@ const Outbox = (() => {
     return { ...m, visits, state: Game.computeState(m, visits), pending: e.ops.length };
   }
 
-  function addVisit(matchId, score, darts) {
+  function addVisit(matchId, score, darts, extra = {}) {
     const e = store[matchId];
-    e.ops.push({ type: 'visit', client_id: uid(), score, darts: darts ?? null });
+    e.ops.push({ type: 'visit', client_id: uid(), score, darts: darts ?? null, ...extra });
     e.touched = Date.now();
     save();
     emit(matchId);
@@ -141,7 +141,7 @@ const Outbox = (() => {
           try {
             let m;
             if (op.type === 'visit') {
-              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, client_id: op.client_id, base: lastServerId(e.server) });
+              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, bull: op.bull, winner: op.winner, client_id: op.client_id, base: lastServerId(e.server) });
             } else {
               const qs = new URLSearchParams();
               if (op.expect_client) qs.set('expect_client', op.expect_client);

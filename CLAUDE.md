@@ -60,7 +60,9 @@ wie hier gearbeitet wird.
   in K.-o.-Runden ungerade Spielanzahl nötig.
 
 **Schreiber** (jedes Wettbewerbsspiel hat einen festen Schreiber aus den Teilnehmern)
-- „Frei“ = spielt oder schreibt gerade kein laufendes Spiel. Beim Start eines Spiels werden beschäftigte geplante Schreiber neu eingeteilt.
+- „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch nicht im Spiel, das auf einem freien Board
+  als nächstes dran ist (aufs Board geholt, noch kein Wurf). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.
+- Anzeige deutlich (blau): eigene Zeile auf der Live-Kachel, großer Kasten auf der „Nächstes Spiel“-Anzeige, Etikett in der Spieleliste.
 - Gruppe: freier Spieler **derselben Gruppe**, fair (wer am wenigsten geschrieben hat); sonst ein anderer freier Teilnehmer.
 - K.-o. Runde 1: freie Spieler. Ab Runde 2: **Verlierer der Vorrunde in der Reihenfolge ihres Ausscheidens**, jeder höchstens ein Spiel; der Rest hat frei.
 - Gruppen + K.-o.: **in der Gruppe Ausgeschiedene müssen mindestens ein K.-o.-Spiel schreiben**, vor den K.-o.-Verlierern, Reihenfolge = Ende ihrer Gruppe.
@@ -75,6 +77,9 @@ wie hier gearbeitet wird.
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
   Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
+- **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze
+  erreicht, sperrt das Tablet die Eingabe und fragt, wer den Bullwurf gewonnen hat → Leg an diesen Spieler (Aufnahme mit `bull=1`,
+  0 Darts). Anzeige „Darts 39/45“; Live: „AUSBULLEN“-Streifen, danach 5 s „BULL“. Undo nimmt den Bullwurf zurück.
 
 **Live-Ansicht**
 - Nur kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier

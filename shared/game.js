@@ -10,8 +10,9 @@
 'use strict';
 
 /**
- * @param {object} match  { start_score, legs_to_win, double_out }
- * @param {Array}  visits [{ leg, slot, score, darts, bust }] in Wurfreihenfolge
+ * @param {object} match  { start_score, legs_to_win, double_out, starter, bull_after }
+ * @param {Array}  visits [{ leg, slot, score, darts, bust, bull }] in Wurfreihenfolge
+ *                 bull = 1: Ausbullen – slot hat den Bullwurf und damit das Leg gewonnen
  */
 function computeState(match, visits) {
   const start = match.start_score;
@@ -33,6 +34,17 @@ function computeState(match, visits) {
   for (const v of visits) {
     const slot = v.slot;
     const st = stats[slot];
+    if (v.bull) {
+      // Ausbullen entscheidet das Leg (keine Darts, keine Punkte)
+      leg.visits.push({ id: v.id, slot, score: 0, points: 0, darts: 0, bust: false, bull: true, remaining: leg.remaining[slot] });
+      leg.winner = slot;
+      leg.bull = true;
+      legsWon[slot]++;
+      if (legsWon[slot] >= match.legs_to_win) { winner = slot; break; }
+      leg = newLeg(leg.number + 1, (firstStarter + leg.number) % 2, start);
+      legs.push(leg);
+      continue;
+    }
     const before = leg.remaining[slot];
     const points = v.bust ? 0 : v.score;
 
@@ -62,6 +74,10 @@ function computeState(match, visits) {
     }
   }
 
+  // Ausbullen nötig: beide haben im Leg die Grenze erreicht, ohne zu checken
+  const bullAfter = Number(match.bull_after) || 0;
+  const bullOff = winner === null && bullAfter > 0 && leg.darts[0] >= bullAfter && leg.darts[1] >= bullAfter;
+
   const players = stats.map((s, i) => ({
     remaining: leg.remaining[i],
     legsWon: legsWon[i],
@@ -85,6 +101,8 @@ function computeState(match, visits) {
 
   return {
     finished: winner !== null,
+    bullOff,
+    bullAfter,
     winner,
     currentLeg: leg.number,
     legStarter: leg.starter,
@@ -99,7 +117,7 @@ function newLeg(number, starter, start) {
   return { number, starter, turn: starter, remaining: [start, start], darts: [0, 0], visits: [], winner: null };
 }
 
-function pickVisit(v) { return { id: v.id, leg: v.leg, slot: v.slot, score: v.score, darts: v.darts, bust: !!v.bust }; }
+function pickVisit(v) { return { id: v.id, leg: v.leg, slot: v.slot, score: v.score, darts: v.darts, bust: !!v.bust, bull: !!v.bull }; }
 
 function round2(n) { return Math.round(n * 100) / 100; }
 
@@ -109,6 +127,13 @@ function round2(n) { return Math.round(n * 100) / 100; }
  */
 function buildVisit(match, state, input) {
   if (state.finished) throw userError('Das Spiel ist bereits beendet.');
+  if (input.bull) {
+    if (!state.bullOff) throw userError('Ausbullen ist erst nötig, wenn beide Spieler die Dart-Grenze erreicht haben.');
+    const w = Number(input.winner);
+    if (w !== 0 && w !== 1) throw userError('Bitte den Gewinner des Bullwurfs wählen.');
+    return { leg: state.currentLeg, slot: w, score: 0, darts: 0, bust: 0, bull: 1 };
+  }
+  if (state.bullOff) throw userError(`Beide Spieler haben ${state.bullAfter} Darts geworfen – jetzt wird ausgebullt.`);
   const score = Number(input.score);
   if (!Darts.isValidVisitScore(score)) throw userError(`${input.score} ist keine gültige Aufnahme.`);
 

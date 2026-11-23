@@ -37,7 +37,7 @@ function trackCheck(g) {
   if (isCheck) {
     if (prev && prev.visitId === lv.id) return;
     if (prev) clearTimeout(prev.timer);
-    const c = { slot: lv.slot, score: lv.score, darts: lv.darts, leg: lv.leg, visitId: lv.id };
+    const c = { slot: lv.slot, score: lv.score, darts: lv.darts, leg: lv.leg, visitId: lv.id, bull: !!lv.bull };
     c.timer = setTimeout(() => {
       checks.delete(g.id);
       const cur = live.get(g.id);
@@ -100,8 +100,8 @@ function card(g, flash) {
       if (i === chk.slot) {
         return h('div.lc-side.checked' + (i ? '.b' : '.a'),
           h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, -1, false)),
-          h('div.lc-check', 'CHECK'),
-          h('div.lc-co', `${chk.score} · ${chk.darts} Dart${chk.darts > 1 ? 's' : ''} · ${legDarts} im Leg`));
+          h('div.lc-check', chk.bull ? 'BULL' : 'CHECK'),
+          h('div.lc-co', chk.bull ? `Ausbullen gewonnen · ${legDarts} Darts im Leg` : `${chk.score} · ${chk.darts} Dart${chk.darts > 1 ? 's' : ''} · ${legDarts} im Leg`));
       }
       const rem = last ? last.remaining : g.start_score;
       return h('div.lc-side' + (i ? '.b' : '.a'),
@@ -128,7 +128,9 @@ function card(g, flash) {
       h('span.board', g.board_name || '–'),
       h('span.bo', bestOf(g)),
       h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
-    (g.label !== 'Freies Spiel' || g.marker_name) && h('div.lc-label', [g.label !== 'Freies Spiel' && g.label, g.marker_name && `✎ ${g.marker_name}`].filter(Boolean).join(' · ')),
+    g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
+    g.marker_name && h('div.lc-marker', '✎ Schreiber: ', h('b', g.marker_name)),
+    st.bullOff && !chk && h('div.lc-bull', `🎯 AUSBULLEN – beide ${st.bullAfter} Darts`),
     h('div.lc-body', side(0), side(1)),
     h('div.lc-foot',
       stat('Darts', legDarts(0)), stat('Avg', p0.average.toFixed(1)), stat('Legs', p0.legsWon, '.legs'),

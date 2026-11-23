@@ -41,3 +41,8 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-side.checked { border-color: var(--accent); background: #143d27; }
 .lc-check { text-align: center; font-size: 2.1rem; font-weight: 900; letter-spacing: .08em; color: var(--accent); line-height: 1.15; margin-top: .1rem; animation: checkPop .5s ease-out; }
 @keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }
+
+/* Schreiber und Ausbullen auf der Kachel */
+.lc-marker { padding: .28rem .7rem; font-size: .85rem; text-align: center; color: #bfdbfe; background: #1e3a5f; border-top: 1px solid #2c4f7c; }
+.lc-marker b { color: #fff; }
+.lc-bull { padding: .3rem .7rem; font-size: .82rem; font-weight: 800; text-align: center; color: #1a1200; background: var(--warn); letter-spacing: .04em; }

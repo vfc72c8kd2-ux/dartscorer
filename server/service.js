@@ -231,6 +231,7 @@ function createService(db, emitter) {
       ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs),
       ko_late_from: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_from, 0, 5, null),
       ko_late_legs: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_legs, 1, 21, null),
+      bull_after: bullAfter(data.bull_after),
       double_out: data.double_out === undefined ? 1 : bool(data.double_out) ? 1 : 0,
       game_schema: schema || 'EEEEDDEEEE',
       date: data.date || null,
@@ -427,12 +428,12 @@ function createService(db, emitter) {
       const byGroup = parseGroupLegs(c.group_legs);
       if (byGroup[size]) legs = byGroup[size];
     }
-    const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+    const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, bull_after)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
     if (c.mode === 'team') {
-      [...c.game_schema].forEach((t, i) => ins.run(f.id, i + 1, t === 'D' ? 'double' : 'single', null, null, null, null, 'waiting', c.start_score, legs, c.double_out));
+      [...c.game_schema].forEach((t, i) => ins.run(f.id, i + 1, t === 'D' ? 'double' : 'single', null, null, null, null, 'waiting', c.start_score, legs, c.double_out, c.bull_after));
     } else {
-      const gid = Number(ins.run(f.id, 1, c.mode === 'double' ? 'double' : 'single', e1.player1_id, e1.player2_id, e2.player1_id, e2.player2_id, 'pending', c.start_score, legs, c.double_out).lastInsertRowid);
+      const gid = Number(ins.run(f.id, 1, c.mode === 'double' ? 'double' : 'single', e1.player1_id, e1.player2_id, e2.player1_id, e2.player2_id, 'pending', c.start_score, legs, c.double_out, c.bull_after).lastInsertRowid);
       assignMarker(gid);
     }
   }
@@ -452,12 +453,26 @@ function createService(db, emitter) {
     ? q('SELECT player_id FROM team_players WHERE team_id=?').all(e.team_id).map((r) => r.player_id)
     : [e.player1_id, e.player2_id].filter(Boolean));
 
+  /**
+   * Beschäftigt: Spieler und Schreiber laufender Spiele – und des Spiels, das auf einem freien
+   * Board als nächstes dran ist (aufs Board geholt, aber noch kein Wurf eingetragen).
+   */
   function busyPlayers(exceptGameId) {
     const busy = new Set();
-    for (const g of q(`SELECT a1, a2, b1, b2, marker_id FROM games WHERE status='live' AND id<>?`).all(exceptGameId)) {
+    for (const g of q(`SELECT a1, a2, b1, b2, marker_id FROM games g WHERE g.id<>? AND (g.status='live'
+        OR (g.status='pending' AND g.board_id IS NOT NULL
+            AND NOT EXISTS (SELECT 1 FROM games x WHERE x.board_id=g.board_id AND x.status='live')
+            AND g.id = (SELECT MIN(x.id) FROM games x WHERE x.board_id=g.board_id AND x.status='pending')))`).all(exceptGameId)) {
       for (const p of [g.a1, g.a2, g.b1, g.b2, g.marker_id]) if (p) busy.add(p);
     }
     return busy;
+  }
+
+  /** Geplante Schreiber offener Spiele neu einteilen, wenn sie inzwischen beschäftigt sind. */
+  function replanBusyMarkers(exceptGameId) {
+    for (const o of q(`SELECT id, marker_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId)) {
+      if (!o.marker_id || busyPlayers(o.id).has(o.marker_id)) assignMarker(o.id);
+    }
   }
 
   const loserOf = (f) => (f.status !== 'finished' || f.winner_entrant_id == null ? null
@@ -757,7 +772,7 @@ function createService(db, emitter) {
   function getGame(id) {
     const g = gameRows('WHERE g.id=?', id)[0];
     if (!g) throw notFound('Spiel');
-    const visits = q('SELECT id, leg, slot, score, darts, bust, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
+    const visits = q('SELECT id, leg, slot, score, darts, bust, bull, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
     return { ...g, visits, state: computeState(g, visits) };
   }
 
@@ -803,9 +818,9 @@ function createService(db, emitter) {
     if (all.length !== 2 * n || all.some((x) => !x) || new Set(all).size !== all.length) throw userError(`Bitte ${2 * n} verschiedene Spieler wählen.`);
     all.forEach(getPlayer);
     const boardId = data.board_id ? Number(data.board_id) : null;
-    const id = Number(q(`INSERT INTO games (kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, board_id)
-                         VALUES (?,?,?,?,?,'pending',?,?,?,?)`).run(kind, a[0], a[1] ?? null, b[0], b[1] ?? null,
-      startScore(data.start_score), intIn(data.legs_to_win, 1, 21, 3), data.double_out === undefined || bool(data.double_out) ? 1 : 0, boardId).lastInsertRowid);
+    const id = Number(q(`INSERT INTO games (kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, board_id, bull_after)
+                         VALUES (?,?,?,?,?,'pending',?,?,?,?,?)`).run(kind, a[0], a[1] ?? null, b[0], b[1] ?? null,
+      startScore(data.start_score), intIn(data.legs_to_win, 1, 21, 3), data.double_out === undefined || bool(data.double_out) ? 1 : 0, boardId, bullAfter(data.bull_after)).lastInsertRowid);
     emitGame(id);
     return getGame(id);
   }
@@ -825,7 +840,7 @@ function createService(db, emitter) {
       if (!takeOver) throw conflict(`Dieses Spiel wurde gerade ${g.board_name} zugewiesen.`);
     }
     q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
-    if (boardId) ensureMarker(id);
+    if (boardId) { ensureMarker(id); replanBusyMarkers(id); }
     emitGame(id);
     events.emit('boards');
     return getGame(id);
@@ -880,12 +895,7 @@ function createService(db, emitter) {
       tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, visits.length, st.finished ? 1 : 0, id);
     if (g.fixture_id) syncFixture(g.fixture_id);
     // Spiel beginnt: geplante Schreiber offener Spiele prüfen, die jetzt beschäftigt sind
-    if (status === 'live' && g.status !== 'live') {
-      const busy = busyPlayers(0);
-      for (const o of q(`SELECT id, marker_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(id)) {
-        if (!o.marker_id || busy.has(o.marker_id)) assignMarker(o.id);
-      }
-    }
+    if (status === 'live' && g.status !== 'live') replanBusyMarkers(id);
   }
 
   function emitGame(id) {
@@ -910,7 +920,7 @@ function createService(db, emitter) {
       if (input.base != null && Number(input.base) !== lastVisitId(g)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
       if (!g.visits.length) ensureMarker(id);
       const v = buildVisit(g, g.state, input);
-      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, client_id) VALUES (?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, clientId);
+      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, bull, client_id) VALUES (?,?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, v.bull ? 1 : 0, clientId);
       syncGame(id);
       return getGame(id);
     });
@@ -958,6 +968,12 @@ function createService(db, emitter) {
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
+}
+
+/** Ausbullen ab X Darts je Spieler (null = nie). */
+function bullAfter(v) {
+  const n = parseInt(v, 10);
+  return Number.isFinite(n) && n >= 9 && n <= 300 ? n : null;
 }
 
 function parseGroupLegs(v) {
