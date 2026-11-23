@@ -10,6 +10,7 @@ const checks = new Map();   // id -> { slot, score, darts, leg, visitId, timer }
 // TV-Modus (/live?tv): ganzer Bildschirm, Kacheln füllen den Fernseher je nach Anzahl der Spiele
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.body.classList.add('tv');
+let nextUp = [];           // je Board die nächste Begegnung (wie am Tablet)
 let favs = new Set();
 try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY)) || []); } catch { /* egal */ }
 
@@ -17,14 +18,17 @@ const es = liveStream({
   snapshot: (s) => {
     live.clear();
     for (const g of s.live) live.set(g.id, g);
+    nextUp = s.next || [];
     render();
   },
+  boards: () => refreshNext(),
   game: (g) => {
     trackCheck(g);
     if (g.status === 'live' || (g.status === 'finished' && checks.has(g.id))) live.set(g.id, g); else live.delete(g.id);
     // Begegnungsstand (Mannschaft) bei allen Spielen derselben Begegnung aktualisieren
     if (g.fixture_id) for (const o of live.values()) if (o.fixture_id === g.fixture_id) Object.assign(o, pick(g, ['fx_score1', 'fx_score2', 'fx_legs1', 'fx_legs2']));
     render(g.id);
+    refreshNext();
   },
   removed: ({ id }) => { live.delete(id); render(); },
 });
@@ -55,6 +59,26 @@ function trackCheck(g) {
   }
 }
 
+// Nächste Begegnungen nachladen (gebündelt, weil oft mehrere Ereignisse kurz hintereinander kommen)
+let nextTimer = null;
+function refreshNext() {
+  clearTimeout(nextTimer);
+  nextTimer = setTimeout(async () => {
+    try {
+      const res = await fetch('/api/live/next');
+      if (res.ok) { nextUp = await res.json(); render(); }
+    } catch { /* offline */ }
+  }, 300);
+}
+
+/** „Als Nächstes an den Boards“: Board, Spieler, Schreiber. */
+function nextItem(n) {
+  return h('div.nx',
+    h('div.nx-board', n.board_name, n.after && h('span.nx-after', 'danach')),
+    h('div.nx-names', n.names[0], h('span.nx-vs', ' – '), n.names[1]),
+    h('div.nx-meta', n.marker_name && h('span.nx-marker', '✎ ', n.marker_name), h('span.nx-label', [n.competition_name, n.is_team && `${n.team1_name} – ${n.team2_name}`, n.label !== 'Freies Spiel' && n.label].filter(Boolean).join(' · '))));
+}
+
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 const boardSort = (a, b) => (a.board_name || '~').localeCompare(b.board_name || '~', 'de', { numeric: true }) || a.id - b.id;
 
@@ -83,6 +107,7 @@ function render(changedId) {
 
   root.replaceChildren(
     h('div.live-tools', h('h1', { style: 'margin:0' }, 'Live'), h('span.count', games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`)),
+    nextUp.length ? h('section.nx-section', h('h2', 'Als Nächstes an den Boards'), h('div.nx-list', nextUp.map(nextItem))) : '',
     games.length
       ? h('div', [...groups.values()].map((grp) => h('section.live-group',
         h('h2', grp.title, grp.sub && h('span', grp.sub), grp.extra && h('span.sub', grp.extra)),
@@ -100,12 +125,17 @@ function renderTV(changedId) {
     h('span.tv-count', games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`),
     h('span.tv-clock', new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
   if (!games.length) {
-    root.replaceChildren(head, h('div.tv-empty', 'Gerade läuft kein Spiel'));
+    root.replaceChildren(head, nextUp.length
+      ? h('div.tv-next-big', h('div.tv-next-title', 'Als Nächstes an den Boards'), h('div.nx-list', nextUp.map(nextItem)))
+      : h('div.tv-empty', 'Gerade läuft kein Spiel'));
     return;
   }
+  // Band „Als Nächstes“ unten: 4 Einträge je Zeile
+  const nxRows = Math.ceil(nextUp.length / 4);
+  const bandH = nxRows ? Math.round(window.innerHeight * (0.045 + nxRows * 0.105)) : 0;
   // Raster wählen, bei dem die Kacheln am größten werden (Kachel ideal ca. 2 : 1, die Spieler stehen nebeneinander)
   const W = window.innerWidth;
-  const H = window.innerHeight - Math.round(window.innerHeight * 0.06);
+  const H = window.innerHeight - Math.round(window.innerHeight * 0.06) - bandH;
   const gap = Math.round(window.innerHeight * 0.012);
   let best = null;
   for (let cols = 1; cols <= games.length; cols++) {
@@ -120,12 +150,14 @@ function renderTV(changedId) {
   // Rest so groß wie möglich: drei Ziffern müssen in eine Kachelhälfte passen,
   // und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik bleibt die restliche Höhe
   const half = best.tw / 2 - unit * 1.5;
-  const rest = Math.max(24, Math.min(unit * 9, half / 2.3, best.th - unit * 12.5));
+  const rest = Math.max(24, Math.min(unit * 9, half / 2.3, best.th - unit * 13.2));
   const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
   const grid = h('div.tv-grid', {
     style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px`,
   }, games.map((g) => card(g, g.id === changedId)));
-  root.replaceChildren(head, grid);
+  grid.style.height = `${H}px`;
+  root.replaceChildren(head, grid, nxRows ? h('div.tv-next', { style: `height: ${bandH}px` },
+    h('div.tv-next-title', 'Als Nächstes'), h('div.nx-list', nextUp.map(nextItem))) : '');
 }
 
 if (TV) {

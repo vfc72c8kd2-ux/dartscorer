@@ -492,3 +492,63 @@ test('Schreiber: Spieler eines gerade aufs Board geholten Spiels schreiben nicht
   const busy = new Set([g1.a1, g1.b1, started.a1, started.b1, started.marker_id, svc.getGame(g1.id).marker_id]);
   for (const g of svc.listGames({ status: 'pending' }).filter((x) => !x.board_id)) assert.ok(!busy.has(g.marker_id), `${g.label}: ${g.marker_name}`);
 });
+
+test('Nächste Begegnung je Board (Tablet und Live gleich)', () => {
+  const { svc, player } = setup();
+  const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }).id);
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  let next = svc.liveNext();
+  // 8 Spieler: je Spiel 2 Spieler + Schreiber → höchstens 2 Boards gleichzeitig ohne Überschneidung
+  assert.strictEqual(next.length, 2, 'so viele Boards, wie ohne Überschneidung möglich');
+  const ps = next.map((n) => svc.getGame(n.game_id)).flatMap((g) => [g.a1, g.b1]);
+  assert.strictEqual(new Set(ps).size, ps.length, 'keine gemeinsamen Spieler');
+  assert.ok(next.every((n) => n.marker_name));
+  assert.deepStrictEqual(svc.listBoards().map((b) => b.next_game_id).filter(Boolean), next.map((n) => n.game_id));
+  // Board 1 startet seinen Vorschlag → Board 1 hat dann keinen „freien“ Vorschlag mehr
+  svc.setBoard(next[0].game_id, boards[0]);
+  svc.addVisit(next[0].game_id, { score: 60 });
+  next = svc.liveNext();
+  assert.ok(!next.some((n) => n.board_id === boards[0]), 'Board 1 spielt gerade');
+  const live = svc.getGame(svc.listGames({ status: 'live' })[0].id);
+  assert.ok(next.every((n) => { const g = svc.getGame(n.game_id); return ![g.a1, g.b1].some((p) => [live.a1, live.b1].includes(p)); }));
+  // Turnierleitung legt ein Spiel auf Board 1 → erscheint als „danach“
+  const queued = svc.listGames({ status: 'pending' }).find((g) => !next.some((n) => n.game_id === g.id));
+  svc.setBoard(queued.id, boards[0], { force: true });
+  const b1 = svc.liveNext().find((n) => n.board_id === boards[0]);
+  assert.ok(b1 && b1.after && b1.game_id === queued.id);
+});
+
+test('Nächste Begegnungen: verschiedene Gruppen, Schreiber laufender Spiele sind beschäftigt', () => {
+  const { svc, player } = setup();
+  const boards = [1, 2, 3, 4].map((i) => svc.saveBoard({ name: 'Board ' + i }).id);
+  const ids = Array.from({ length: 12 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 3, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id, { shuffle: true });
+  const next = svc.liveNext();
+  const groups = next.slice(0, 3).map((n) => svc.getGame(n.game_id).group_no);
+  assert.strictEqual(new Set(groups).size, 3, `die ersten drei Boards bekommen drei verschiedene Gruppen: ${groups}`);
+  // Zwei Vorschläge starten; danach darf niemand vorgeschlagen werden, der in einem laufenden Spiel spielt oder schreibt
+  for (const n of next.slice(0, 2)) { svc.setBoard(n.game_id, n.board_id); svc.addVisit(n.game_id, { score: 60 }); }
+  const busy = new Set(svc.listGames({ status: 'live' }).flatMap((g) => [g.a1, g.b1, g.marker_id]));
+  for (const n of svc.liveNext().filter((x) => !x.after)) {
+    const g = svc.getGame(n.game_id);
+    assert.ok(![g.a1, g.b1].some((p) => busy.has(p)), `${n.board_name}: ${n.names.join(' – ')} enthält beschäftigte Person`);
+  }
+});
+
+test('Nächste Begegnungen: niemand ist an zwei Boards eingeplant (als Spieler oder Schreiber)', () => {
+  for (let run = 0; run < 30; run++) {
+    const { svc, player } = setup();
+    [1, 2, 3, 4].forEach((i) => svc.saveBoard({ name: 'Board ' + i }));
+    const ids = Array.from({ length: 12 }, (_, i) => player('P' + i));
+    const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 3, qualifiers: 2, ...S301 });
+    svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+    svc.startCompetition(c.id, { shuffle: true });
+    const people = svc.liveNext().flatMap((n) => { const g = svc.getGame(n.game_id); return [g.a1, g.b1, g.marker_id]; });
+    assert.strictEqual(new Set(people).size, people.length, `Durchlauf ${run}: doppelt eingeplant`);
+  }
+});

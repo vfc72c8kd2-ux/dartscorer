@@ -69,6 +69,10 @@ wie hier gearbeitet wird.
 - Turnierleitung kann Schreiber von Hand setzen (bleibt fest) oder auf automatisch zurückstellen.
 
 **Tablet / Boards**
+- **Nächste Begegnung je Board** berechnet der Server (`boardNext` in `service.js`); Tablet und Live-Ansicht zeigen dieselbe.
+  Regeln: zugewiesenes Spiel (Warteschlange) zuerst; sonst freie Spiele in fairer Gruppenreihenfolge (Last wird nach jedem
+  Vorschlag fortgeschrieben → verschiedene Gruppen); niemand ist an zwei Boards eingeplant – weder als Spieler noch als Schreiber;
+  wer gerade spielt oder schreibt, wird nicht vorgeschlagen. Lieber ein Board ohne Vorschlag als eine Doppelbelegung.
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „⇄ Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
@@ -82,8 +86,9 @@ wie hier gearbeitet wird.
   0 Darts). Anzeige „Darts 39/45“; Live: „AUSBULLEN“-Streifen, danach 5 s „BULL“. Undo nimmt den Bullwurf zurück.
 
 **Live-Ansicht**
-- Nur kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
-  bzw. Mannschaftsbegegnung mit Zwischenstand. **Keine** Listen „Als Nächstes“/„Ergebnisse“.
+- Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
+  bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
+  Streifen oben; im TV-Modus Band unten bzw. groß, wenn nichts läuft. Keine Ergebnisliste.
 - Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, 2 übereinander, 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten

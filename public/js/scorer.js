@@ -116,7 +116,9 @@ async function renderList() {
   if (myId && !listRequested() && !data.games.some((g) => g.board_id === myId && g.status === 'live')) {
     const queued = data.games.filter((g) => g.board_id === myId && g.status !== 'live');
     const candidates = data.games.filter((g) => !g.board_id && g.status !== 'live');
-    const next = queued[0] || suggestFor(myId, data, candidates, busyOn) || null;
+    // Vorschlag des Servers (identisch mit der Live-Ansicht); offline eigene Berechnung
+    const srvNext = data.boards.find((b) => b.id === myId)?.next_game_id;
+    const next = (!offline && data.games.find((g) => g.id === srvNext)) || queued[0] || suggestFor(myId, data, candidates, busyOn) || null;
     return renderNext(next, data, next && busyOn(next), offline);
   }
 

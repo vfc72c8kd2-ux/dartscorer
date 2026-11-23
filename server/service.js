@@ -111,11 +111,76 @@ function createService(db, emitter) {
   function listBoards() {
     const boards = q('SELECT * FROM boards ORDER BY sort, name COLLATE NOCASE, id').all();
     const games = gameRows(`WHERE g.board_id IS NOT NULL AND g.status IN ('waiting','pending','live') ORDER BY g.status='live' DESC, g.id`);
-    return boards.map((b) => ({
+    const list = boards.map((b) => ({
       ...b,
       live: games.find((g) => g.board_id === b.id && g.status === 'live') || null,
       queue: games.filter((g) => g.board_id === b.id && g.status !== 'live'),
     }));
+    // Nächste Begegnung je Board – dieselbe, die das Tablet groß anzeigt und die Live-Ansicht zeigt
+    const next = boardNext(list);
+    for (const b of list) b.next_game_id = next.get(b.id)?.id ?? null;
+    return list;
+  }
+
+  /**
+   * Vorschlag „nächstes Spiel“ je Board:
+   *  - dem Board zugewiesenes Spiel (Warteschlange) zuerst
+   *  - sonst bekommen die freien Boards der Reihe nach verschiedene freie Spiele (Reihenfolge wie
+   *    listGames, also Gruppen gleichmäßig), deren Spieler gerade nicht spielen und die sich keine
+   *    Spieler mit den Vorschlägen für andere Boards teilen
+   * Liefert Map boardId → Spiel (mit Namen, Schreiber …).
+   */
+  function boardNext(boards = listBoardsRaw()) {
+    const games = listGames({ status: 'live,pending,waiting' });
+    // Beschäftigt: wer gerade spielt oder schreibt
+    const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => [...g.sides.flat().map((p) => p.id), g.marker_id].filter(Boolean)));
+    const players = (g) => g.sides.flat().map((p) => p.id);
+    const free = games.filter((g) => !g.board_id && g.status !== 'live' && !players(g).some((p) => busy.has(p)));
+    // Gruppenlast wird nach jedem Vorschlag fortgeschrieben, damit mehrere freie Boards verschiedene Gruppen bekommen
+    const load = groupLoad();
+    const cmp = groupComparator(load);
+    const index = new Map(free.map((g, i) => [g.id, i]));
+    const taken = new Set();
+    const out = new Map();
+    // Belegt: Spieler und Schreiber aller Vorschläge
+    const occupy = (g) => { players(g).forEach((p) => taken.add(p)); if (g.marker_id) taken.add(g.marker_id); taken.add('g' + g.id); };
+    for (const b of boards) {
+      const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
+      if (queued) { out.set(b.id, queued); occupy(queued); }
+    }
+    for (const b of boards) {
+      if (out.has(b.id) || games.some((g) => g.board_id === b.id && g.status === 'live')) continue;
+      const possible = free.filter((x) => !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
+      // bevorzugt Begegnungen, deren Schreiber nicht schon anderswo eingeplant ist
+      const clean = possible.filter((x) => !x.marker_id || !taken.has(x.marker_id));
+      const valid = clean.length ? clean : possible;
+      if (!valid.length) continue;
+      const g = valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best));
+      out.set(b.id, g);
+      const l = g.stage === 'group' && load.get(`${g.competition_id}:${g.group_no}`);
+      if (l) { l.open -= g.legs_to_win; l.live += 1; }
+      occupy(g);
+    }
+    return out;
+  }
+
+  function listBoardsRaw() {
+    return q('SELECT * FROM boards ORDER BY sort, name COLLATE NOCASE, id').all();
+  }
+
+  /** Für die Live-Ansicht: je Board die nächste Begegnung (öffentliche Felder). */
+  function liveNext() {
+    const boards = listBoardsRaw();
+    const next = boardNext(boards);
+    const liveOn = new Set(q(`SELECT board_id FROM games WHERE status='live' AND board_id IS NOT NULL`).all().map((r) => r.board_id));
+    return boards.filter((b) => next.has(b.id)).map((b) => {
+      const g = next.get(b.id);
+      return {
+        board_id: b.id, board_name: b.name, after: liveOn.has(b.id), game_id: g.id, names: g.names,
+        marker_name: g.marker_name || null, competition_name: g.competition_name || null,
+        label: g.label, is_team: g.is_team, team1_name: g.team1_name, team2_name: g.team2_name,
+      };
+    });
   }
 
   function saveBoard(data, id) {
@@ -777,6 +842,29 @@ function createService(db, emitter) {
   }
 
   /** Spiele für Scorer/Live. status: Liste, z. B. 'pending,live'. */
+  /** Offene Spielzeit (Spiele × Legs) und laufende Spiele je Gruppe. */
+  function groupLoad() {
+    const load = new Map();
+    for (const r of q(`SELECT f.competition_id AS c, f.group_no AS g,
+        SUM(CASE WHEN x.status IN ('pending','waiting') THEN x.legs_to_win ELSE 0 END) AS open,
+        SUM(CASE WHEN x.status='live' THEN 1 ELSE 0 END) AS live
+      FROM games x JOIN fixtures f ON f.id=x.fixture_id WHERE f.stage='group' GROUP BY f.competition_id, f.group_no`).all()) {
+      load.set(`${r.c}:${r.g}`, { open: r.open, live: r.live });
+    }
+    return load;
+  }
+
+  /** Gruppe mit mehr offener Spielzeit zuerst, bei Gleichstand die mit weniger laufenden Spielen. */
+  function groupComparator(load) {
+    return (a, b) => {
+      if (a.stage !== 'group' || b.stage !== 'group' || a.competition_id !== b.competition_id || a.status === 'live' || b.status === 'live') return 0;
+      const la = load.get(`${a.competition_id}:${a.group_no}`);
+      const lb = load.get(`${b.competition_id}:${b.group_no}`);
+      if (!la || !lb) return 0;
+      return (lb.open - la.open) || (la.live - lb.live);
+    };
+  }
+
   function listGames({ status, board } = {}) {
     const statuses = String(status || 'pending,live').split(',').map((s) => s.trim()).filter(Boolean);
     const ph = statuses.map(() => '?').join(',');
@@ -786,19 +874,7 @@ function createService(db, emitter) {
     const rows = gameRows(`WHERE g.status IN (${ph})${extra}`, ...params);
     // Gruppenphase gleichmäßig: zuerst die Gruppe mit der meisten offenen Spielzeit (Spiele × Legs),
     // bei Gleichstand die mit weniger laufenden Spielen – so werden alle Gruppen gleichzeitig fertig
-    const load = new Map();
-    for (const r of q(`SELECT f.competition_id AS c, f.group_no AS g,
-        SUM(CASE WHEN x.status IN ('pending','waiting') THEN x.legs_to_win ELSE 0 END) AS open,
-        SUM(CASE WHEN x.status='live' THEN 1 ELSE 0 END) AS live
-      FROM games x JOIN fixtures f ON f.id=x.fixture_id WHERE f.stage='group' GROUP BY f.competition_id, f.group_no`).all()) {
-      load.set(`${r.c}:${r.g}`, r);
-    }
-    const groupPrio = (a, b) => {
-      if (a.stage !== 'group' || b.stage !== 'group' || a.competition_id !== b.competition_id || a.status === 'live' || b.status === 'live') return 0;
-      const la = load.get(`${a.competition_id}:${a.group_no}`);
-      const lb = load.get(`${b.competition_id}:${b.group_no}`);
-      return (lb.open - la.open) || (la.live - lb.live);
-    };
+    const groupPrio = groupComparator(groupLoad());
     const order = { live: 0, pending: 1, waiting: 1, finished: 2 };
     return rows.sort((a, b) => order[a.status] - order[b.status]
       || (a.status === 'finished' ? String(b.finished_at).localeCompare(String(a.finished_at)) : 0)
@@ -964,7 +1040,7 @@ function createService(db, emitter) {
   return {
     listPlayers, getPlayer, savePlayer, deletePlayer,
     listTeams, getTeam, saveTeam, deleteTeam,
-    listBoards, saveBoard, deleteBoard,
+    listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };

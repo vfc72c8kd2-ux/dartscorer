@@ -23,6 +23,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
   (kurz tippen = normale Ziffer).
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
+- **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
+  (mit Schreiber), damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
   Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.

@@ -57,13 +57,14 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv-count { color: var(--muted); flex: 1; }
 .tv-clock { font-weight: 800; font-variant-numeric: tabular-nums; }
 .tv-empty { height: 94vh; display: grid; place-items: center; font-size: 5vh; color: var(--muted); }
-.tv-grid { height: 94vh; box-sizing: border-box; display: grid; }
+.tv-grid { box-sizing: border-box; display: grid; }
 .tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: .5em; border-width: .08em; }
 .tv .lc-head { font-size: 1em; padding: .3em .7em; grid-template-columns: auto 1fr auto; gap: .6em; }
 .tv .lc-head .board { font-size: 1.15em; font-weight: 800; }
 .tv .lc-head .bo { justify-self: center; font-size: .8em; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tv .lc-label { font-size: .75em; padding: .2em .7em; }
-.tv .lc-marker { font-size: .85em; padding: .25em .7em; }
+.tv .lc-marker { font-size: 1.2em; padding: .2em .7em; font-weight: 600; }
+.tv .lc-marker b { font-weight: 800; }
 .tv .lc-bull { font-size: .9em; padding: .3em .7em; }
 .tv .lc-body { flex: 1; min-height: 0; }
 .tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .4em .5em; border-width: .14em; }
@@ -79,3 +80,25 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-foot { font-size: .75em; padding: .35em .3em; }
 .tv .lc-foot b { font-size: 1.45em; }
 .tv .lc-foot .legs b { font-size: 1.9em; }
+
+/* Als Nächstes an den Boards */
+.nx-section { margin-bottom: 1.2rem; }
+.nx-section h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
+.nx-list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
+.nx { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; padding: .5rem .7rem; min-width: 0; }
+.nx-board { font-weight: 800; color: var(--warn); display: flex; align-items: center; gap: .5rem; }
+.nx-after { font-size: .72em; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 .45em; }
+.nx-names { font-weight: 800; font-size: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nx-vs { color: var(--muted); font-weight: 600; }
+.nx-meta { display: flex; gap: .6rem; font-size: .82em; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.nx-marker { color: #bfdbfe; font-weight: 700; }
+.nx-label { overflow: hidden; text-overflow: ellipsis; }
+/* TV: Band unten bzw. groß, wenn nichts läuft */
+.tv-next { box-sizing: border-box; padding: 0 1.2vh 1.2vh; display: flex; flex-direction: column; font-size: 2.1vh; }
+.tv-next-title { font-weight: 800; color: var(--warn); text-transform: uppercase; letter-spacing: .08em; font-size: .8em; margin: .15em 0 .3em; }
+.tv-next .nx-list { flex: 1; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 1vh; }
+.tv-next .nx { padding: .3em .7em; display: flex; flex-direction: column; justify-content: center; }
+.tv-next-big { height: 94vh; box-sizing: border-box; padding: 4vh 4vw; display: flex; flex-direction: column; justify-content: center; font-size: 3.4vh; }
+.tv-next-big .tv-next-title { font-size: .9em; margin-bottom: 1em; }
+.tv-next-big .nx-list { grid-template-columns: repeat(auto-fit, minmax(38vw, 1fr)); gap: 2vh; }
+.tv-next-big .nx { padding: .6em 1em; }

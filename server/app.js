@@ -101,6 +101,7 @@ function createApp(db) {
 
   // ---------- Live-Bereich (öffentlich, nur lesend) ----------
   app.get('/api/live', wrap(() => liveSnapshot()));
+  app.get('/api/live/next', wrap(() => svc.liveNext()));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
@@ -132,6 +133,7 @@ function createApp(db) {
       live: svc.listGames({ status: 'live' }).map((g) => publicGame(svc.getGame(g.id))),
       upcoming: svc.listGames({ status: 'pending,waiting' }).slice(0, 30),
       recent: svc.listGames({ status: 'finished' }).slice(0, 30),
+      next: svc.liveNext(),
     };
   }
 
