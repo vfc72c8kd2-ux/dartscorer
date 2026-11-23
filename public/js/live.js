@@ -7,6 +7,9 @@ const FAV_KEY = 'dm_live_favs';
 const live = new Map();     // id -> Spiel mit state
 const CHECK_MS = 5000;      // so lange steht „CHECK“ nach einem gewonnenen Leg
 const checks = new Map();   // id -> { slot, score, darts, leg, visitId, timer }
+// TV-Modus (/live?tv): ganzer Bildschirm, Kacheln füllen den Fernseher je nach Anzahl der Spiele
+const TV = new URLSearchParams(location.search).has('tv');
+if (TV) document.body.classList.add('tv');
 let favs = new Set();
 try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY)) || []); } catch { /* egal */ }
 
@@ -62,6 +65,7 @@ function toggleFav(id) {
 }
 
 function render(changedId) {
+  if (TV) return renderTV(changedId);
   const games = [...live.values()];
   // Gruppieren: Mannschaftsbegegnung / Wettbewerb / freie Spiele; Favoriten zuerst
   const groups = new Map();
@@ -84,6 +88,55 @@ function render(changedId) {
         h('h2', grp.title, grp.sub && h('span', grp.sub), grp.extra && h('span.sub', grp.extra)),
         h('div.live-grid', grp.games.map((g) => card(g, g.id === changedId))))))
       : h('div.card.empty', 'Gerade läuft kein Spiel.'));
+}
+
+// ---------------- TV-Modus ----------------
+let lastTvChanged = null;
+function renderTV(changedId) {
+  lastTvChanged = changedId;
+  const games = [...live.values()].sort(boardSort);
+  const head = h('div.tv-head',
+    h('span.tv-brand', 'Dart Live'),
+    h('span.tv-count', games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`),
+    h('span.tv-clock', new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
+  if (!games.length) {
+    root.replaceChildren(head, h('div.tv-empty', 'Gerade läuft kein Spiel'));
+    return;
+  }
+  // Raster wählen, bei dem die Kacheln am größten werden (Kachel ideal ca. 2 : 1, die Spieler stehen nebeneinander)
+  const W = window.innerWidth;
+  const H = window.innerHeight - Math.round(window.innerHeight * 0.06);
+  const gap = Math.round(window.innerHeight * 0.012);
+  let best = null;
+  for (let cols = 1; cols <= games.length; cols++) {
+    const rows = Math.ceil(games.length / cols);
+    const tw = (W - gap * (cols + 1)) / cols;
+    const th = (H - gap * (rows + 1)) / rows;
+    const size = Math.min(tw / 2, th);
+    if (!best || size > best.size) best = { cols, rows, tw, th, size };
+  }
+  // Schriftgröße je Kachel (alle Maße in em darauf bezogen)
+  const unit = Math.max(8, Math.min(best.tw / 30, best.th / 22));
+  // Rest so groß wie möglich: drei Ziffern müssen in eine Kachelhälfte passen,
+  // und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik bleibt die restliche Höhe
+  const half = best.tw / 2 - unit * 1.5;
+  const rest = Math.max(24, Math.min(unit * 9, half / 2.3, best.th - unit * 12.5));
+  const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
+  const grid = h('div.tv-grid', {
+    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --check: ${Math.round(check)}px`,
+  }, games.map((g) => card(g, g.id === changedId)));
+  root.replaceChildren(head, grid);
+}
+
+if (TV) {
+  let t = null;
+  window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => renderTV(lastTvChanged), 150); });
+  setInterval(() => { const c = document.querySelector('.tv-clock'); if (c) c.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }, 15000);
+  // Klick/Tipp → Vollbild
+  document.addEventListener('click', () => {
+    const el = document.documentElement;
+    if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  });
 }
 
 function card(g, flash) {
@@ -126,9 +179,9 @@ function card(g, flash) {
   return h('div.lc' + (flash && !chk ? '.flash' : ''),
     h('div.lc-head',
       h('span.board', g.board_name || '–'),
-      h('span.bo', bestOf(g)),
-      h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
-    g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
+      h('span.bo', TV ? [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name} ${g.fx_score1}:${g.fx_score2}`, g.label !== 'Freies Spiel' && g.label, bestOf(g)].filter(Boolean).join(' · ') : bestOf(g)),
+      TV ? h('span') : h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
+    !TV && g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
     g.marker_name && h('div.lc-marker', '✎ Schreiber: ', h('b', g.marker_name)),
     st.bullOff && !chk && h('div.lc-bull', `🎯 AUSBULLEN – beide ${st.bullAfter} Darts`),
     h('div.lc-body', side(0), side(1)),

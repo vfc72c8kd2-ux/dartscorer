@@ -85,7 +85,10 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 6. Auf jedem Tablet `http://192.168.1.10/scorer` öffnen, anmelden, Board wählen und die Seite zum
    Startbildschirm hinzufügen. **Bildschirm-Abschaltung in den Tablet-Einstellungen auf „nie“ stellen**
    (das automatische Wachhalten funktioniert im lokalen Netz ohne HTTPS nicht).
-7. Am TV `http://192.168.1.10/live` öffnen.
+7. Am Fernseher `http://192.168.1.10/live?tv` öffnen (**TV-Modus**, einmal auf den Bildschirm klicken = Vollbild).
+   Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele übereinander, 3–4 als 2 × 2, 6 als 2 × 3 …
+   Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen
+   zweiten Raspberry Pi am Fernseher.
 
 Das Installationsskript richtet Node.js 22, den Autostart-Dienst `dartscorer` (läuft nach Neustart oder
 Stromausfall von selbst wieder an) und eine stündliche Sicherung ein. Es kann gefahrlos erneut ausgeführt werden.
