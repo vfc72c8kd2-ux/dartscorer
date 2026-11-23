@@ -132,6 +132,7 @@ function openDb(file) {
       board_id    INTEGER REFERENCES boards(id) ON DELETE SET NULL,
       marker_id   INTEGER REFERENCES players(id) ON DELETE SET NULL,
       marker_locked INTEGER NOT NULL DEFAULT 0,
+      starter     INTEGER NOT NULL DEFAULT 0,
       started_at  TEXT,
       finished_at TEXT,
       created_at  TEXT NOT NULL DEFAULT (datetime('now'))
@@ -171,6 +172,7 @@ function openDb(file) {
   // Nachträglich hinzugekommene Spalten
   const gameCols = db.prepare('PRAGMA table_info(games)').all().map((c) => c.name);
   if (!gameCols.includes('marker_id')) db.exec('ALTER TABLE games ADD COLUMN marker_id INTEGER REFERENCES players(id) ON DELETE SET NULL');
+  if (!gameCols.includes('starter')) db.exec('ALTER TABLE games ADD COLUMN starter INTEGER NOT NULL DEFAULT 0');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;

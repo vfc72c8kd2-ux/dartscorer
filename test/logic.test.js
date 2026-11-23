@@ -327,3 +327,24 @@ test('Schreiber: in der Gruppe Ausgeschiedene schreiben zuerst ein K.-o.-Spiel',
   const owing = [...outB, ...outA].filter((p) => !sf.some((g) => g.marker_id === p));
   assert.ok(owing.includes(fin.marker_id), 'Finale wird von einem noch verpflichteten Gruppen-Ausgeschiedenen geschrieben');
 });
+
+test('Anwurf tauschen und Board-Übernahme', () => {
+  const { svc, player } = setup();
+  const b1 = svc.saveBoard({ name: 'Board 1' }).id;
+  const b2 = svc.saveBoard({ name: 'Board 2' }).id;
+  const g = svc.createFriendly({ a: [player('A')], b: [player('B')], start_score: 301, legs_to_win: 2 });
+  assert.strictEqual(svc.setStarter(g.id, 1).state.turn, 1, 'Seite 2 beginnt');
+  let st = svc.addVisit(g.id, { score: 60 }).state;
+  assert.strictEqual(st.turn, 0, 'danach Seite 1');
+  assert.throws(() => svc.setStarter(g.id, 0), /nach dem ersten Wurf/);
+  // Leg 1 an Seite 2 → Leg 2 beginnt Seite 1 (abwechselnd)
+  svc.addVisit(g.id, { score: 0 });
+  svc.addVisit(g.id, { score: 180 }); svc.addVisit(g.id, { score: 0 }); st = svc.addVisit(g.id, { score: 61 }).state;
+  assert.strictEqual(st.currentLeg, 2);
+  assert.strictEqual(st.legStarter, 0);
+  // Board: schon zugewiesen → nur mit takeOver
+  const g2 = svc.createFriendly({ a: [player('C')], b: [player('D')] });
+  svc.setBoard(g2.id, b1);
+  assert.throws(() => svc.setBoard(g2.id, b2), /Board 1 zugewiesen/);
+  assert.strictEqual(svc.setBoard(g2.id, b2, { takeOver: true }).board_id, b2);
+});

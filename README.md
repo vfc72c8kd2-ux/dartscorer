@@ -121,12 +121,19 @@ sudo systemctl start dartscorer
 1. Unter **Boards** die Boards anlegen (z. B. „Board 1“ … „Board 4“).
 2. Auf jedem Tablet `/scorer` öffnen, mit einem Schreiber-Konto anmelden und einmalig auswählen,
    **welches Board** das Tablet ist (wird auf dem Tablet gespeichert, änderbar über „Board wechseln“).
-3. Das Tablet zeigt dann
+3. Ist das Board frei, zeigt das Tablet **die nächste Begegnung groß** (z. B. „Anna Schmidt – Bernd Gerdes“)
+   mit Runde und Schreiber. Dort kann der **Anwurf getauscht** und das **Spiel gestartet** werden;
+   „Andere Partie wählen“ öffnet die Liste. Zuerst kommt ein Spiel, das die Turnierleitung dem Board
+   zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
+   bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen; startet ein anderes Tablet
+   die Begegnung zuerst, springt die Anzeige automatisch weiter. Den Anwurf kann man auch im Spiel noch
+   tauschen, solange kein Wurf eingetragen ist.
+4. Die Liste (über „Andere Partie wählen“) zeigt
    - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),
    - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
      Spiele, deren Spieler gerade auf einem anderen Board stehen, werden markiert und nach hinten sortiert,
    - **Auf anderen Boards** – eingeklappt; ein laufendes Spiel kann nicht von einem zweiten Tablet übernommen werden.
-4. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
+5. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
 
 ## Turnierformate
@@ -227,7 +234,8 @@ Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 | POST | `/api/competitions/:id/start` | Spielplan erzeugen (`{ shuffle }`) |
 | GET | `/api/games?status=pending,live&board=…` | Spiele für Scorer/Boards |
 | POST | `/api/games` | Freies Spiel anlegen (`{ kind, a: [ids], b: [ids], board_id }`) |
-| PUT | `/api/games/:id/board` | Board zuweisen (`{ board_id }`) |
+| PUT | `/api/games/:id/board` | Board zuweisen (`{ board_id, take_over? }`) |
+| PUT | `/api/games/:id/starter` | Anwurf im 1. Leg (`{ starter: 0 \| 1 }`), nur vor dem ersten Wurf |
 | PUT | `/api/games/:id/lineup` | Aufstellung (`{ a: [ids], b: [ids] }`) |
 | PUT | `/api/games/:id/marker` | Schreiber setzen (`{ player_id }`, `null` = automatisch) |
 | POST | `/api/auth/login`, `/api/auth/logout` | Anmelden / Abmelden |

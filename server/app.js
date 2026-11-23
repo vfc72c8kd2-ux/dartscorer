@@ -92,7 +92,8 @@ function createApp(db) {
   app.get('/api/games/:id', anyUser, wrap((req) => svc.getGame(id(req))));
   app.delete('/api/games/:id', admin, wrap((req) => { svc.deleteGame(id(req)); }));
   // Schreiber dürfen ein Spiel auf ihr Board holen; laufende Spiele nur Admins umhängen (force)
-  app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force })));
+  app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force, takeOver: !!req.body.take_over })));
+  app.put('/api/games/:id/starter', anyUser, wrap((req) => svc.setStarter(id(req), req.body.starter)));
   app.put('/api/games/:id/marker', admin, wrap((req) => svc.setMarker(id(req), req.body.player_id)));
   app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));

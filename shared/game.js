@@ -24,7 +24,9 @@ function computeState(match, visits) {
   }));
   const legs = [];
 
-  let leg = newLeg(1, 0, start);
+  // Anwurf im 1. Leg (0 = Seite 1, 1 = Seite 2), danach abwechselnd
+  const firstStarter = match.starter ? 1 : 0;
+  let leg = newLeg(1, firstStarter, start);
   legs.push(leg);
   let winner = null;
 
@@ -53,7 +55,7 @@ function computeState(match, visits) {
       leg.winner = slot;
       legsWon[slot]++;
       if (legsWon[slot] >= match.legs_to_win) { winner = slot; break; }
-      leg = newLeg(leg.number + 1, leg.number % 2, start);
+      leg = newLeg(leg.number + 1, (firstStarter + leg.number) % 2, start);
       legs.push(leg);
     } else {
       leg.turn = 1 - slot;

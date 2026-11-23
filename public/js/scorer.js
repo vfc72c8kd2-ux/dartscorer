@@ -58,6 +58,10 @@ function route() {
   if (id) openGame(id); else { gameId = null; match = null; releaseWake(); renderList(); }
 }
 
+// '#list' = Liste aller Spiele; '' = nächste Begegnung (falls das Board frei ist)
+const listRequested = () => location.hash === '#list';
+let nextChoice = { gameId: null, starter: 0 }; // gewählter Anwurf für die angezeigte Begegnung
+
 function refreshView() {
   if (!gameId) return;
   match = Outbox.view(gameId);
@@ -108,6 +112,14 @@ async function renderList() {
   for (const g of data.games.filter((x) => x.status === 'live')) for (const s of g.sides) for (const p of s) busy.set(p.id, g.board_name || 'einem Board');
   const busyOn = (g) => { for (const s of g.sides) for (const p of s) if (busy.has(p.id)) return busy.get(p.id); return null; };
 
+  // Board frei → nächste Begegnung groß anzeigen
+  if (myId && !listRequested() && !data.games.some((g) => g.board_id === myId && g.status === 'live')) {
+    const queued = data.games.filter((g) => g.board_id === myId && g.status !== 'live');
+    const candidates = data.games.filter((g) => !g.board_id && g.status !== 'live');
+    const next = queued[0] || suggestFor(myId, data, candidates, busyOn) || null;
+    return renderNext(next, data, next && busyOn(next), offline);
+  }
+
   const mine = myId ? data.games.filter((g) => g.board_id === myId) : [];
   const free = data.games.filter((g) => !g.board_id && g.status !== 'live');
   const elsewhere = data.games.filter((g) => (g.board_id && g.board_id !== myId) || (!g.board_id && g.status === 'live'));
@@ -132,6 +144,7 @@ async function renderList() {
   const title = board?.id ? `Scorer · ${board.name}` : 'Scorer';
   root.replaceChildren(
     topBar(title,
+      myId && listRequested() && h('button.small', { onclick: () => { location.hash = ''; } }, '← Nächstes Spiel'),
       data.boards.length > 0 && h('button.small', { onclick: () => renderBoardPicker(data.boards) }, 'Board wechseln'),
       h('span.row', { id: 'user', style: 'gap:.5rem' })),
     h('div.s-list',
@@ -170,8 +183,67 @@ function renderBoardPicker(boards) {
   updateSync();
 }
 
-/** Spiel antippen: ggf. Aufstellung, auf dieses Board holen, öffnen. */
-async function pick(g, data) {
+/**
+ * Vorschlag für ein freies Board: Die freien Boards (ohne laufendes oder zugewiesenes Spiel)
+ * bekommen der Reihe nach verschiedene Begegnungen, die keine gemeinsamen Spieler haben.
+ */
+function suggestFor(myId, data, candidates, busyOn) {
+  const ready = candidates.filter((g) => !busyOn(g));
+  const freeBoards = data.boards.filter((b) => !b.live && !b.queue.length);
+  const taken = new Set();
+  const players = (g) => g.sides.flat().map((p) => p.id);
+  for (const b of freeBoards) {
+    const g = ready.find((x) => !players(x).some((p) => taken.has(p)) && !taken.has('g' + x.id));
+    if (!g) break;
+    if (b.id === myId) return g;
+    taken.add('g' + g.id);
+    players(g).forEach((p) => taken.add(p));
+  }
+  return ready[0] || candidates[0];
+}
+
+/** Nächste Begegnung groß anzeigen: wer spielt jetzt an diesem Board? */
+function renderNext(g, data, busyBoard, offline) {
+  if (g && nextChoice.gameId !== g.id) nextChoice = { gameId: g.id, starter: g.starter || 0 };
+  const top = topBar(`Scorer · ${board.name}`,
+    data.boards.length > 0 && h('button.small', { onclick: () => renderBoardPicker(data.boards) }, 'Board wechseln'),
+    h('span.row', { id: 'user', style: 'gap:.5rem' }));
+  const other = h('button.next-other', { onclick: () => { location.hash = 'list'; } }, 'Andere Partie wählen');
+  if (!g) {
+    root.replaceChildren(top, h('div.next',
+      h('div.next-label', `${board.name} ist frei`),
+      h('div.next-empty', 'Gerade gibt es keine offene Begegnung.'),
+      h('div.next-actions', h('button.primary.next-start', { onclick: () => { location.hash = 'list'; } }, 'Freies Spiel / Liste'))));
+    userMenu(document.getElementById('user'));
+    return updateSync();
+  }
+  const s = nextChoice.starter;
+  const player = (i) => h('div.next-player' + (s === i ? '.starts' : ''),
+    h('div.next-name', g.names[i]),
+    h('div.next-tag', s === i ? '● Anwurf' : ''));
+  root.replaceChildren(top, h('div.next',
+    h('div.next-label', `Nächstes Spiel auf ${board.name}`),
+    h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+    g.is_team && h('div.next-meta', fixtureTitle(g)),
+    h('div.next-vs', player(0), h('div.next-dash', '–'), player(1)),
+    h('div.next-info',
+      h('span', `${g.start_score} · ${bestOf(g)}`),
+      g.marker_name && h('span.next-marker', `✎ Schreiber: ${g.marker_name}`)),
+    h('div.next-warn',
+      g.needs_lineup && h('span.badge.pending', 'Aufstellung wird beim Start eingetragen'),
+      busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
+      offline && h('span.badge', 'Offline – Start nur mit Verbindung')),
+    h('div.next-actions',
+      h('button.next-swap', { onclick: () => { nextChoice.starter = 1 - s; renderNext(g, data, busyBoard, offline); } }, '⇄ Anwurf tauschen'),
+      h('button.primary.next-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, '▶ Spiel starten')),
+    other,
+  ));
+  userMenu(document.getElementById('user'));
+  updateSync();
+}
+
+/** Spiel antippen: ggf. Aufstellung, auf dieses Board holen, Anwurf setzen, öffnen. */
+async function pick(g, data, { starter } = {}) {
   const myId = board?.id || null;
   if (g.board_id && myId && g.board_id !== myId) {
     if (g.status === 'live') return toast(`Dieses Spiel läuft auf ${g.board_name}.`);
@@ -186,10 +258,13 @@ async function pick(g, data) {
     if (!saved) return;
   }
   if (myId && g.board_id !== myId) {
-    try { await api('PUT', `/api/games/${g.id}/board`, { board_id: myId }); } catch (e) {
-      if (e.status) return toast(e.message);
+    try { await api('PUT', `/api/games/${g.id}/board`, { board_id: myId, take_over: !!g.board_id }); } catch (e) {
+      if (e.status) { toast(e.message); renderList(); return; }
       // offline: trotzdem spielen, Board-Zuordnung kann die Turnierleitung nachtragen
     }
+  }
+  if (starter != null && starter !== (g.starter || 0)) {
+    try { await api('PUT', `/api/games/${g.id}/starter`, { starter }); } catch (e) { if (e.status) toast(e.message); }
   }
   location.hash = `game=${g.id}`;
 }
@@ -325,7 +400,10 @@ function renderMatch() {
   const coMin = Darts.isCheckoutPossible(rem, !!match.double_out) ? Darts.minCheckoutDarts(rem, !!match.double_out) : 99;
 
   root.replaceChildren(
-    topBar(title, match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`), h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
+    topBar(title,
+      match.visits.length === 0 && h('button.small', { onclick: swapStarter }, '⇄ Anwurf'),
+      match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`),
+      h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
     h('div.s-input',
@@ -345,6 +423,13 @@ function renderMatch() {
   );
   updateDisplay(display);
   updateSync();
+}
+
+async function swapStarter() {
+  try {
+    Outbox.setServer(await api('PUT', `/api/games/${gameId}/starter`, { starter: match.starter ? 0 : 1 }));
+    refreshView();
+  } catch (e) { toast(e.status ? e.message : 'Anwurf tauschen geht nur mit Verbindung.'); }
 }
 
 function updateDisplay(display = document.querySelector('.s-display')) {

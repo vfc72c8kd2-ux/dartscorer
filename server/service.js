@@ -774,17 +774,32 @@ function createService(db, emitter) {
   }
 
   /** Board zuweisen. Läuft das Spiel schon auf einem anderen Board, nur mit force. */
-  function setBoard(id, boardId, { force = false } = {}) {
+  /**
+   * Board zuweisen.
+   *  - laufendes Spiel auf anderem Board: nur mit force (Turnierleitung)
+   *  - schon einem anderen Board zugewiesen: nur mit takeOver (Tablet nach Rückfrage) oder force
+   */
+  function setBoard(id, boardId, { force = false, takeOver = false } = {}) {
     const g = getGame(id);
     boardId = boardId ? Number(boardId) : null;
     if (boardId && !q('SELECT id FROM boards WHERE id=?').get(boardId)) throw notFound('Board');
-    if (!force && g.status === 'live' && g.board_id && g.board_id !== boardId) {
-      throw conflict(`Dieses Spiel läuft bereits auf ${g.board_name}.`);
+    if (!force && g.board_id && g.board_id !== boardId) {
+      if (g.status === 'live') throw conflict(`Dieses Spiel läuft bereits auf ${g.board_name}.`);
+      if (!takeOver) throw conflict(`Dieses Spiel wurde gerade ${g.board_name} zugewiesen.`);
     }
     q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
     if (boardId) ensureMarker(id);
     emitGame(id);
     events.emit('boards');
+    return getGame(id);
+  }
+
+  /** Anwurf im ersten Leg festlegen (0 = Seite 1, 1 = Seite 2), nur vor dem ersten Wurf. */
+  function setStarter(id, starter) {
+    const g = getGame(id);
+    if (g.visits.length) throw userError('Der Anwurf kann nach dem ersten Wurf nicht mehr getauscht werden.');
+    q('UPDATE games SET starter=? WHERE id=?').run(Number(starter) ? 1 : 0, id);
+    emitGame(id);
     return getGame(id);
   }
 
@@ -904,7 +919,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
-    listGames, getGame, createFriendly, setBoard, setLineup, setMarker, addVisit, undoVisit, deleteGame,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
   };
 }
 
