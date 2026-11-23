@@ -537,6 +537,8 @@ async function entrantsEditor(c) {
     );
   };
   const refresh = () => {
+    // Reihenfolge spielt keine Rolle (es wird ausgelost) – alphabetisch anzeigen
+    list.sort((x, y) => (nameOf(x) || '').localeCompare(nameOf(y) || '', 'de', { sensitivity: 'base' }));
     renderGroupLegs();
     listEl.replaceChildren(...list.map((e, i) => h('li', h('div.seed-row',
       h('span', nameOf(e)),
