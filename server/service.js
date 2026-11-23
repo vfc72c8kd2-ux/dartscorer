@@ -748,11 +748,27 @@ function createService(db, emitter) {
     let extra = '';
     if (board) { extra = ' AND g.board_id=?'; params.push(Number(board)); }
     const rows = gameRows(`WHERE g.status IN (${ph})${extra}`, ...params);
+    // Gruppenphase gleichmäßig: zuerst die Gruppe mit den meisten offenen Spielen,
+    // bei Gleichstand die mit weniger laufenden Spielen – so werden alle Gruppen gleichzeitig fertig
+    const load = new Map();
+    for (const r of q(`SELECT f.competition_id AS c, f.group_no AS g,
+        SUM(CASE WHEN x.status IN ('pending','waiting') THEN 1 ELSE 0 END) AS open,
+        SUM(CASE WHEN x.status='live' THEN 1 ELSE 0 END) AS live
+      FROM games x JOIN fixtures f ON f.id=x.fixture_id WHERE f.stage='group' GROUP BY f.competition_id, f.group_no`).all()) {
+      load.set(`${r.c}:${r.g}`, r);
+    }
+    const groupPrio = (a, b) => {
+      if (a.stage !== 'group' || b.stage !== 'group' || a.competition_id !== b.competition_id || a.status === 'live' || b.status === 'live') return 0;
+      const la = load.get(`${a.competition_id}:${a.group_no}`);
+      const lb = load.get(`${b.competition_id}:${b.group_no}`);
+      return (lb.open - la.open) || (la.live - lb.live);
+    };
     const order = { live: 0, pending: 1, waiting: 1, finished: 2 };
     return rows.sort((a, b) => order[a.status] - order[b.status]
       || (a.status === 'finished' ? String(b.finished_at).localeCompare(String(a.finished_at)) : 0)
       || (a.competition_id ?? 1e9) - (b.competition_id ?? 1e9)
       || (STAGE_ORDER[a.stage] ?? 0) - (STAGE_ORDER[b.stage] ?? 0)
+      || (a.status !== 'finished' ? groupPrio(a, b) : 0)
       || (a.round ?? 0) - (b.round ?? 0) || (a.group_no ?? 0) - (b.group_no ?? 0)
       || (a.position ?? 0) - (b.position ?? 0) || a.game_no - b.game_no || a.id - b.id);
   }

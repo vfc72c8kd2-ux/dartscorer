@@ -85,7 +85,7 @@ function win(svc, gameId, winnerSide) {
   while (!g.state.finished) {
     const me = g.state.turn === winnerSide;
     const rem = g.state.players[g.state.turn].remaining;
-    g = svc.addVisit(gameId, { score: me ? (rem === 301 ? 180 : rem) : 0 });
+    g = svc.addVisit(gameId, { score: me ? (rem > 170 ? Math.min(180, rem - 40) : rem) : 0 });
   }
   return g;
 }
@@ -347,4 +347,50 @@ test('Anwurf tauschen und Board-Übernahme', () => {
   svc.setBoard(g2.id, b1);
   assert.throws(() => svc.setBoard(g2.id, b2), /Board 1 zugewiesen/);
   assert.strictEqual(svc.setBoard(g2.id, b2, { takeOver: true }).board_id, b2);
+});
+
+test('Gruppenphase: 4 Gruppen auf 3 Boards werden gleichmäßig abgearbeitet', () => {
+  const { svc, player } = setup();
+  const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }).id);
+  // ungleiche Gruppen: 17 Spieler → 5/4/4/4
+  const ids = Array.from({ length: 17 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'Groß', format: 'groups_ko', groups_count: 4, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const groupTotals = {};
+  svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'group').forEach((f) => { groupTotals[f.group_no] = (groupTotals[f.group_no] || 0) + 1; });
+  assert.deepStrictEqual(Object.values(groupTotals).sort(), [10, 6, 6, 6].sort());
+
+  // Simulation wie am Spieltag: freies Board holt sich das erste Spiel, dessen Spieler frei sind
+  const done = { 1: 0, 2: 0, 3: 0, 4: 0 };
+  const running = new Map(); // board -> game
+  const lastFinish = {};
+  let step = 0;
+  for (; step < 200; step++) {
+    for (const b of boards) {
+      if (running.has(b)) continue;
+      const games = svc.listGames({ status: 'live,pending' });
+      const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => [g.a1, g.b1]));
+      const next = games.find((g) => g.status === 'pending' && g.stage === 'group' && !busy.has(g.a1) && !busy.has(g.b1));
+      if (!next) continue;
+      svc.setBoard(next.id, b);
+      svc.addVisit(next.id, { score: 60 });
+      running.set(b, next);
+    }
+    if (!running.size) break;
+    // das am längsten laufende Spiel endet
+    const [b, g] = running.entries().next().value;
+    running.delete(b);
+    win(svc, g.id, 0);
+    done[g.group_no]++;
+    lastFinish[g.group_no] = step;
+    // Fortschritt (Anteil fertiger Spiele) der Gruppen bleibt eng beieinander
+    const ratios = Object.keys(done).map((k) => done[k] / groupTotals[k]);
+    assert.ok(Math.max(...ratios) - Math.min(...ratios) <= 0.5, `Gruppen laufen auseinander: ${JSON.stringify(done)}`);
+  }
+  assert.deepStrictEqual(done, { 1: 10, 2: 6, 3: 6, 4: 6 });
+  // Alle Gruppen werden in den letzten Spielrunden fertig, keine wartet lange
+  const finishes = Object.values(lastFinish);
+  assert.ok(Math.max(...finishes) - Math.min(...finishes) <= 3, `Gruppenenden: ${JSON.stringify(lastFinish)}`);
+  assert.ok(svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'ko' && f.round === 1).every((f) => f.status === 'pending'));
 });

@@ -146,6 +146,10 @@ sudo systemctl start dartscorer
 | Gruppen + K.-o. + Trostrunde | Alle in der Gruppenphase Ausgeschiedenen spielen ein eigenes K.-o.-Turnier |
 | Jeder gegen jeden / Liga | Spieltage nach dem Kreissystem, optional Hin- und Rückrunde |
 
+- **Gruppen gleichmäßig abarbeiten:** Wird ein Board frei, kommt die Gruppe mit den meisten noch offenen Spielen
+  dran (bei Gleichstand die mit weniger laufenden Spielen), innerhalb der Gruppe in Rundenreihenfolge. So werden alle
+  Gruppen etwa gleichzeitig fertig – auch bei mehr Gruppen als Boards (z. B. 4 Gruppen auf 3 Boards: die Boards
+  wechseln automatisch reihum zwischen den Gruppen) und bei unterschiedlich großen Gruppen.
 - Sieger (und bei der Trostrunde auch Verlierer) rücken automatisch weiter. Die K.-o.-Runde wird befüllt,
   sobald alle Gruppenspiele beendet sind.
 - Korrekturen (Undo) sind möglich, solange die Folgebegegnung noch nicht begonnen hat.
