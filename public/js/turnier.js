@@ -76,14 +76,13 @@ async function viewCompetition(id, tab, sub) {
 function gameRow(g, no) {
   const played = g.status === 'live' || g.status === 'finished';
   const side = (i) => h('div.tg-side' + (g.winner_side === i ? '.win' : ''),
-    h('span.tg-name', g.names[i], played && h('span.tg-avg', ` (${avg1(g[`points${i + 1}`], g[`darts${i + 1}`])})`)),
+    h('span.tg-name', h('span.tg-n', g.names[i]), played && h('span.tg-avg', avg1(g[`points${i + 1}`], g[`darts${i + 1}`]))),
     h('span.tg-legs', played ? g[`legs${i + 1}`] : ''));
   return h('button.tg', { onclick: () => played && openGame(g.id), disabled: !played },
     h('span.tg-no', no),
-    h('div.tg-main', side(0), side(1)),
+    h('div.tg-main', side(0), side(1), g.marker_name && h('div.tg-marker', `✎ Schreiber: ${g.marker_name}`)),
     h('div.tg-info',
-      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? h('span.tg-stats', '📊') : h('span.muted', 'offen'),
-      g.marker_name && h('span.tg-marker', `✎ ${g.marker_name}`)));
+      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? h('span.tg-stats', '📊') : h('span.muted', 'offen')));
 }
 
 function gamesTab(c, sub) {
