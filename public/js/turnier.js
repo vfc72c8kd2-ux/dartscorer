@@ -80,9 +80,23 @@ function gameRow(g, no) {
     h('span.tg-legs', played ? g[`legs${i + 1}`] : ''));
   return h('button.tg', { onclick: () => played && openGame(g.id), disabled: !played },
     h('span.tg-no', no),
-    h('div.tg-main', side(0), side(1), g.marker_name && h('div.tg-marker', `✎ Schreiber: ${g.marker_name}`)),
+    h('div.tg-main', side(0), side(1)),
     h('div.tg-info',
-      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? h('span.tg-stats', '📊') : h('span.muted', 'offen')));
+      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? statsIcon() : h('span.tg-open', 'offen')));
+}
+
+/** Statistik-Symbol (Balkendiagramm) als kleine runde Schaltfläche. */
+function statsIcon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  for (const [x, y, hgt] of [[4, 13, 7], [10, 8, 12], [16, 4, 16]]) {
+    const r = document.createElementNS(ns, 'rect');
+    r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', 4); r.setAttribute('height', hgt); r.setAttribute('rx', 1.2);
+    svg.append(r);
+  }
+  return h('span.tg-stats', { title: 'Statistik anzeigen' }, svg);
 }
 
 function gamesTab(c, sub) {

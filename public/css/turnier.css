@@ -27,7 +27,11 @@
 .tg-side.win .tg-avg { color: var(--accent); }
 .tg-legs { font-weight: 800; font-variant-numeric: tabular-nums; width: 1.6rem; flex: none; text-align: right; }
 .tg-info { display: flex; flex-direction: column; align-items: flex-end; gap: .2rem; min-width: 0; }
-.tg-stats { font-size: 1.2rem; }
+.tg-stats { display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 10px; background: #173a26; border: 1px solid #2a5a3c; }
+.tg-stats svg { width: 1.4rem; height: 1.4rem; fill: var(--accent); }
+.tg:hover .tg-stats, .tg:active .tg-stats { background: var(--accent); }
+.tg:hover .tg-stats svg, .tg:active .tg-stats svg { fill: var(--accent-ink); }
+.tg-open { font-size: .78rem; color: var(--muted); }
 .tg-marker { font-size: .75rem; color: #bfdbfe; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: .15rem; }
 
 /* K.-o.-Baum */
