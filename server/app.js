@@ -65,23 +65,37 @@ function createApp(db) {
   app.put('/api/players/:id', admin, wrap((req) => svc.savePlayer(req.body, id(req))));
   app.delete('/api/players/:id', admin, wrap((req) => { svc.deletePlayer(id(req)); }));
 
+  // ---------- Mannschaften ----------
+  app.get('/api/teams', anyUser, wrap(() => svc.listTeams()));
+  app.post('/api/teams', admin, wrap((req) => svc.saveTeam(req.body)));
+  app.put('/api/teams/:id', admin, wrap((req) => svc.saveTeam(req.body, id(req))));
+  app.delete('/api/teams/:id', admin, wrap((req) => { svc.deleteTeam(id(req)); }));
+
+  // ---------- Boards ----------
+  app.get('/api/boards', anyUser, wrap(() => svc.listBoards()));
+  app.post('/api/boards', admin, wrap((req) => svc.saveBoard(req.body)));
+  app.put('/api/boards/:id', admin, wrap((req) => svc.saveBoard(req.body, id(req))));
+  app.delete('/api/boards/:id', admin, wrap((req) => { svc.deleteBoard(id(req)); }));
+
   // ---------- Turniere & Ligen (Admin) ----------
   app.get('/api/competitions', admin, wrap(() => svc.listCompetitions()));
   app.post('/api/competitions', admin, wrap((req) => svc.saveCompetition(req.body)));
   app.get('/api/competitions/:id', admin, wrap((req) => svc.getCompetition(id(req))));
   app.put('/api/competitions/:id', admin, wrap((req) => svc.saveCompetition(req.body, id(req))));
   app.delete('/api/competitions/:id', admin, wrap((req) => { svc.deleteCompetition(id(req)); }));
-  app.put('/api/competitions/:id/players', admin, wrap((req) => svc.setCompetitionPlayers(id(req), req.body.playerIds || [])));
+  app.put('/api/competitions/:id/entrants', admin, wrap((req) => svc.setEntrants(id(req), req.body.entrants || [])));
   app.post('/api/competitions/:id/start', admin, wrap((req) => svc.startCompetition(id(req), req.body || {})));
 
   // ---------- Spiele & Scoring (Admin + Schreiber) ----------
-  app.get('/api/matches', anyUser, wrap((req) => svc.listMatches({ status: req.query.status })));
-  app.post('/api/matches', anyUser, wrap((req) => svc.createFriendly(req.body)));
-  app.get('/api/matches/:id', anyUser, wrap((req) => svc.getMatch(id(req))));
-  app.delete('/api/matches/:id', admin, wrap((req) => { svc.deleteMatch(id(req)); }));
-  app.put('/api/matches/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board)));
-  app.post('/api/matches/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
-  app.delete('/api/matches/:id/visits/last', anyUser, wrap((req) => svc.undoVisit(id(req), { expect: req.query.expect, expectClient: req.query.expect_client })));
+  app.get('/api/games', anyUser, wrap((req) => svc.listGames({ status: req.query.status, board: req.query.board })));
+  app.post('/api/games', anyUser, wrap((req) => svc.createFriendly(req.body)));
+  app.get('/api/games/:id', anyUser, wrap((req) => svc.getGame(id(req))));
+  app.delete('/api/games/:id', admin, wrap((req) => { svc.deleteGame(id(req)); }));
+  // Schreiber dürfen ein Spiel auf ihr Board holen; laufende Spiele nur Admins umhängen (force)
+  app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force })));
+  app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
+  app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
+  app.delete('/api/games/:id/visits/last', anyUser, wrap((req) => svc.undoVisit(id(req), { expect: req.query.expect, expectClient: req.query.expect_client })));
 
   // ---------- Live-Bereich (öffentlich, nur lesend) ----------
   app.get('/api/live', wrap(() => liveSnapshot()));
@@ -90,29 +104,32 @@ function createApp(db) {
     res.flushHeaders();
     const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
     send('snapshot', liveSnapshot());
-    const onMatch = (matchId) => { try { send('match', publicMatch(svc.getMatch(matchId))); } catch { send('removed', { id: matchId }); } };
+    const onGame = (gameId) => { try { send('game', publicGame(svc.getGame(gameId))); } catch { send('removed', { id: gameId }); } };
     const onComp = (compId) => send('competition', { id: compId });
-    events.on('match', onMatch);
+    const onBoards = () => send('boards', {});
+    events.on('game', onGame);
     events.on('competition', onComp);
+    events.on('boards', onBoards);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
     req.on('close', () => {
       clearInterval(ping);
-      events.off('match', onMatch);
+      events.off('game', onGame);
       events.off('competition', onComp);
+      events.off('boards', onBoards);
     });
   });
 
-  // Geräte-IDs der Aufnahmen nicht öffentlich ausliefern
-  function publicMatch(m) {
-    const { visits, ...rest } = m;
+  // Rohdaten der Aufnahmen (inkl. Geräte-IDs) nicht öffentlich ausliefern
+  function publicGame(g) {
+    const { visits, ...rest } = g;
     return rest;
   }
 
   function liveSnapshot() {
     return {
-      live: svc.listMatches({ status: 'live' }).map((m) => publicMatch(svc.getMatch(m.id))),
-      upcoming: svc.listMatches({ status: 'pending' }).slice(0, 20),
-      recent: svc.listMatches({ status: 'finished' }).slice(0, 20),
+      live: svc.listGames({ status: 'live' }).map((g) => publicGame(svc.getGame(g.id))),
+      upcoming: svc.listGames({ status: 'pending,waiting' }).slice(0, 30),
+      recent: svc.listGames({ status: 'finished' }).slice(0, 30),
     };
   }
 

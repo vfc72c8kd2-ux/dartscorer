@@ -64,3 +64,13 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .sync-bad { background: var(--danger); border-color: var(--danger); color: #fff; }
 .sync-wait { font-size: .8rem; font-weight: 700; color: var(--warn); animation: pulse 1.2s infinite; }
 .s-player .history span.pending { outline: 1px dashed var(--warn); }
+
+/* Boards & Spielauswahl */
+.s-list .tile.dim { opacity: .55; }
+.tile-foot { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; margin-top: .35rem; font-size: .85rem; }
+.tile-action { margin-left: auto; color: var(--accent); font-weight: 700; }
+.board-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: .6rem; }
+.s-fixture { text-align: center; padding: .3rem; font-weight: 700; background: var(--panel-2); border-bottom: 1px solid var(--line); font-size: .9rem; }
+.s-player .name .thr { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.s-player .name .oth { color: var(--muted); font-weight: 600; }
+.s-player .name .nm { min-width: 0; }

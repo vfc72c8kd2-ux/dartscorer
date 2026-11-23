@@ -3,13 +3,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
+const SCHEMA_VERSION = 2;
+
+/*
+ * Datenmodell
+ *   competitions  Turnier oder Liga (Einzel / Doppel / Mannschaft)
+ *   entrants      Teilnehmer eines Wettbewerbs: Spieler, Doppelpaar oder Mannschaft
+ *   fixtures      Begegnung zweier Teilnehmer (Gruppe, Liga, K.-o., Trostrunde)
+ *                 src1/src2 beschreiben, woher ein noch offener Platz kommt:
+ *                 'W:<id>' Sieger, 'L:<id>' Verlierer einer Begegnung,
+ *                 'G:<gruppe>:<platz>' Gruppenplatzierung, 'BYE' Freilos
+ *   games         Einzelnes Spiel (Einzel oder Doppel). Eine Mannschaftsbegegnung
+ *                 hat mehrere Spiele, sonst genau eines. Freie Spiele haben keine Begegnung.
+ *   visits        Aufnahmen eines Spiels
+ */
 function openDb(file) {
   if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
+  db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  migrateLegacy(db);
   db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-
     CREATE TABLE IF NOT EXISTS players (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
       name       TEXT NOT NULL,
@@ -18,66 +31,124 @@ function openDb(file) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
+    CREATE TABLE IF NOT EXISTS teams (
+      id         INTEGER PRIMARY KEY AUTOINCREMENT,
+      name       TEXT NOT NULL,
+      short_name TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS team_players (
+      team_id   INTEGER NOT NULL REFERENCES teams(id) ON DELETE CASCADE,
+      player_id INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
+      PRIMARY KEY (team_id, player_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS boards (
+      id     INTEGER PRIMARY KEY AUTOINCREMENT,
+      name   TEXT NOT NULL,
+      sort   INTEGER NOT NULL DEFAULT 0
+    );
+
     CREATE TABLE IF NOT EXISTS competitions (
-      id           INTEGER PRIMARY KEY AUTOINCREMENT,
-      name         TEXT NOT NULL,
-      kind         TEXT NOT NULL CHECK (kind IN ('tournament','league')),
-      format       TEXT NOT NULL CHECK (format IN ('ko','roundrobin')),
-      double_round INTEGER NOT NULL DEFAULT 0,
-      start_score  INTEGER NOT NULL DEFAULT 501,
-      legs_to_win  INTEGER NOT NULL DEFAULT 3,
-      double_out   INTEGER NOT NULL DEFAULT 1,
-      date         TEXT,
-      location     TEXT,
-      status       TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','running','finished')),
-      created_at   TEXT NOT NULL DEFAULT (datetime('now'))
-    );
-
-    CREATE TABLE IF NOT EXISTS competition_players (
-      competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
-      player_id      INTEGER NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-      seed           INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (competition_id, player_id)
-    );
-
-    CREATE TABLE IF NOT EXISTS matches (
       id             INTEGER PRIMARY KEY AUTOINCREMENT,
-      competition_id INTEGER REFERENCES competitions(id) ON DELETE CASCADE,
-      round          INTEGER NOT NULL DEFAULT 1,
-      position       INTEGER NOT NULL DEFAULT 0,
-      player1_id     INTEGER REFERENCES players(id),
-      player2_id     INTEGER REFERENCES players(id),
-      status         TEXT NOT NULL DEFAULT 'pending'
-                     CHECK (status IN ('waiting','pending','live','finished','bye')),
+      name           TEXT NOT NULL,
+      kind           TEXT NOT NULL CHECK (kind IN ('tournament','league')),
+      mode           TEXT NOT NULL DEFAULT 'single' CHECK (mode IN ('single','double','team')),
+      format         TEXT NOT NULL CHECK (format IN ('ko','roundrobin','groups_ko')),
+      double_round   INTEGER NOT NULL DEFAULT 0,
+      groups_count   INTEGER NOT NULL DEFAULT 2,
+      qualifiers     INTEGER NOT NULL DEFAULT 2,
+      consolation    INTEGER NOT NULL DEFAULT 0,
       start_score    INTEGER NOT NULL DEFAULT 501,
       legs_to_win    INTEGER NOT NULL DEFAULT 3,
+      ko_legs_to_win INTEGER NOT NULL DEFAULT 3,
       double_out     INTEGER NOT NULL DEFAULT 1,
-      legs1          INTEGER NOT NULL DEFAULT 0,
-      legs2          INTEGER NOT NULL DEFAULT 0,
-      points1        INTEGER NOT NULL DEFAULT 0,
-      darts1         INTEGER NOT NULL DEFAULT 0,
-      points2        INTEGER NOT NULL DEFAULT 0,
-      darts2         INTEGER NOT NULL DEFAULT 0,
-      winner_id      INTEGER REFERENCES players(id),
-      board          TEXT,
-      started_at     TEXT,
-      finished_at    TEXT,
+      game_schema    TEXT NOT NULL DEFAULT 'EEEEDDEEEE',
+      date           TEXT,
+      location       TEXT,
+      status         TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','running','finished')),
       created_at     TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE INDEX IF NOT EXISTS idx_matches_comp ON matches(competition_id, round, position);
-    CREATE INDEX IF NOT EXISTS idx_matches_status ON matches(status);
+
+    CREATE TABLE IF NOT EXISTS entrants (
+      id             INTEGER PRIMARY KEY AUTOINCREMENT,
+      competition_id INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+      player1_id     INTEGER REFERENCES players(id),
+      player2_id     INTEGER REFERENCES players(id),
+      team_id        INTEGER REFERENCES teams(id),
+      seed           INTEGER NOT NULL DEFAULT 0,
+      group_no       INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_entrants_comp ON entrants(competition_id, seed);
+
+    CREATE TABLE IF NOT EXISTS fixtures (
+      id                INTEGER PRIMARY KEY AUTOINCREMENT,
+      competition_id    INTEGER NOT NULL REFERENCES competitions(id) ON DELETE CASCADE,
+      stage             TEXT NOT NULL CHECK (stage IN ('league','group','ko','consolation')),
+      group_no          INTEGER,
+      round             INTEGER NOT NULL DEFAULT 1,
+      position          INTEGER NOT NULL DEFAULT 0,
+      entrant1_id       INTEGER REFERENCES entrants(id),
+      entrant2_id       INTEGER REFERENCES entrants(id),
+      src1              TEXT,
+      src2              TEXT,
+      status            TEXT NOT NULL DEFAULT 'waiting' CHECK (status IN ('waiting','pending','live','finished','bye')),
+      score1            INTEGER NOT NULL DEFAULT 0,
+      score2            INTEGER NOT NULL DEFAULT 0,
+      legs1             INTEGER NOT NULL DEFAULT 0,
+      legs2             INTEGER NOT NULL DEFAULT 0,
+      points1           INTEGER NOT NULL DEFAULT 0,
+      darts1            INTEGER NOT NULL DEFAULT 0,
+      points2           INTEGER NOT NULL DEFAULT 0,
+      darts2            INTEGER NOT NULL DEFAULT 0,
+      winner_entrant_id INTEGER REFERENCES entrants(id),
+      created_at        TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_fixtures_comp ON fixtures(competition_id, stage, group_no, round, position);
+    CREATE INDEX IF NOT EXISTS idx_fixtures_src1 ON fixtures(src1);
+    CREATE INDEX IF NOT EXISTS idx_fixtures_src2 ON fixtures(src2);
+
+    CREATE TABLE IF NOT EXISTS games (
+      id          INTEGER PRIMARY KEY AUTOINCREMENT,
+      fixture_id  INTEGER REFERENCES fixtures(id) ON DELETE CASCADE,
+      game_no     INTEGER NOT NULL DEFAULT 1,
+      kind        TEXT NOT NULL DEFAULT 'single' CHECK (kind IN ('single','double')),
+      a1          INTEGER REFERENCES players(id),
+      a2          INTEGER REFERENCES players(id),
+      b1          INTEGER REFERENCES players(id),
+      b2          INTEGER REFERENCES players(id),
+      status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('waiting','pending','live','finished')),
+      start_score INTEGER NOT NULL DEFAULT 501,
+      legs_to_win INTEGER NOT NULL DEFAULT 3,
+      double_out  INTEGER NOT NULL DEFAULT 1,
+      legs1       INTEGER NOT NULL DEFAULT 0,
+      legs2       INTEGER NOT NULL DEFAULT 0,
+      points1     INTEGER NOT NULL DEFAULT 0,
+      darts1      INTEGER NOT NULL DEFAULT 0,
+      points2     INTEGER NOT NULL DEFAULT 0,
+      darts2      INTEGER NOT NULL DEFAULT 0,
+      winner_side INTEGER,
+      board_id    INTEGER REFERENCES boards(id) ON DELETE SET NULL,
+      started_at  TEXT,
+      finished_at TEXT,
+      created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_games_fixture ON games(fixture_id, game_no);
+    CREATE INDEX IF NOT EXISTS idx_games_status ON games(status);
 
     CREATE TABLE IF NOT EXISTS visits (
       id         INTEGER PRIMARY KEY AUTOINCREMENT,
-      match_id   INTEGER NOT NULL REFERENCES matches(id) ON DELETE CASCADE,
+      game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
       leg        INTEGER NOT NULL,
       slot       INTEGER NOT NULL CHECK (slot IN (0,1)),
       score      INTEGER NOT NULL,
       darts      INTEGER NOT NULL DEFAULT 3,
       bust       INTEGER NOT NULL DEFAULT 0,
+      client_id  TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
-    CREATE INDEX IF NOT EXISTS idx_visits_match ON visits(match_id, id);
+    CREATE INDEX IF NOT EXISTS idx_visits_game ON visits(game_id, id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_client ON visits(game_id, client_id) WHERE client_id IS NOT NULL;
 
     CREATE TABLE IF NOT EXISTS users (
       id            INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -94,24 +165,44 @@ function openDb(file) {
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
-
-  // Migration: Geräte-ID je Aufnahme für idempotente Offline-Übertragung
-  const visitCols = db.prepare('PRAGMA table_info(visits)').all().map((c) => c.name);
-  if (!visitCols.includes('client_id')) db.exec('ALTER TABLE visits ADD COLUMN client_id TEXT');
-  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_visits_client ON visits(match_id, client_id) WHERE client_id IS NOT NULL');
+  db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }
 
-/** Führt fn in einer Transaktion aus. */
-function tx(db, fn) {
+/**
+ * Version 1 (nur Einzel, Tabelle "matches") → Version 2.
+ * Spieler, Benutzer und Sitzungen bleiben erhalten. Alte Wettbewerbe und Spiele
+ * werden unverändert als legacy_* aufbewahrt, aber nicht mehr angezeigt.
+ */
+function migrateLegacy(db) {
+  const tables = new Set(db.prepare(`SELECT name FROM sqlite_master WHERE type='table'`).all().map((r) => r.name));
+  if (!tables.has('matches')) return;
+  db.exec('PRAGMA foreign_keys = OFF');
   db.exec('BEGIN');
+  for (const t of ['visits', 'matches', 'competition_players', 'competitions']) {
+    if (tables.has(t)) db.exec(`ALTER TABLE ${t} RENAME TO legacy_${t}`);
+  }
+  db.exec('DROP INDEX IF EXISTS idx_visits_match; DROP INDEX IF EXISTS idx_visits_client; DROP INDEX IF EXISTS idx_matches_comp; DROP INDEX IF EXISTS idx_matches_status;');
+  db.exec('COMMIT');
+  db.exec('PRAGMA foreign_keys = ON');
+  console.log('Datenbank auf Version 2 aktualisiert (alte Turniere/Spiele als legacy_* archiviert).');
+}
+
+/** Führt fn in einer Transaktion aus (verschachtelt über Savepoints). */
+let depth = 0;
+function tx(db, fn) {
+  const sp = `sp${depth++}`;
+  db.exec(`SAVEPOINT ${sp}`);
   try {
     const r = fn();
-    db.exec('COMMIT');
+    db.exec(`RELEASE ${sp}`);
     return r;
   } catch (e) {
-    db.exec('ROLLBACK');
+    db.exec(`ROLLBACK TO ${sp}`);
+    db.exec(`RELEASE ${sp}`);
     throw e;
+  } finally {
+    depth--;
   }
 }
 

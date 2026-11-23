@@ -63,9 +63,9 @@ test('Ersteinrichtung, Login und Rollen', async (t) => {
   assert.strictEqual((await scorer('GET', '/api/competitions')).status, 403);
   assert.strictEqual((await scorer('POST', '/api/players', { name: 'X' })).status, 403);
   assert.strictEqual((await scorer('GET', '/api/users')).status, 403);
-  const m = await scorer('POST', '/api/matches', { player1_id: p1.id, player2_id: p2.id, start_score: 301, legs_to_win: 1 });
+  const m = await scorer('POST', '/api/games', { a: [p1.id], b: [p2.id], start_score: 301, legs_to_win: 1 });
   assert.strictEqual(m.status, 200);
-  assert.strictEqual((await scorer('POST', `/api/matches/${m.data.id}/visits`, { score: 60 })).status, 200);
+  assert.strictEqual((await scorer('POST', `/api/games/${m.data.id}/visits`, { score: 60 })).status, 200);
 
   // Letzter Admin bleibt geschützt
   const users = (await admin('GET', '/api/users')).data;
@@ -76,7 +76,7 @@ test('Ersteinrichtung, Login und Rollen', async (t) => {
   // Passwortänderung beendet Sitzungen des Benutzers
   const tablet = users.find((u) => u.username === 'tablet');
   await admin('PUT', `/api/users/${tablet.id}`, { password: 'neuesPW1' });
-  assert.strictEqual((await scorer('GET', '/api/matches')).status, 401);
+  assert.strictEqual((await scorer('GET', '/api/games')).status, 401);
 
   await admin('POST', '/api/auth/logout');
   assert.strictEqual((await admin('GET', '/api/players')).status, 401);
@@ -89,8 +89,8 @@ test('Offline-Übertragung: Wiederholung und Konflikte', async (t) => {
   await api('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
   const a = (await api('POST', '/api/players', { name: 'A' })).data;
   const b = (await api('POST', '/api/players', { name: 'B' })).data;
-  const id = (await api('POST', '/api/matches', { player1_id: a.id, player2_id: b.id, start_score: 501, legs_to_win: 1 })).data.id;
-  const url = `/api/matches/${id}/visits`;
+  const id = (await api('POST', '/api/games', { a: [a.id], b: [b.id], start_score: 501, legs_to_win: 1 })).data.id;
+  const url = `/api/games/${id}/visits`;
 
   // Doppelt gesendete Aufnahme (Antwort ging verloren) wird nur einmal gezählt
   let r = await api('POST', url, { score: 100, client_id: 'c1', base: 0 });

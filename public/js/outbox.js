@@ -141,12 +141,12 @@ const Outbox = (() => {
           try {
             let m;
             if (op.type === 'visit') {
-              m = await request('POST', `/api/matches/${id}/visits`, { score: op.score, darts: op.darts, client_id: op.client_id, base: lastServerId(e.server) });
+              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, client_id: op.client_id, base: lastServerId(e.server) });
             } else {
               const qs = new URLSearchParams();
               if (op.expect_client) qs.set('expect_client', op.expect_client);
               else if (op.expect != null) qs.set('expect', op.expect);
-              m = await request('DELETE', `/api/matches/${id}/visits/last?${qs}`);
+              m = await request('DELETE', `/api/games/${id}/visits/last?${qs}`);
             }
             if (e.ops[0] === op) e.ops.shift();
             e.server = m;
@@ -164,7 +164,7 @@ const Outbox = (() => {
             // Konflikt / ungültig: offene Eingaben dieses Spiels verwerfen
             const dropped = e.ops.length;
             e.ops = [];
-            try { e.server = await request('GET', `/api/matches/${id}`); } catch { /* später */ }
+            try { e.server = await request('GET', `/api/games/${id}`); } catch { /* später */ }
             save();
             emit(Number(id), { conflict: err.message, dropped });
           } finally {

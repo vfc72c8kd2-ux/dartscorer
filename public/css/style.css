@@ -101,3 +101,24 @@ dialog::backdrop { background: #000a; }
   main { padding: 1rem 1rem 3rem; }
   .topbar { gap: .6rem; }
 }
+
+/* Boards */
+.board-grid { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.board-card { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .6rem .75rem; font-size: .92rem; }
+.board-card.busy { border-color: var(--live); }
+.board-sel { width: auto; padding: .15rem .4rem; font-size: .8rem; }
+.match-meta .board-sel { margin-left: .2rem; }
+
+/* Gruppen, Setzliste, Spielbericht */
+.group-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); }
+@media (max-width: 480px) { .group-grid { grid-template-columns: 1fr; } }
+tr.qual td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+details > summary { cursor: pointer; color: var(--muted); font-weight: 600; margin-top: .6rem; }
+.seed-list { margin: 0; padding-left: 1.6rem; }
+.seed-list li { padding: .2rem 0; }
+.seed-list li > * { vertical-align: middle; }
+.seed-list li { display: list-item; }
+.seed-list li span:first-child { display: inline-block; min-width: 60%; }
+table.report td.win { color: var(--accent); font-weight: 700; }
+dialog.wide { width: min(860px, 94vw); }
+.group-grid > .card + .card, .board-grid > * + * { margin-top: 0; }

@@ -1,4 +1,4 @@
-/* Verwaltung: Übersicht, Spieler, Turniere & Ligen. */
+/* Verwaltung: Übersicht, Spieler, Mannschaften, Boards, Turniere & Ligen, Benutzer. */
 'use strict';
 
 const app = document.getElementById('app');
@@ -8,6 +8,8 @@ let currentView = null;
 const routes = [
   [/^$/, viewDashboard],
   [/^players$/, viewPlayers],
+  [/^teams$/, viewTeams],
+  [/^boards$/, viewBoards],
   [/^competitions$/, viewCompetitions],
   [/^competitions\/(\d+)$/, viewCompetition],
   [/^users$/, viewUsers],
@@ -24,8 +26,7 @@ async function render() {
     if (m) {
       currentView = () => fn(...m.slice(1));
       try {
-        const node = await fn(...m.slice(1));
-        app.replaceChildren(node);
+        app.replaceChildren(await fn(...m.slice(1)));
       } catch (e) {
         app.replaceChildren(h('div.empty', e.message));
       }
@@ -37,24 +38,31 @@ async function render() {
 window.addEventListener('hashchange', render);
 render();
 
-// Bei Änderungen (z. B. vom Tablet) automatisch aktualisieren
+// Bei Änderungen (z. B. von den Tablets) automatisch aktualisieren
 let refreshTimer = null;
 function softRefresh() {
   if (dialog.open || document.activeElement?.matches('input, select, textarea')) return;
   clearTimeout(refreshTimer);
   refreshTimer = setTimeout(async () => {
-    if (!currentView) return;
+    if (!currentView || dialog.open) return;
     const y = window.scrollY;
-    try { app.replaceChildren(await currentView()); window.scrollTo(0, y); } catch { /* ignorieren */ }
-  }, 300);
+    const openDetails = [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key);
+    try {
+      app.replaceChildren(await currentView());
+      openDetails.forEach((k) => { const d = app.querySelector(`details[data-key="${k}"]`); if (d) d.open = true; });
+      window.scrollTo(0, y);
+    } catch { /* ignorieren */ }
+  }, 400);
 }
-liveStream({ match: softRefresh, competition: softRefresh });
+liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh });
 
-function openDialog(content) {
+function openDialog(content, wide = false) {
+  dialog.classList.toggle('wide', wide);
   dialog.replaceChildren(content);
   dialog.showModal();
 }
 function closeDialog() { dialog.close(); }
+dialog.addEventListener('close', () => softRefresh());
 
 function formData(form) {
   const data = {};
@@ -65,9 +73,21 @@ function formData(form) {
   return data;
 }
 
-// ---------------- Übersicht ----------------
+function select(name, value, options, disabled) {
+  return h('select', { name, disabled }, options.map(([v, l]) => h('option', { value: v, selected: String(v) === String(value) }, l)));
+}
+
+const KIND = { tournament: 'Turnier', league: 'Liga' };
+const MODE = { single: 'Einzel', double: 'Doppel', team: 'Mannschaft' };
+const FORMAT = { ko: 'K.-o.-System', roundrobin: 'Jeder gegen jeden', groups_ko: 'Gruppenphase + K.-o.' };
+const CSTATUS = { draft: 'Entwurf', running: 'läuft', finished: 'abgeschlossen' };
+const cBadge = (s) => h('span.badge' + (s === 'running' ? '.pending' : s === 'finished' ? '.finished' : ''), CSTATUS[s]);
+
+// =====================================================================
+// Übersicht
+// =====================================================================
 async function viewDashboard() {
-  const [players, comps, live] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/competitions'), api('GET', '/api/live')]);
+  const [players, comps, boards, live] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/competitions'), api('GET', '/api/boards'), api('GET', '/api/live')]);
   const running = comps.filter((c) => c.status === 'running');
   return h('div.stack',
     h('h1', 'Übersicht'),
@@ -75,10 +95,11 @@ async function viewDashboard() {
       statCard('Spieler', players.length, '#/players'),
       statCard('Laufende Wettbewerbe', running.length, '#/competitions'),
       statCard('Spiele live', live.live.length, '/live'),
+      statCard('Boards', boards.length, '#/boards'),
     ),
     h('div.card',
-      h('h2', 'Live'),
-      live.live.length ? h('div.matches', live.live.map(matchRow)) : h('p.muted', 'Gerade läuft kein Spiel.'),
+      h('div.row.spread', h('h2', 'Boards'), h('a', { href: '#/boards' }, 'Spielaufruf →')),
+      boards.length ? boardStatusGrid(boards) : h('p.muted', 'Noch keine Boards angelegt. ', h('a', { href: '#/boards' }, 'Boards anlegen')),
     ),
     h('div.card',
       h('h2', 'Laufende Turniere & Ligen'),
@@ -86,7 +107,7 @@ async function viewDashboard() {
     ),
     h('div.card',
       h('h2', 'Letzte Ergebnisse'),
-      live.recent.length ? h('div.matches', live.recent.slice(0, 8).map(matchRow)) : h('p.muted', 'Noch keine Ergebnisse.'),
+      live.recent.length ? h('div.matches', live.recent.slice(0, 8).map((g) => gameRow(g, { boards }))) : h('p.muted', 'Noch keine Ergebnisse.'),
     ),
   );
 }
@@ -95,16 +116,29 @@ function statCard(label, value, href) {
   return h('a.card', { href }, h('div.muted', label), h('div', { style: 'font-size:2rem;font-weight:800' }, value));
 }
 
-// ---------------- Spieler ----------------
+function boardStatusGrid(boards) {
+  return h('div.board-grid', boards.map((b) => h('div.board-card' + (b.live ? '.busy' : ''),
+    h('div.row.spread', h('strong', b.name), b.live ? statusBadge('live') : h('span.badge.finished', 'frei')),
+    b.live
+      ? h('div', h('div', `${b.live.names[0]} vs ${b.live.names[1]}`), h('div.muted', { style: 'font-size:.8rem' }, `Legs ${b.live.legs1}:${b.live.legs2} · ${b.live.competition_name || 'Freies Spiel'}`))
+      : h('div.muted', { style: 'font-size:.85rem' }, 'kein laufendes Spiel'),
+    b.queue.length > 0 && h('div.muted', { style: 'font-size:.8rem;margin-top:.25rem' },
+      `Als Nächstes: ${b.queue[0].names.join(' vs ')}${b.queue.length > 1 ? ` (+${b.queue.length - 1})` : ''}`),
+  )));
+}
+
+// =====================================================================
+// Spieler
+// =====================================================================
 async function viewPlayers() {
   const players = await api('GET', '/api/players');
   return h('div.stack',
     h('div.row.spread', h('h1', 'Spieler'), h('button.primary', { onclick: () => playerDialog() }, '+ Spieler anlegen')),
     h('div.card',
       players.length ? h('div.table-wrap', h('table',
-        h('thead', h('tr', h('th', 'Name'), h('th', 'Spitzname'), h('th', 'Verein'), h('th.r', 'Spiele'), h('th.r', 'Siege'), h('th.r', 'Ø 3-Dart'), h('th'))),
+        h('thead', h('tr', h('th', 'Name'), h('th', 'Spitzname'), h('th', 'Mannschaft'), h('th.r', 'Spiele'), h('th.r', 'Siege'), h('th.r', 'Ø Einzel'), h('th'))),
         h('tbody', players.map((p) => h('tr',
-          h('td', h('strong', p.name)), h('td', p.nickname || '–'), h('td', p.club || '–'),
+          h('td', h('strong', p.name)), h('td', p.nickname || '–'), h('td', p.teams || p.club || '–'),
           h('td.r.num', p.played), h('td.r.num', p.won), h('td.r.num', fmtAvg(p.average)),
           h('td.r', h('div.row', { style: 'justify-content:flex-end;gap:.4rem' },
             h('button.small', { onclick: () => playerDialog(p) }, 'Bearbeiten'),
@@ -121,7 +155,7 @@ function playerDialog(p = {}) {
     h('div.field', h('label', 'Name *'), h('input', { name: 'name', value: p.name || '', required: true, autofocus: true })),
     h('div.fields',
       h('div.field', h('label', 'Spitzname'), h('input', { name: 'nickname', value: p.nickname || '' })),
-      h('div.field', h('label', 'Verein / Team'), h('input', { name: 'club', value: p.club || '' })),
+      h('div.field', h('label', 'Verein'), h('input', { name: 'club', value: p.club || '' })),
     ),
     h('div.row', { style: 'justify-content:flex-end' },
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
@@ -143,11 +177,128 @@ async function deletePlayer(p) {
   try { await api('DELETE', `/api/players/${p.id}`); render(); } catch (e) { toast(e.message); }
 }
 
-// ---------------- Wettbewerbe ----------------
-const KIND = { tournament: 'Turnier', league: 'Liga' };
-const FORMAT = { ko: 'K.-o.-System', roundrobin: 'Jeder gegen jeden' };
-const CSTATUS = { draft: 'Entwurf', running: 'läuft', finished: 'abgeschlossen' };
+// =====================================================================
+// Mannschaften
+// =====================================================================
+async function viewTeams() {
+  const teams = await api('GET', '/api/teams');
+  return h('div.stack',
+    h('div.row.spread', h('h1', 'Mannschaften'), h('button.primary', { onclick: () => teamDialog() }, '+ Mannschaft anlegen')),
+    teams.length ? h('div.grid', teams.map((t) => h('div.card',
+      h('div.row.spread', h('h2', { style: 'margin:0' }, t.name), h('span.muted', t.short_name || '')),
+      h('p.muted', { style: 'margin:.4rem 0' }, `${t.players.length} Spieler`),
+      h('div', { style: 'font-size:.9rem;min-height:2.6em' }, t.players.map((p) => p.name).join(', ') || h('span.muted', 'Noch keine Spieler')),
+      h('div.row', { style: 'gap:.4rem;margin-top:.8rem' },
+        h('button.small', { onclick: () => teamDialog(t) }, 'Bearbeiten'),
+        h('button.small.danger', { onclick: () => deleteTeam(t) }, 'Löschen')),
+    ))) : h('div.card.empty', 'Noch keine Mannschaften. Mannschaften werden für Mannschafts-Ligen und -Turniere benötigt.'),
+  );
+}
 
+async function teamDialog(t = {}) {
+  const players = await api('GET', '/api/players');
+  const chosen = new Set((t.players || []).map((p) => p.id));
+  const form = h('form',
+    h('h2', t.id ? 'Mannschaft bearbeiten' : 'Neue Mannschaft'),
+    h('div.fields',
+      h('div.field', h('label', 'Name *'), h('input', { name: 'name', value: t.name || '', required: true, autofocus: true })),
+      h('div.field', h('label', 'Kürzel'), h('input', { name: 'short_name', value: t.short_name || '', maxlength: 8 })),
+    ),
+    h('label', 'Kader'),
+    players.length ? h('div.pick', players.map((p) => h('label',
+      h('input', { type: 'checkbox', checked: chosen.has(p.id), onchange: (e) => (e.target.checked ? chosen.add(p.id) : chosen.delete(p.id)) }), p.name)))
+      : h('p.muted', 'Bitte zuerst Spieler anlegen.'),
+    h('div.row', { style: 'justify-content:flex-end;margin-top:1rem' },
+      h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
+      h('button.primary', { type: 'submit' }, 'Speichern')),
+  );
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(t.id ? 'PUT' : 'POST', t.id ? `/api/teams/${t.id}` : '/api/teams', { ...formData(form), playerIds: [...chosen] });
+      closeDialog();
+      render();
+    } catch (err) { toast(err.message); }
+  };
+  openDialog(form, true);
+}
+
+async function deleteTeam(t) {
+  if (!confirm(`Mannschaft ${t.name} löschen?`)) return;
+  try { await api('DELETE', `/api/teams/${t.id}`); render(); } catch (e) { toast(e.message); }
+}
+
+// =====================================================================
+// Boards & Spielaufruf
+// =====================================================================
+async function viewBoards() {
+  const [boards, games] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live')]);
+  const open = games.filter((g) => g.status !== 'live');
+  const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => g.sides.flat().map((p) => p.id)));
+  return h('div.stack',
+    h('div.row.spread', h('h1', 'Boards'), h('button.primary', { onclick: () => boardDialog() }, '+ Board anlegen')),
+    h('p.muted', { style: 'margin-top:-.5rem' }, 'Jedes Tablet wird beim ersten Öffnen des Scorers einem Board zugeordnet. ',
+      'Hier kannst du Spiele gezielt auf Boards legen – oder die Tablets holen sich das nächste freie Spiel selbst.'),
+    boards.length ? h('div.card', boardStatusGrid(boards),
+      h('div.row', { style: 'gap:.4rem;margin-top:.8rem;flex-wrap:wrap' }, boards.map((b) => h('span.row', { style: 'gap:.2rem' },
+        h('button.small', { onclick: () => boardDialog(b) }, `${b.name} bearbeiten`),
+        h('button.small.danger', { onclick: () => deleteBoard(b) }, '×')))))
+      : h('div.card.empty', 'Noch keine Boards angelegt.'),
+    h('div.card',
+      h('h2', 'Spielaufruf'),
+      open.length ? h('div.table-wrap', h('table',
+        h('thead', h('tr', h('th', 'Spiel'), h('th', 'Wettbewerb'), h('th', 'Board'))),
+        h('tbody', open.map((g) => {
+          const b = g.sides.flat().some((p) => busy.has(p.id));
+          return h('tr',
+            h('td', h('strong', `${g.names[0]} vs ${g.names[1]}`), b && h('span.badge', { style: 'margin-left:.4rem' }, 'Spieler im Spiel'),
+              g.needs_lineup && h('span.badge.pending', { style: 'margin-left:.4rem' }, 'Aufstellung fehlt')),
+            h('td.muted', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+            h('td', boardSelect(g, boards)));
+        })),
+      )) : h('p.muted', 'Keine offenen Spiele.'),
+    ),
+  );
+}
+
+function boardSelect(g, boards) {
+  return h('select.board-sel', {
+    onchange: async (e) => {
+      try { await api('PUT', `/api/games/${g.id}/board`, { board_id: e.target.value || null, force: true }); toast('Board zugewiesen', true); } catch (err) { toast(err.message); e.target.value = g.board_id || ''; }
+    },
+  }, h('option', { value: '' }, '– kein Board –'), boards.map((b) => h('option', { value: b.id, selected: b.id === g.board_id }, b.name)));
+}
+
+function boardDialog(b = {}) {
+  const form = h('form',
+    h('h2', b.id ? 'Board bearbeiten' : 'Neues Board'),
+    h('div.fields',
+      h('div.field', h('label', 'Name *'), h('input', { name: 'name', value: b.name || '', placeholder: 'z. B. Board 1', required: true, autofocus: true })),
+      h('div.field', h('label', 'Sortierung'), h('input', { type: 'number', name: 'sort', value: b.sort ?? 0 })),
+    ),
+    h('div.row', { style: 'justify-content:flex-end' },
+      h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
+      h('button.primary', { type: 'submit' }, 'Speichern')),
+  );
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await api(b.id ? 'PUT' : 'POST', b.id ? `/api/boards/${b.id}` : '/api/boards', formData(form));
+      closeDialog();
+      render();
+    } catch (err) { toast(err.message); }
+  };
+  openDialog(form);
+}
+
+async function deleteBoard(b) {
+  if (!confirm(`${b.name} löschen? Zugewiesene Spiele verlieren ihr Board.`)) return;
+  try { await api('DELETE', `/api/boards/${b.id}`); render(); } catch (e) { toast(e.message); }
+}
+
+// =====================================================================
+// Wettbewerbe
+// =====================================================================
 async function viewCompetitions() {
   const comps = await api('GET', '/api/competitions');
   return h('div.stack',
@@ -161,13 +312,13 @@ async function viewCompetitions() {
 
 function competitionTable(comps) {
   return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', 'Name'), h('th', 'Art'), h('th', 'Modus'), h('th', 'Datum'), h('th.r', 'Spieler'), h('th.r', 'Fortschritt'), h('th', 'Status'))),
+    h('thead', h('tr', h('th', 'Name'), h('th', 'Art'), h('th', 'Modus'), h('th', 'Datum'), h('th.r', 'Teilnehmer'), h('th.r', 'Fortschritt'), h('th', 'Status'))),
     h('tbody', comps.map((c) => h('tr',
       h('td', h('a', { href: `#/competitions/${c.id}` }, h('strong', c.name))),
-      h('td', KIND[c.kind]), h('td', `${FORMAT[c.format]} · ${c.start_score} · Best of ${c.legs_to_win * 2 - 1}`),
-      h('td', fmtDate(c.date) || '–'), h('td.r.num', c.player_count),
-      h('td.r.num', c.match_count ? `${c.finished_count}/${c.match_count}` : '–'),
-      h('td', h('span.badge' + (c.status === 'running' ? '.pending' : c.status === 'finished' ? '.finished' : ''), CSTATUS[c.status])),
+      h('td', `${KIND[c.kind]} · ${MODE[c.mode]}`), h('td', FORMAT[c.format]),
+      h('td', fmtDate(c.date) || '–'), h('td.r.num', c.entrant_count),
+      h('td.r.num', c.fixture_count ? `${c.finished_count}/${c.fixture_count}` : '–'),
+      h('td', cBadge(c.status)),
     ))),
   ));
 }
@@ -175,25 +326,56 @@ function competitionTable(comps) {
 function competitionDialog(c) {
   const locked = c.status && c.status !== 'draft';
   const isLeague = c.kind === 'league';
+  const v = (k, d) => (c[k] ?? d);
+  const fields = {};
+  const fld = (key, label, el) => (fields[key] = h('div.field', h('label', label), el));
   const form = h('form',
     h('h2', c.id ? 'Bearbeiten' : isLeague ? 'Neue Liga' : 'Neues Turnier'),
     h('input', { type: 'hidden', name: 'kind', value: c.kind }),
-    h('div.field', h('label', 'Name *'), h('input', { name: 'name', value: c.name || '', required: true, autofocus: true })),
+    h('div.field', h('label', 'Name *'), h('input', { name: 'name', value: v('name', ''), required: true, autofocus: true })),
     h('div.fields',
-      h('div.field', h('label', isLeague ? 'Saisonstart' : 'Datum'), h('input', { type: 'date', name: 'date', value: c.date || '' })),
-      h('div.field', h('label', 'Ort'), h('input', { name: 'location', value: c.location || '' })),
+      h('div.field', h('label', isLeague ? 'Saisonstart' : 'Datum'), h('input', { type: 'date', name: 'date', value: v('date', '') })),
+      h('div.field', h('label', 'Ort'), h('input', { name: 'location', value: v('location', '') })),
+    ),
+    locked && h('p.muted', 'Nach dem Start können nur Name, Datum und Ort geändert werden.'),
+    h('div.fields',
+      fld('mode', 'Spielart', select('mode', v('mode', 'single'), [['single', 'Einzel'], ['double', 'Doppel'], ['team', 'Mannschaft']], locked)),
+      !isLeague && fld('format', 'Modus', select('format', v('format', 'ko'), [['ko', FORMAT.ko], ['groups_ko', FORMAT.groups_ko], ['roundrobin', FORMAT.roundrobin]], locked)),
     ),
     h('div.fields',
-      !isLeague && h('div.field', h('label', 'Modus'), select('format', c.format || 'ko', [['ko', FORMAT.ko], ['roundrobin', FORMAT.roundrobin]], locked)),
-      h('div.field', h('label', 'Spiel'), select('start_score', String(c.start_score || 501), [['301', '301'], ['501', '501'], ['701', '701']], locked)),
-      h('div.field', h('label', 'Legs zum Sieg'), h('input', { type: 'number', name: 'legs_to_win', min: 1, max: 21, value: c.legs_to_win || 3, disabled: locked })),
+      fld('groups_count', 'Anzahl Gruppen', h('input', { type: 'number', name: 'groups_count', min: 1, max: 32, value: v('groups_count', 2), disabled: locked })),
+      fld('qualifiers', 'Weiter pro Gruppe', h('input', { type: 'number', name: 'qualifiers', min: 1, max: 16, value: v('qualifiers', 2), disabled: locked })),
     ),
-    h('div.field', h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: c.double_out !== 0, disabled: locked }), 'Double Out')),
-    isLeague && h('div.field', h('label.check', h('input', { type: 'checkbox', name: 'double_round', checked: !!c.double_round, disabled: locked }), 'Hin- und Rückrunde')),
+    fld('game_schema', 'Spiele pro Begegnung (E = Einzel, D = Doppel, in Reihenfolge)',
+      h('input', { name: 'game_schema', value: v('game_schema', 'EEEEDDEEEE'), disabled: locked, placeholder: 'z. B. EEEEDDEEEE' })),
+    h('div.fields',
+      h('div.field', h('label', 'Spiel'), select('start_score', v('start_score', 501), [[301, '301'], [501, '501'], [701, '701']], locked)),
+      fld('legs_to_win', isLeague ? 'Legs zum Sieg' : 'Legs zum Sieg (Gruppe/Liga)', h('input', { type: 'number', name: 'legs_to_win', min: 1, max: 21, value: v('legs_to_win', 3), disabled: locked })),
+      !isLeague && fld('ko_legs_to_win', 'Legs zum Sieg (K.-o.)', h('input', { type: 'number', name: 'ko_legs_to_win', min: 1, max: 21, value: v('ko_legs_to_win', 3), disabled: locked })),
+    ),
+    h('div.row', { style: 'gap:1.5rem;margin-bottom:.8rem' },
+      h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: v('double_out', 1) !== 0, disabled: locked }), 'Double Out'),
+      isLeague && h('label.check', h('input', { type: 'checkbox', name: 'double_round', checked: !!v('double_round', 0), disabled: locked }), 'Hin- und Rückrunde'),
+      !isLeague && (fields.consolation = h('label.check', h('input', { type: 'checkbox', name: 'consolation', checked: !!v('consolation', 0), disabled: locked }), 'Trostrunde'))),
+    h('p.muted.hint-consolation', { style: 'font-size:.82rem;margin-top:-.4rem' }),
     h('div.row', { style: 'justify-content:flex-end' },
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
+  // Felder je nach Auswahl ein-/ausblenden
+  const sync = () => {
+    const mode = form.elements.mode.value;
+    const format = isLeague ? 'roundrobin' : form.elements.format.value;
+    fields.groups_count.hidden = fields.qualifiers.hidden = format !== 'groups_ko';
+    fields.game_schema.hidden = mode !== 'team';
+    if (fields.ko_legs_to_win) fields.ko_legs_to_win.hidden = format === 'roundrobin';
+    if (fields.consolation) fields.consolation.hidden = format === 'roundrobin';
+    form.querySelector('.hint-consolation').textContent = format === 'roundrobin' || !form.elements.consolation?.checked ? ''
+      : format === 'ko' ? 'Trostrunde: Die Verlierer der ersten K.-o.-Runde spielen ein eigenes K.-o.-Turnier.'
+        : 'Trostrunde: Wer in der Gruppenphase ausscheidet, spielt ein eigenes K.-o.-Turnier.';
+  };
+  form.addEventListener('change', sync);
+  sync();
   form.onsubmit = async (e) => {
     e.preventDefault();
     try {
@@ -203,77 +385,135 @@ function competitionDialog(c) {
       render();
     } catch (err) { toast(err.message); }
   };
-  openDialog(form);
+  openDialog(form, true);
 }
 
-function select(name, value, options, disabled) {
-  return h('select', { name, disabled }, options.map(([v, l]) => h('option', { value: v, selected: v === value }, l)));
+async function deleteCompetition(c) {
+  if (!confirm(`„${c.name}“ inklusive aller Spiele löschen?`)) return;
+  try { await api('DELETE', `/api/competitions/${c.id}`); location.hash = '#/competitions'; } catch (e) { toast(e.message); }
 }
 
 async function viewCompetition(id) {
-  const c = await api('GET', `/api/competitions/${id}`);
+  const [c, boards] = await Promise.all([api('GET', `/api/competitions/${id}`), api('GET', '/api/boards')]);
+  const settings = [MODE[c.mode], FORMAT[c.format], c.start_score, c.double_out ? 'Double Out' : 'Single Out',
+    c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? `Best of ${c.ko_legs_to_win * 2 - 1}`
+      : `Gruppe Bo${c.legs_to_win * 2 - 1} / K.-o. Bo${c.ko_legs_to_win * 2 - 1}`,
+    c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
+    c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
     h('div.row.spread',
       h('div',
-        h('div.muted', `${KIND[c.kind]} · ${FORMAT[c.format]}${c.double_round ? ' · Hin- & Rückrunde' : ''}`),
+        h('div.muted', [KIND[c.kind], fmtDate(c.date), c.location].filter(Boolean).join(' · ')),
         h('h1', { style: 'margin:.2rem 0' }, c.name),
-        h('div.muted', [c.start_score, c.double_out ? 'Double Out' : 'Single Out', `Best of ${c.legs_to_win * 2 - 1} Legs`, fmtDate(c.date), c.location].filter(Boolean).join(' · ')),
+        h('div.muted', settings.join(' · ')),
       ),
       h('div.row', { style: 'gap:.5rem' },
-        h('span.badge' + (c.status === 'running' ? '.pending' : c.status === 'finished' ? '.finished' : ''), CSTATUS[c.status]),
+        cBadge(c.status),
         h('button.small', { onclick: () => competitionDialog(c) }, 'Bearbeiten'),
         h('button.small.danger', { onclick: () => deleteCompetition(c) }, 'Löschen')),
     ),
   );
-  if (c.status === 'draft') return h('div.stack', h('a', { href: '#/competitions' }, '← Zurück'), header, await participantsEditor(c));
+  if (c.status === 'draft') return h('div.stack', h('a', { href: '#/competitions' }, '← Zurück'), header, await entrantsEditor(c));
 
+  const ctx = { c, boards };
   const body = [];
-  if (c.format === 'ko') body.push(h('div.card', h('h2', 'Turnierbaum'), bracket(c)));
-  else {
-    body.push(h('div.card', h('h2', 'Tabelle'), standingsTable(c.standings)));
-    body.push(h('div.card', h('h2', c.kind === 'league' ? 'Spieltage' : 'Spielplan'), matchdays(c)));
+  const champion = (stage) => {
+    const f = c.fixtures.find((x) => x.stage === stage && x.round === c.rounds[stage]);
+    return f && f.winner_entrant_id ? (f.winner_entrant_id === f.entrant1_id ? f.name1 : f.name2) : null;
+  };
+  if (c.status === 'finished') {
+    const champ = c.format === 'roundrobin' ? c.standings[0]?.name : champion('ko');
+    if (champ) body.push(h('div.card', { style: 'border-color:var(--accent)' }, h('h2', { style: 'margin:0' }, `🏆 Sieger: ${champ}`)));
   }
-  if (c.status === 'finished' && c.format === 'ko') {
-    const final = c.matches.find((m) => m.round === c.rounds);
-    const champ = final && (final.winner_id === final.player1_id ? final.player1_name : final.player2_name);
-    if (champ) body.unshift(h('div.card', { style: 'border-color:var(--accent)' }, h('h2', `🏆 Sieger: ${champ}`)));
+  if (c.format === 'roundrobin') {
+    body.push(h('div.card', h('h2', 'Tabelle'), standingsTable(c.standings, c)));
+    body.push(h('div.card', h('h2', c.kind === 'league' ? 'Spieltage' : 'Spielplan'), rounds(c.fixtures.filter((f) => f.stage === 'league'), c.kind === 'league' ? 'Spieltag' : 'Runde', ctx)));
+  }
+  if (c.format === 'groups_ko') {
+    body.push(h('h2', { style: 'margin:1rem 0 0' }, 'Gruppenphase'));
+    body.push(h('div.group-grid', c.groups.map((g) => h('div.card',
+      h('div.row.spread', h('h2', { style: 'margin:0' }, g.name), g.complete && h('span.badge.finished', 'abgeschlossen')),
+      standingsTable(g.standings, c, c.qualifiers),
+      h('details', { 'data-key': `g${g.group_no}` }, h('summary', 'Spiele'),
+        h('div.matches', { style: 'margin-top:.5rem' }, c.fixtures.filter((f) => f.stage === 'group' && f.group_no === g.group_no).map((f) => fixtureRow(f, ctx))))))));
+  }
+  if (c.format !== 'roundrobin') {
+    body.push(h('div.card', h('h2', c.format === 'groups_ko' ? 'K.-o.-Runde' : 'Turnierbaum'), bracket(c.fixtures.filter((f) => f.stage === 'ko'), c.rounds.ko, ctx)));
+    const cons = c.fixtures.filter((f) => f.stage === 'consolation');
+    if (cons.length) body.push(h('div.card', h('h2', 'Trostrunde'), bracket(cons, c.rounds.consolation, ctx)));
   }
   return h('div.stack', h('a', { href: '#/competitions' }, '← Zurück'), header, ...body);
 }
 
-async function participantsEditor(c) {
-  const players = await api('GET', '/api/players');
-  const selected = c.players.map((p) => p.id);
-  const list = h('ol', { style: 'margin:0;padding-left:1.4rem' });
+/** Teilnehmer-Auswahl im Entwurf: Spieler, Doppelpaare oder Mannschaften. */
+async function entrantsEditor(c) {
+  const [players, teams] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/teams')]);
+  let list = c.entrants.map((e) => ({ player1_id: e.player1_id, player2_id: e.player2_id, team_id: e.team_id }));
+  const nameOf = (e) => (c.mode === 'team' ? teams.find((t) => t.id === e.team_id)?.name
+    : [e.player1_id, e.player2_id].filter(Boolean).map((pid) => players.find((p) => p.id === pid)?.name).join(' / '));
+  const listEl = h('ol.seed-list');
   const counter = h('span.muted');
-  function refreshList() {
-    list.replaceChildren(...selected.map((pid) => h('li', players.find((p) => p.id === pid)?.name)));
-    counter.textContent = `${selected.length} ausgewählt`;
-  }
   const save = async () => {
-    try { await api('PUT', `/api/competitions/${c.id}/players`, { playerIds: selected }); } catch (e) { toast(e.message); }
+    try { await api('PUT', `/api/competitions/${c.id}/entrants`, { entrants: list }); } catch (e) { toast(e.message); }
   };
-  const pick = h('div.pick', players.map((p) => h('label',
-    h('input', {
-      type: 'checkbox', checked: selected.includes(p.id),
-      onchange: (e) => {
-        if (e.target.checked) selected.push(p.id); else selected.splice(selected.indexOf(p.id), 1);
-        refreshList(); save();
-      },
-    }), p.name)));
-  refreshList();
-  const shuffle = h('input', { type: 'checkbox', checked: true });
-  return h('div.grid', { style: 'grid-template-columns:2fr 1fr' },
+  const refresh = () => {
+    listEl.replaceChildren(...list.map((e, i) => h('li',
+      h('span', nameOf(e)),
+      h('span.row', { style: 'gap:.2rem' },
+        h('button.small', { type: 'button', disabled: i === 0, title: 'nach oben', onclick: () => { [list[i - 1], list[i]] = [list[i], list[i - 1]]; refresh(); save(); } }, '↑'),
+        h('button.small.danger', { type: 'button', title: 'entfernen', onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×')))));
+    counter.textContent = `${list.length} Teilnehmer`;
+  };
+
+  const picker = h('div');
+  const usedPlayers = () => new Set(list.flatMap((e) => [e.player1_id, e.player2_id]).filter(Boolean));
+  function renderPicker() {
+    if (c.mode === 'team') {
+      const used = new Set(list.map((e) => e.team_id));
+      picker.replaceChildren(teams.length ? h('div.pick', teams.map((t) => h('label',
+        h('input', { type: 'checkbox', checked: used.has(t.id), onchange: (e) => { if (e.target.checked) list.push({ team_id: t.id }); else list = list.filter((x) => x.team_id !== t.id); refresh(); save(); } }),
+        `${t.name} (${t.players.length})`)))
+        : h('p.muted', 'Bitte zuerst ', h('a', { href: '#/teams' }, 'Mannschaften anlegen'), '.'));
+    } else if (c.mode === 'double') {
+      const used = usedPlayers();
+      const free = players.filter((p) => !used.has(p.id));
+      const s1 = h('select', h('option', { value: '' }, 'Spieler 1…'), free.map((p) => h('option', { value: p.id }, p.name)));
+      const s2 = h('select', h('option', { value: '' }, 'Spieler 2…'), free.map((p) => h('option', { value: p.id }, p.name)));
+      picker.replaceChildren(h('div.row', { style: 'gap:.5rem;flex-wrap:nowrap' }, s1, s2,
+        h('button.primary', {
+          type: 'button',
+          onclick: () => {
+            if (!s1.value || !s2.value || s1.value === s2.value) return toast('Bitte zwei verschiedene Spieler wählen.');
+            list.push({ player1_id: Number(s1.value), player2_id: Number(s2.value) }); refresh(); renderPicker(); save();
+          },
+        }, '+ Paar')),
+      h('p.muted', { style: 'font-size:.85rem' }, `${free.length} Spieler noch ohne Partner.`));
+    } else {
+      const used = usedPlayers();
+      picker.replaceChildren(players.length ? h('div.pick', players.map((p) => h('label',
+        h('input', { type: 'checkbox', checked: used.has(p.id), onchange: (e) => { if (e.target.checked) list.push({ player1_id: p.id }); else list = list.filter((x) => x.player1_id !== p.id); refresh(); save(); } }),
+        p.name)))
+        : h('p.muted', 'Bitte zuerst ', h('a', { href: '#/players' }, 'Spieler anlegen'), '.'));
+    }
+  }
+  refresh();
+  renderPicker();
+
+  const shuffle = h('input', { type: 'checkbox', checked: c.format !== 'roundrobin' });
+  const hint = c.format === 'groups_ko'
+    ? `${c.groups_count} Gruppen, die besten ${c.qualifiers} je Gruppe kommen weiter. Verteilung nach Setzliste (Schlangensystem).`
+    : c.format === 'ko' ? 'Reihenfolge = Setzliste (Nr. 1 oben). Fehlende Plätze werden Freilose für die Gesetzten.' : 'Jeder spielt gegen jeden.';
+  return h('div.grid', { style: 'grid-template-columns:minmax(0,3fr) minmax(0,2fr)' },
     h('div.card',
-      h('div.row.spread', h('h2', 'Teilnehmer wählen'), counter),
-      players.length ? pick : h('p.muted', 'Bitte zuerst ', h('a', { href: '#/players' }, 'Spieler anlegen'), '.'),
+      h('div.row.spread', h('h2', { style: 'margin:0' }, c.mode === 'team' ? 'Mannschaften wählen' : c.mode === 'double' ? 'Doppelpaare bilden' : 'Spieler wählen'), counter),
+      h('div', { style: 'margin-top:.8rem' }, picker),
     ),
     h('div.card',
-      h('h2', c.format === 'ko' ? 'Setzliste' : 'Teilnehmer'),
-      h('p.muted', { style: 'font-size:.85rem' }, c.format === 'ko' ? 'Reihenfolge der Auswahl = Setzung (Nr. 1 oben).' : 'Jeder spielt gegen jeden.'),
-      list,
+      h('h2', 'Setzliste'),
+      h('p.muted', { style: 'font-size:.85rem' }, hint),
+      listEl,
       h('hr', { style: 'border:0;border-top:1px solid var(--line);margin:1rem 0' }),
-      h('label.check', shuffle, c.format === 'ko' ? 'Zufällig auslosen statt Setzliste' : 'Spielplan zufällig mischen'),
+      c.format !== 'roundrobin' ? h('label.check', shuffle, 'Zufällig auslosen statt Setzliste') : h('label.check', shuffle, 'Spielplan zufällig mischen'),
       h('button.primary', {
         style: 'width:100%;margin-top:.8rem',
         onclick: async () => {
@@ -283,65 +523,104 @@ async function participantsEditor(c) {
             render();
           } catch (e) { toast(e.message); }
         },
-      }, c.format === 'ko' ? 'Turnier starten & Baum erstellen' : 'Starten & Spielplan erstellen'),
+      }, 'Starten & Spielplan erstellen'),
     ),
   );
 }
 
-async function deleteCompetition(c) {
-  if (!confirm(`„${c.name}“ inklusive aller Spiele löschen?`)) return;
-  try { await api('DELETE', `/api/competitions/${c.id}`); location.hash = '#/competitions'; } catch (e) { toast(e.message); }
-}
-
-function matchRow(m, { showCompetition = true } = {}) {
-  const n1 = playerName(m, 0); const n2 = playerName(m, 1);
-  const w1 = m.winner_id && m.winner_id === m.player1_id;
-  const w2 = m.winner_id && m.winner_id === m.player2_id;
-  const showScore = m.status === 'live' || m.status === 'finished';
-  const canPlay = m.status === 'pending' || m.status === 'live';
+// ---------- Darstellung von Begegnungen ----------
+function fixtureRow(f, { c, boards }) {
+  const isTeam = c.mode === 'team';
+  const w1 = f.winner_entrant_id && f.winner_entrant_id === f.entrant1_id;
+  const w2 = f.winner_entrant_id && f.winner_entrant_id === f.entrant2_id;
+  const show = f.status === 'live' || f.status === 'finished';
+  const g = !isTeam ? f.games[0] : null;
+  const canPlay = g && (g.status === 'pending' || g.status === 'live');
+  const label = (n) => f[`name${n}`] || (f.status === 'bye' && f[`src${n}`] === 'BYE' ? 'Freilos' : f[`placeholder${n}`] || 'offen');
   return h('div',
-    h('div.match-meta', statusBadge(m.status),
-      showCompetition && m.competition_name && h('span', m.competition_name),
-      m.board && h('span', `Board ${m.board}`),
-      canPlay && h('a', { href: `/scorer#match=${m.id}`, target: '_blank', style: 'margin-left:auto' }, m.status === 'live' ? 'Im Scorer öffnen' : 'Spiel starten ▶')),
+    h('div.match-meta', statusBadge(f.status),
+      isTeam && f.games.length > 0 && h('span', `${f.games.filter((x) => x.status === 'finished').length}/${f.games.length} Spiele`),
+      g && g.status !== 'finished' && boardSelect(g, boards),
+      g && g.status === 'finished' && g.board_name && h('span', g.board_name),
+      canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten ▶'),
+      isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
     h('div.match',
-      h('div', { class: w1 ? 'win' : n1 ? '' : 'tbd' }, n1 || (m.status === 'bye' ? 'Freilos' : 'offen')),
-      h('div.score', showScore ? `${m.legs1} : ${m.legs2}` : 'vs'),
-      h('div.p2', { class: w2 ? 'win' : n2 ? '' : 'tbd' }, n2 || (m.status === 'bye' ? 'Freilos' : 'offen')),
+      h('div', { class: w1 ? 'win' : f.name1 ? '' : 'tbd' }, label(1)),
+      h('div.score', show ? `${f.score1} : ${f.score2}` : 'vs'),
+      h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, label(2)),
     ),
+    isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
   );
 }
 
-function bracket(c) {
-  const rounds = [];
-  for (let r = 1; r <= c.rounds; r++) {
-    rounds.push(h('div.round',
-      h('h3', roundName(r, c.rounds)),
-      c.matches.filter((m) => m.round === r).map((m) => matchRow(m, { showCompetition: false }))));
+function bracket(fixtures, rounds, ctx) {
+  const cols = [];
+  for (let r = 1; r <= rounds; r++) {
+    cols.push(h('div.round',
+      h('h3', roundName(r, rounds)),
+      fixtures.filter((f) => f.round === r).map((f) => fixtureRow(f, ctx))));
   }
-  return h('div.bracket', rounds);
+  return h('div.bracket', cols);
 }
 
-function matchdays(c) {
+function rounds(fixtures, word, ctx) {
   const byRound = new Map();
-  for (const m of c.matches) {
-    if (!byRound.has(m.round)) byRound.set(m.round, []);
-    byRound.get(m.round).push(m);
+  for (const f of fixtures) {
+    if (!byRound.has(f.round)) byRound.set(f.round, []);
+    byRound.get(f.round).push(f);
   }
-  return h('div.grid', [...byRound].map(([r, ms]) => h('div',
-    h('h3', `${c.kind === 'league' ? 'Spieltag' : 'Runde'} ${r}`),
-    h('div.matches', ms.map((m) => matchRow(m, { showCompetition: false }))))));
+  return h('div.grid', [...byRound].map(([r, fs]) => h('div',
+    h('h3', `${word} ${r}`),
+    h('div.matches', fs.map((f) => fixtureRow(f, ctx))))));
 }
 
-function standingsTable(rows) {
+function standingsTable(rows, c, qualifiers = 0) {
+  const team = c.mode === 'team';
   return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', '#'), h('th', 'Spieler'), h('th.r', 'Sp'), h('th.r', 'S'), h('th.r', 'N'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
-    h('tbody', rows.map((r, i) => h('tr',
-      h('td.num', i + 1), h('td', h('strong', r.name)), h('td.r.num', r.played), h('td.r.num', r.won), h('td.r.num', r.lost),
+    h('thead', h('tr', h('th', '#'), h('th', team ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler'), h('th.r', 'Sp'), h('th.r', 'S'),
+      team && h('th.r', 'U'), h('th.r', 'N'), team && h('th.r', 'Spiele'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
+    h('tbody', rows.map((r, i) => h('tr' + (qualifiers && i < qualifiers ? '.qual' : ''),
+      h('td.num', i + 1), h('td', h('strong', r.name)), h('td.r.num', r.played), h('td.r.num', r.won),
+      team && h('td.r.num', r.drawn), h('td.r.num', r.lost), team && h('td.r.num', `${r.scoreFor}:${r.scoreAgainst}`),
       h('td.r.num', `${r.legsFor}:${r.legsAgainst}`), h('td.r.num', (r.legDiff > 0 ? '+' : '') + r.legDiff),
       h('td.r.num', fmtAvg(r.average)), h('td.r.num', h('strong', r.points)),
     ))),
   ));
+}
+
+/** Spielbericht einer Mannschaftsbegegnung: Spiele, Aufstellung, Boards. */
+async function fixtureDialog(fxId, compId) {
+  const [c, teams, boards] = await Promise.all([api('GET', `/api/competitions/${compId}`), api('GET', '/api/teams'), api('GET', '/api/boards')]);
+  const f = c.fixtures.find((x) => x.id === fxId);
+  const rows = f.games.map((g) => h('tr',
+    h('td.num', g.game_no), h('td', g.kind === 'double' ? 'Doppel' : 'Einzel'),
+    h('td', { class: g.winner_side === 0 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[0]),
+    h('td.num', { style: 'text-align:center;font-weight:800' }, g.status === 'live' || g.status === 'finished' ? `${g.legs1}:${g.legs2}` : '–'),
+    h('td', { class: g.winner_side === 1 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[1]),
+    h('td', statusBadge(g.status)),
+    h('td', g.status === 'finished' ? (g.board_name || '') : boardSelect(g, boards)),
+    h('td.r', g.status !== 'live' && g.status !== 'finished'
+      && h('button.small', { onclick: () => openDialog(lineupForm(g, teams, () => fixtureDialog(fxId, compId), () => fixtureDialog(fxId, compId)), true) }, 'Aufstellung')),
+  ));
+  openDialog(h('div',
+    h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`), h('button.small', { onclick: closeDialog }, 'Schließen')),
+    h('p', h('strong', { style: 'font-size:1.4rem' }, `${f.score1} : ${f.score2}`), h('span.muted', `  Legs ${f.legs1}:${f.legs2}`)),
+    h('div.table-wrap', h('table.report',
+      h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Board'), h('th'))),
+      h('tbody', rows))),
+  ), true);
+}
+
+/** Einzelnes Spiel (Übersicht/Ergebnisse). */
+function gameRow(g, { boards }) {
+  const fin = g.status === 'finished';
+  return h('div',
+    h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+      g.board_name && h('span', g.board_name)),
+    h('div.match',
+      h('div', { class: fin && g.winner_side === 0 ? 'win' : '' }, g.names[0]),
+      h('div.score', fin || g.status === 'live' ? `${g.legs1} : ${g.legs2}` : 'vs'),
+      h('div.p2', { class: fin && g.winner_side === 1 ? 'win' : '' }, g.names[1])));
 }
 
 // ---------------- Benutzer ----------------

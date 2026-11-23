@@ -76,6 +76,9 @@ function computeState(match, visits) {
     checkoutRate: s.checkoutAttempts ? round2((s.checkouts / s.checkoutAttempts) * 100) : 0,
     bestLeg: s.bestLeg,
     suggestion: winner === null ? Darts.checkoutSuggestion(leg.remaining[i], doubleOut) : null,
+    // Doppel: welcher Partner (0/1) ist bei dieser Seite als Nächstes dran?
+    // Die Partner wechseln sich ab; im nächsten Leg beginnt der jeweils andere.
+    thrower: match.kind === 'double' ? (leg.visits.filter((v) => v.slot === i).length + leg.number - 1) % 2 : 0,
   }));
 
   return {

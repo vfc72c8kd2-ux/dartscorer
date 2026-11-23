@@ -80,9 +80,42 @@ function statusBadge(status) {
   return h('span.badge.' + status, STATUS_LABEL[status] || status);
 }
 
-function playerName(m, slot) {
-  const name = slot === 0 ? m.player1_name : m.player2_name;
-  return name || null;
+/** Formular für die Aufstellung eines Mannschaftsspiels (Verwaltung und Scorer). */
+function lineupForm(game, teams, onSaved, onCancel) {
+  const n = game.kind === 'double' ? 2 : 1;
+  const roster = (tid) => (teams.find((t) => t.id === tid) || { players: [] }).players;
+  const sel = (tid, cur) => h('select', { required: true },
+    h('option', { value: '' }, 'Spieler wählen…'),
+    roster(tid).map((p) => h('option', { value: p.id, selected: p.id === cur }, p.name)));
+  const a = Array.from({ length: n }, (_, i) => sel(game.team1_id, game.sides[0][i]?.id));
+  const b = Array.from({ length: n }, (_, i) => sel(game.team2_id, game.sides[1][i]?.id));
+  const form = h('form',
+    h('h2', `Aufstellung · Spiel ${game.game_no} (${game.kind === 'double' ? 'Doppel' : 'Einzel'})`),
+    h('div.fields',
+      h('div.field', h('label', game.team1_name), a),
+      h('div.field', h('label', game.team2_name), b)),
+    h('div.row', { style: 'justify-content:flex-end' },
+      onCancel && h('button', { type: 'button', onclick: onCancel }, 'Abbrechen'),
+      h('button.primary', { type: 'submit' }, 'Aufstellung speichern')),
+  );
+  for (const s of [...a, ...b]) s.style.marginBottom = '.4rem';
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const g = await api('PUT', `/api/games/${game.id}/lineup`, { a: a.map((s) => s.value), b: b.map((s) => s.value) });
+      onSaved(g);
+    } catch (err) { toast(err.message); }
+  };
+  return form;
+}
+
+/** "Best of 5 Legs" */
+function bestOf(g) { return `Best of ${g.legs_to_win * 2 - 1} Legs`; }
+
+/** Überschrift einer Mannschaftsbegegnung: „DC A – DC B 2:0 (6:1)“ */
+function fixtureTitle(g) {
+  if (!g.is_team) return null;
+  return `${g.team1_name} – ${g.team2_name}  ${g.fx_score1}:${g.fx_score2} (${g.fx_legs1}:${g.fx_legs2})`;
 }
 
 function fmtAvg(n) { return (n || 0).toFixed(2).replace('.', ','); }
@@ -101,6 +134,8 @@ function roundName(round, rounds) {
   if (left === 3) return 'Achtelfinale';
   return `Runde ${round}`;
 }
+
+function groupLetter(n) { return String.fromCharCode(64 + n); }
 
 /** Live-Verbindung mit automatischem Reconnect (EventSource macht das selbst). */
 function liveStream(handlers) {

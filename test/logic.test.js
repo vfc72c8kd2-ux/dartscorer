@@ -56,55 +56,166 @@ test('Ungültige Checkout-Darts', () => {
   assert.throws(() => buildVisit(match, st, { score: 101, darts: 1 }));
 });
 
-test('K.-o.-Baum mit Freilosen', () => {
-  const { rounds, matches } = schedule.knockout([1, 2, 3, 4, 5, 6]);
+test('K.-o.-Paarungen mit Freilosen', () => {
+  const { rounds, pairs } = schedule.knockoutPairs([1, 2, 3, 4, 5, 6]);
   assert.strictEqual(rounds, 3);
-  assert.strictEqual(matches.filter((m) => m.round === 1).length, 4);
-  const byes = matches.filter((m) => m.round === 1 && (!m.player1 || !m.player2));
-  assert.deepStrictEqual(byes.map((m) => m.player1).sort(), [1, 2]);
+  assert.strictEqual(pairs.length, 4);
+  const byes = pairs.filter((p) => p.includes('BYE')).map((p) => p[0]);
+  assert.deepStrictEqual(byes.sort(), [1, 2]);
 });
 
-test('Jeder gegen jeden', () => {
-  const { matches } = schedule.roundRobin([1, 2, 3, 4, 5]);
-  assert.strictEqual(matches.length, 10);
-  const pairs = new Set(matches.map((m) => [m.player1, m.player2].sort().join('-')));
-  assert.strictEqual(pairs.size, 10);
-  assert.strictEqual(schedule.roundRobin([1, 2, 3, 4], true).matches.length, 12);
+test('Jeder gegen jeden & Gruppen', () => {
+  const m = schedule.roundRobin([1, 2, 3, 4, 5]);
+  assert.strictEqual(m.length, 10);
+  assert.strictEqual(new Set(m.map((x) => [x.a, x.b].sort().join('-'))).size, 10);
+  assert.strictEqual(schedule.roundRobin([1, 2, 3, 4], true).length, 12);
+  assert.deepStrictEqual(schedule.snakeGroups([1, 2, 3, 4, 5, 6, 7, 8], 2), [[1, 4, 5, 8], [2, 3, 6, 7]]);
 });
 
-test('Turnier-Ablauf mit Weiterleitung und Undo', () => {
+// ---------- Service-Tests ----------
+function setup() {
   const db = openDb(':memory:');
   const svc = createService(db, new EventEmitter());
-  const ids = ['A', 'B', 'C'].map((n) => svc.savePlayer({ name: n }).id);
-  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', start_score: 301, legs_to_win: 1, playerIds: ids });
-  const started = svc.startCompetition(c.id);
-  const final = started.matches.find((m) => m.round === 2);
-  assert.strictEqual(final.player1_id, ids[0], 'Nr. 1 hat Freilos');
-  const semi = started.matches.find((m) => m.round === 1 && m.status === 'pending');
-  for (const s of [180, 0, 121]) svc.addVisit(semi.id, { score: s });
-  let comp = svc.getCompetition(c.id);
-  const f = comp.matches.find((m) => m.round === 2);
-  assert.strictEqual(f.status, 'pending');
-  assert.ok(f.player2_id);
-  svc.undoVisit(semi.id);
+  const player = (n) => svc.savePlayer({ name: n }).id;
+  return { svc, player };
+}
+/** Spielt ein 301er-Leg schnell zu Ende; winnerSide = 0 oder 1. */
+function win(svc, gameId, winnerSide) {
+  let g = svc.getGame(gameId);
+  while (!g.state.finished) {
+    const me = g.state.turn === winnerSide;
+    const rem = g.state.players[g.state.turn].remaining;
+    g = svc.addVisit(gameId, { score: me ? (rem === 301 ? 180 : rem) : 0 });
+  }
+  return g;
+}
+const S301 = { start_score: 301, legs_to_win: 1, ko_legs_to_win: 1 };
+
+test('K.-o.-Turnier: Freilose, Weiterleitung, Undo, Trostrunde', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', consolation: true, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const ko = comp.fixtures.filter((f) => f.stage === 'ko');
+  assert.strictEqual(ko.filter((f) => f.status === 'bye').length, 2);
+  const cons = comp.fixtures.filter((f) => f.stage === 'consolation');
+  assert.strictEqual(cons.length, 1, 'Trostrunde: 2 Erstrunden-Verlierer → 1 Spiel');
+  const real = ko.filter((f) => f.round === 1 && f.status === 'pending');
+  win(svc, real[0].games[0].id, 0);
   comp = svc.getCompetition(c.id);
-  assert.strictEqual(comp.matches.find((m) => m.round === 2).status, 'waiting');
-  svc.addVisit(semi.id, { score: 121 });
-  const fid = svc.getCompetition(c.id).matches.find((m) => m.round === 2).id;
-  for (const s of [180, 0, 121]) svc.addVisit(fid, { score: s });
-  assert.strictEqual(svc.getCompetition(c.id).status, 'finished');
+  assert.ok(comp.fixtures.find((f) => f.stage === 'consolation').entrant1_id || comp.fixtures.find((f) => f.stage === 'consolation').entrant2_id);
+  // Undo nimmt Sieger und Verlierer wieder heraus
+  svc.undoVisit(real[0].games[0].id);
+  comp = svc.getCompetition(c.id);
+  const consF = comp.fixtures.find((f) => f.stage === 'consolation');
+  assert.ok(!consF.entrant1_id && !consF.entrant2_id);
+  // Alles durchspielen
+  for (let guard = 0; guard < 20; guard++) {
+    const open = svc.listGames({ status: 'pending,live' });
+    if (!open.length) break;
+    win(svc, open[0].id, 0);
+  }
+  comp = svc.getCompetition(c.id);
+  assert.strictEqual(comp.status, 'finished');
+});
+
+test('Gruppenphase + K.-o. + Trostrunde', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'Gruppen', format: 'groups_ko', groups_count: 2, qualifiers: 2, consolation: true, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  assert.strictEqual(comp.fixtures.filter((f) => f.stage === 'group').length, 12);
+  assert.strictEqual(comp.fixtures.filter((f) => f.stage === 'ko').length, 3);
+  assert.strictEqual(comp.fixtures.filter((f) => f.stage === 'consolation').length, 3);
+  const groupGames = comp.fixtures.filter((f) => f.stage === 'group').map((f) => f.games[0].id);
+  groupGames.slice(0, -1).forEach((gid) => win(svc, gid, 0));
+  comp = svc.getCompetition(c.id);
+  assert.ok(comp.fixtures.filter((f) => f.stage === 'ko').every((f) => f.status === 'waiting'), 'K.-o. wartet auf Gruppenende');
+  win(svc, groupGames.at(-1), 0);
+  comp = svc.getCompetition(c.id);
+  const sf = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+  assert.ok(sf.every((f) => f.status === 'pending'), 'Halbfinale besetzt');
+  const g1 = comp.groups[0].standings;
+  assert.strictEqual(sf[0].entrant1_id, g1[0].entrantId, '1. Gruppe A im ersten Halbfinale');
+  assert.ok(comp.fixtures.filter((f) => f.stage === 'consolation' && f.round === 1).every((f) => f.status === 'pending'));
+  // Korrektur in der Gruppe ist möglich, solange die K.-o.-Runde nicht begonnen hat
+  svc.undoVisit(groupGames.at(-1));
+  assert.ok(svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'ko').every((f) => f.status === 'waiting'));
+  win(svc, groupGames.at(-1), 0);
+  svc.addVisit(svc.getCompetition(c.id).fixtures.find((f) => f.stage === 'ko' && f.round === 1).games[0].id, { score: 60 });
+  assert.throws(() => svc.undoVisit(groupGames.at(-1)), /Folgebegegnung/);
 });
 
 test('Liga-Tabelle', () => {
-  const db = openDb(':memory:');
-  const svc = createService(db, new EventEmitter());
-  const ids = ['A', 'B', 'C'].map((n) => svc.savePlayer({ name: n }).id);
-  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', start_score: 301, legs_to_win: 1, playerIds: ids });
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C'].map(player);
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
   const s = svc.startCompetition(c.id);
-  assert.strictEqual(s.matches.length, 3);
-  const m = s.matches[0];
-  for (const sc of [180, 0, 121]) svc.addVisit(m.id, { score: sc });
+  assert.strictEqual(s.fixtures.length, 3);
+  win(svc, s.fixtures[0].games[0].id, 0);
   const table = svc.getCompetition(c.id).standings;
-  assert.strictEqual(table[0].playerId, m.player1_id);
+  assert.strictEqual(table[0].entrantId, s.fixtures[0].entrant1_id);
   assert.strictEqual(table[0].points, 2);
+});
+
+test('Doppel-Turnier', () => {
+  const { svc, player } = setup();
+  const p = ['A', 'B', 'C', 'D'].map(player);
+  const c = svc.saveCompetition({ name: 'Doppel', mode: 'double', format: 'ko', ...S301 });
+  assert.throws(() => svc.setEntrants(c.id, [{ player1_id: p[0], player2_id: p[1] }, { player1_id: p[1], player2_id: p[2] }]), /mehrfach/);
+  svc.setEntrants(c.id, [{ player1_id: p[0], player2_id: p[1] }, { player1_id: p[2], player2_id: p[3] }]);
+  const comp = svc.startCompetition(c.id);
+  const g = comp.fixtures[0].games[0];
+  assert.strictEqual(g.kind, 'double');
+  assert.strictEqual(g.names[0], 'A / B');
+  let st = svc.addVisit(g.id, { score: 60 }).state;
+  assert.strictEqual(st.players[0].thrower, 1, 'Partner wechselt');
+  st = svc.addVisit(g.id, { score: 60 }).state;
+  assert.strictEqual(st.players[0].thrower, 1);
+});
+
+test('Mannschaftsliga mit Aufstellung und Unentschieden', () => {
+  const { svc, player } = setup();
+  const pa = ['A1', 'A2', 'A3'].map(player);
+  const pb = ['B1', 'B2', 'B3'].map(player);
+  const ta = svc.saveTeam({ name: 'DC Bulls Eye', playerIds: pa }).id;
+  const tb = svc.saveTeam({ name: 'DC Tripple Hunter', playerIds: pb }).id;
+  const c = svc.saveCompetition({ name: 'Mannschaftsliga', kind: 'league', mode: 'team', game_schema: 'E E D E', ...S301 });
+  svc.setEntrants(c.id, [{ team_id: ta }, { team_id: tb }]);
+  const comp = svc.startCompetition(c.id);
+  const fx = comp.fixtures[0];
+  assert.strictEqual(fx.games.length, 4);
+  assert.ok(fx.games.every((g) => g.status === 'waiting' && g.needs_lineup));
+  const [g1, g2, g3, g4] = fx.games;
+  const home = fx.entrant1_id === comp.entrants.find((e) => e.team_id === ta).id ? [pa, pb] : [pb, pa];
+  assert.throws(() => svc.setLineup(g1.id, { a: [home[1][0]], b: [home[1][1]] }), /gehört nicht/);
+  svc.setLineup(g1.id, { a: [home[0][0]], b: [home[1][0]] });
+  svc.setLineup(g2.id, { a: [home[0][1]], b: [home[1][1]] });
+  svc.setLineup(g3.id, { a: [home[0][0], home[0][1]], b: [home[1][0], home[1][1]] });
+  svc.setLineup(g4.id, { a: [home[0][2]], b: [home[1][2]] });
+  win(svc, g1.id, 0); win(svc, g2.id, 1); win(svc, g3.id, 0);
+  let f = svc.getCompetition(c.id).fixtures[0];
+  assert.strictEqual(f.status, 'live');
+  assert.deepStrictEqual([f.score1, f.score2], [2, 1]);
+  win(svc, g4.id, 1);
+  const done = svc.getCompetition(c.id);
+  f = done.fixtures[0];
+  assert.strictEqual(f.status, 'finished');
+  assert.strictEqual(f.winner_entrant_id, null, '2:2 = Unentschieden');
+  assert.ok(done.standings.every((r) => r.points === 1 && r.drawn === 1));
+});
+
+test('Boards: Spiel holen, laufendes Spiel nicht übernehmen', () => {
+  const { svc, player } = setup();
+  const b1 = svc.saveBoard({ name: 'Board 1' }).id;
+  const b2 = svc.saveBoard({ name: 'Board 2' }).id;
+  const g = svc.createFriendly({ a: [player('A')], b: [player('B')] });
+  svc.setBoard(g.id, b1);
+  svc.addVisit(g.id, { score: 60 });
+  assert.throws(() => svc.setBoard(g.id, b2), /läuft bereits auf Board 1/);
+  svc.setBoard(g.id, b2, { force: true });
+  assert.strictEqual(svc.listBoards().find((b) => b.id === b2).live.id, g.id);
 });

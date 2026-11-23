@@ -1,24 +1,35 @@
 'use strict';
-/* Fachlogik: Spieler, Wettbewerbe, Matches, Aufnahmen. */
+/* Fachlogik: Spieler, Mannschaften, Boards, Wettbewerbe, Begegnungen, Spiele, Aufnahmen. */
 const { tx } = require('./db');
 const { computeState, buildVisit, userError } = require('../shared/game');
-const schedule = require('./schedule');
+const S = require('./schedule');
+
+const STAGE_ORDER = { league: 0, group: 0, ko: 1, consolation: 2 };
 
 function createService(db, emitter) {
   // Events erst nach Abschluss der Transaktion ausliefern
   const events = { emit: (...args) => setImmediate(() => emitter.emit(...args)) };
   const q = (sql) => db.prepare(sql);
-  const notFound = (what) => { const e = new Error(`${what} nicht gefunden.`); e.status = 404; return e; };
+  const err = (msg, status) => { const e = new Error(msg); e.status = status; return e; };
+  const notFound = (what) => err(`${what} nicht gefunden.`, 404);
+  const conflict = (msg) => err(msg, 409);
+  const intIn = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
+  const bool = (v) => !(v === false || v === 0 || v === '0' || v === 'false' || v == null || v === '');
+  const startScore = (v) => ([301, 501, 701].includes(Number(v)) ? Number(v) : 501);
 
-  // ---------- Spieler ----------
+  // =====================================================================
+  // Spieler
+  // =====================================================================
   function listPlayers() {
     return q(`SELECT p.*,
-        (SELECT COUNT(*) FROM matches m WHERE m.status='finished' AND (m.player1_id=p.id OR m.player2_id=p.id)) AS played,
-        (SELECT COUNT(*) FROM matches m WHERE m.status='finished' AND m.winner_id=p.id) AS won,
-        (SELECT COALESCE(SUM(CASE WHEN m.player1_id=p.id THEN m.points1 ELSE m.points2 END),0) FROM matches m
-           WHERE m.status IN ('finished','live') AND (m.player1_id=p.id OR m.player2_id=p.id)) AS pts,
-        (SELECT COALESCE(SUM(CASE WHEN m.player1_id=p.id THEN m.darts1 ELSE m.darts2 END),0) FROM matches m
-           WHERE m.status IN ('finished','live') AND (m.player1_id=p.id OR m.player2_id=p.id)) AS darts
+        (SELECT COUNT(*) FROM games g WHERE g.status='finished' AND p.id IN (g.a1,g.a2,g.b1,g.b2)) AS played,
+        (SELECT COUNT(*) FROM games g WHERE g.status='finished' AND
+           ((g.winner_side=0 AND p.id IN (g.a1,g.a2)) OR (g.winner_side=1 AND p.id IN (g.b1,g.b2)))) AS won,
+        (SELECT COALESCE(SUM(CASE WHEN g.a1=p.id THEN g.points1 ELSE g.points2 END),0) FROM games g
+           WHERE g.kind='single' AND g.status IN ('live','finished') AND p.id IN (g.a1,g.b1)) AS pts,
+        (SELECT COALESCE(SUM(CASE WHEN g.a1=p.id THEN g.darts1 ELSE g.darts2 END),0) FROM games g
+           WHERE g.kind='single' AND g.status IN ('live','finished') AND p.id IN (g.a1,g.b1)) AS darts,
+        (SELECT GROUP_CONCAT(t.name, ', ') FROM team_players tp JOIN teams t ON t.id=tp.team_id WHERE tp.player_id=p.id) AS teams
       FROM players p ORDER BY p.name COLLATE NOCASE`).all()
       .map(({ pts, darts, ...p }) => ({ ...p, average: darts ? Math.round((pts / darts) * 300) / 100 : 0 }));
   }
@@ -32,8 +43,8 @@ function createService(db, emitter) {
   function savePlayer(data, id) {
     const name = String(data.name || '').trim();
     if (!name) throw userError('Name ist erforderlich.');
-    const nickname = (data.nickname || '').trim() || null;
-    const club = (data.club || '').trim() || null;
+    const nickname = String(data.nickname || '').trim() || null;
+    const club = String(data.club || '').trim() || null;
     if (id) {
       getPlayer(id);
       q('UPDATE players SET name=?, nickname=?, club=? WHERE id=?').run(name, nickname, club, id);
@@ -45,69 +56,229 @@ function createService(db, emitter) {
   }
 
   function deletePlayer(id) {
-    const used = q(`SELECT COUNT(*) AS n FROM matches WHERE (player1_id=? OR player2_id=?) AND status<>'waiting'`).get(id, id).n;
-    if (used) throw userError('Spieler hat bereits Spiele und kann nicht gelöscht werden.');
+    const inGames = q('SELECT COUNT(*) AS n FROM games WHERE ? IN (a1,a2,b1,b2)').get(id).n;
+    const inComps = q('SELECT COUNT(*) AS n FROM entrants WHERE ? IN (player1_id, player2_id)').get(id).n;
+    if (inGames || inComps) throw userError('Spieler ist in Spielen oder Wettbewerben eingetragen und kann nicht gelöscht werden.');
     q('DELETE FROM players WHERE id=?').run(id);
     events.emit('players');
   }
 
-  // ---------- Wettbewerbe ----------
+  // =====================================================================
+  // Mannschaften
+  // =====================================================================
+  function listTeams() {
+    const teams = q('SELECT * FROM teams ORDER BY name COLLATE NOCASE').all();
+    const members = q(`SELECT tp.team_id, p.id, p.name FROM team_players tp JOIN players p ON p.id=tp.player_id ORDER BY p.name COLLATE NOCASE`).all();
+    return teams.map((t) => ({ ...t, players: members.filter((m) => m.team_id === t.id).map(({ id, name }) => ({ id, name })) }));
+  }
+
+  function getTeam(id) {
+    const t = listTeams().find((x) => x.id === id);
+    if (!t) throw notFound('Mannschaft');
+    return t;
+  }
+
+  function saveTeam(data, id) {
+    const name = String(data.name || '').trim();
+    if (!name) throw userError('Name ist erforderlich.');
+    const short = String(data.short_name || '').trim() || null;
+    tx(db, () => {
+      if (id) {
+        getTeam(id);
+        q('UPDATE teams SET name=?, short_name=? WHERE id=?').run(name, short, id);
+      } else {
+        id = Number(q('INSERT INTO teams (name, short_name) VALUES (?,?)').run(name, short).lastInsertRowid);
+      }
+      if (Array.isArray(data.playerIds)) {
+        q('DELETE FROM team_players WHERE team_id=?').run(id);
+        const ins = q('INSERT INTO team_players (team_id, player_id) VALUES (?,?)');
+        for (const pid of new Set(data.playerIds.map(Number))) { getPlayer(pid); ins.run(id, pid); }
+      }
+    });
+    events.emit('teams');
+    return getTeam(id);
+  }
+
+  function deleteTeam(id) {
+    if (q('SELECT COUNT(*) AS n FROM entrants WHERE team_id=?').get(id).n) throw userError('Mannschaft ist in einem Wettbewerb eingetragen.');
+    q('DELETE FROM teams WHERE id=?').run(id);
+    events.emit('teams');
+  }
+
+  // =====================================================================
+  // Boards
+  // =====================================================================
+  function listBoards() {
+    const boards = q('SELECT * FROM boards ORDER BY sort, name COLLATE NOCASE, id').all();
+    const games = gameRows(`WHERE g.board_id IS NOT NULL AND g.status IN ('waiting','pending','live') ORDER BY g.status='live' DESC, g.id`);
+    return boards.map((b) => ({
+      ...b,
+      live: games.find((g) => g.board_id === b.id && g.status === 'live') || null,
+      queue: games.filter((g) => g.board_id === b.id && g.status !== 'live'),
+    }));
+  }
+
+  function saveBoard(data, id) {
+    const name = String(data.name || '').trim();
+    if (!name) throw userError('Name ist erforderlich.');
+    const sort = intIn(data.sort, 0, 9999, 0);
+    if (id) q('UPDATE boards SET name=?, sort=? WHERE id=?').run(name, sort, id);
+    else id = Number(q('INSERT INTO boards (name, sort) VALUES (?,?)').run(name, sort).lastInsertRowid);
+    events.emit('boards');
+    return q('SELECT * FROM boards WHERE id=?').get(id);
+  }
+
+  function deleteBoard(id) {
+    q('DELETE FROM boards WHERE id=?').run(id);
+    events.emit('boards');
+  }
+
+  // =====================================================================
+  // Wettbewerbe
+  // =====================================================================
   function listCompetitions() {
     return q(`SELECT c.*,
-        (SELECT COUNT(*) FROM competition_players cp WHERE cp.competition_id=c.id) AS player_count,
-        (SELECT COUNT(*) FROM matches m WHERE m.competition_id=c.id AND m.status IN ('pending','live','finished')) AS match_count,
-        (SELECT COUNT(*) FROM matches m WHERE m.competition_id=c.id AND m.status='finished') AS finished_count
+        (SELECT COUNT(*) FROM entrants e WHERE e.competition_id=c.id) AS entrant_count,
+        (SELECT COUNT(*) FROM fixtures f WHERE f.competition_id=c.id AND f.status<>'bye') AS fixture_count,
+        (SELECT COUNT(*) FROM fixtures f WHERE f.competition_id=c.id AND f.status='finished') AS finished_count
       FROM competitions c ORDER BY c.created_at DESC, c.id DESC`).all();
   }
 
-  function getCompetition(id) {
+  function getComp(id) {
     const c = q('SELECT * FROM competitions WHERE id=?').get(id);
     if (!c) throw notFound('Wettbewerb');
-    const players = q(`SELECT p.*, cp.seed FROM competition_players cp JOIN players p ON p.id=cp.player_id
-                       WHERE cp.competition_id=? ORDER BY cp.seed, p.name`).all(id);
-    const matches = matchRows('WHERE m.competition_id=? ORDER BY m.round, m.position', id);
-    const result = { ...c, players, matches };
-    if (c.format === 'roundrobin') result.standings = schedule.standings(players, matches);
-    if (c.format === 'ko') result.rounds = matches.reduce((n, m) => Math.max(n, m.round), 0);
+    return c;
+  }
+
+  function entrantRows(compId) {
+    return q(`SELECT e.*, p1.name AS p1_name, p2.name AS p2_name, t.name AS team_name
+              FROM entrants e LEFT JOIN players p1 ON p1.id=e.player1_id LEFT JOIN players p2 ON p2.id=e.player2_id
+              LEFT JOIN teams t ON t.id=e.team_id WHERE e.competition_id=? ORDER BY e.seed, e.id`).all(compId)
+      .map((e) => ({ ...e, name: e.team_name || (e.p2_name ? `${e.p1_name} / ${e.p2_name}` : e.p1_name) }));
+  }
+
+  function fixtureRows(where, ...params) {
+    return q(`SELECT f.* FROM fixtures f ${where}`).all(...params);
+  }
+
+  function getCompetition(id) {
+    const c = getComp(id);
+    const entrants = entrantRows(id);
+    const names = new Map(entrants.map((e) => [e.id, e.name]));
+    const games = gameRows('WHERE f.competition_id=? ORDER BY g.game_no', id);
+    const raw = fixtureRows('WHERE f.competition_id=? ORDER BY f.stage, f.group_no, f.round, f.position', id);
+    const byId = new Map(raw.map((f) => [f.id, f]));
+    const fixtures = raw.map((f) => ({
+      ...f,
+      name1: names.get(f.entrant1_id) || null,
+      name2: names.get(f.entrant2_id) || null,
+      placeholder1: placeholder(f.src1, byId),
+      placeholder2: placeholder(f.src2, byId),
+      games: games.filter((g) => g.fixture_id === f.id),
+    }));
+    const result = { ...c, entrants, fixtures, rounds: roundsByStage(id) };
+    if (c.format === 'roundrobin') result.standings = S.standings(entrants, fixtures.filter((f) => f.stage === 'league'));
+    if (c.format === 'groups_ko') result.groups = groupTables(c, entrants, fixtures);
     return result;
+  }
+
+  /** Beschriftung für noch offene Plätze: „Sieger VF 2“, „1. Gruppe A“ … */
+  function placeholder(src, byId) {
+    if (!src) return null;
+    if (src === 'BYE') return 'Freilos';
+    const [t, a, b] = src.split(':');
+    if (t === 'G') return `${b}. Gruppe ${groupLetter(Number(a))}`;
+    const f = byId.get(Number(a));
+    const label = f ? `${f.stage === 'consolation' ? 'Trost ' : ''}R${f.round}/${f.position + 1}` : a;
+    return `${t === 'W' ? 'Sieger' : 'Verlierer'} ${label}`;
+  }
+
+  function groupTables(c, entrants, fixtures) {
+    const groups = [];
+    for (let g = 1; g <= c.groups_count; g++) {
+      const members = entrants.filter((e) => e.group_no === g);
+      if (!members.length && c.status === 'draft') continue;
+      const fx = fixtures.filter((f) => f.stage === 'group' && f.group_no === g);
+      groups.push({ group_no: g, name: `Gruppe ${groupLetter(g)}`, standings: S.standings(members, fx), complete: fx.length > 0 && fx.every((f) => f.status === 'finished') });
+    }
+    return groups;
+  }
+
+  function roundsByStage(compId) {
+    const out = {};
+    for (const r of q('SELECT stage, MAX(round) AS n FROM fixtures WHERE competition_id=? GROUP BY stage').all(compId)) out[r.stage] = r.n;
+    return out;
   }
 
   function saveCompetition(data, id) {
     const name = String(data.name || '').trim();
     if (!name) throw userError('Name ist erforderlich.');
     const kind = data.kind === 'league' ? 'league' : 'tournament';
-    const format = kind === 'league' ? 'roundrobin' : (data.format === 'roundrobin' ? 'roundrobin' : 'ko');
-    const startScore = [301, 501, 701].includes(Number(data.start_score)) ? Number(data.start_score) : 501;
-    const legs = Math.min(Math.max(parseInt(data.legs_to_win, 10) || 3, 1), 21);
-    const doubleOut = data.double_out === false || data.double_out === 0 || data.double_out === '0' ? 0 : 1;
-    const doubleRound = data.double_round ? 1 : 0;
-    const vals = [name, kind, format, doubleRound, startScore, legs, doubleOut, data.date || null, (data.location || '').trim() || null];
+    const mode = ['single', 'double', 'team'].includes(data.mode) ? data.mode : 'single';
+    let format = ['ko', 'roundrobin', 'groups_ko'].includes(data.format) ? data.format : 'ko';
+    if (kind === 'league') format = 'roundrobin';
+    const legs = intIn(data.legs_to_win, 1, 21, 3);
+    const schema = String(data.game_schema || 'EEEEDDEEEE').toUpperCase().replace(/[^ED]/g, '');
+    if (mode === 'team' && (schema.length < 1 || schema.length > 30)) throw userError('Spielplan der Begegnung: 1–30 Spiele aus E (Einzel) und D (Doppel).');
+    const vals = {
+      name, kind, mode, format,
+      double_round: bool(data.double_round) ? 1 : 0,
+      groups_count: intIn(data.groups_count, 1, 32, 2),
+      qualifiers: intIn(data.qualifiers, 1, 16, 2),
+      consolation: format !== 'roundrobin' && bool(data.consolation) ? 1 : 0,
+      start_score: startScore(data.start_score),
+      legs_to_win: legs,
+      ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs),
+      double_out: data.double_out === undefined ? 1 : bool(data.double_out) ? 1 : 0,
+      game_schema: schema || 'EEEEDDEEEE',
+      date: data.date || null,
+      location: String(data.location || '').trim() || null,
+    };
     if (id) {
-      const c = q('SELECT * FROM competitions WHERE id=?').get(id);
-      if (!c) throw notFound('Wettbewerb');
+      const c = getComp(id);
       if (c.status !== 'draft') {
-        q('UPDATE competitions SET name=?, date=?, location=? WHERE id=?').run(name, vals[7], vals[8], id);
+        q('UPDATE competitions SET name=?, date=?, location=? WHERE id=?').run(vals.name, vals.date, vals.location, id);
       } else {
-        q(`UPDATE competitions SET name=?, kind=?, format=?, double_round=?, start_score=?, legs_to_win=?, double_out=?, date=?, location=? WHERE id=?`).run(...vals, id);
+        if (c.mode !== vals.mode) q('DELETE FROM entrants WHERE competition_id=?').run(id);
+        const cols = Object.keys(vals);
+        q(`UPDATE competitions SET ${cols.map((k) => `${k}=?`).join(', ')} WHERE id=?`).run(...cols.map((k) => vals[k]), id);
       }
     } else {
-      id = Number(q(`INSERT INTO competitions (name, kind, format, double_round, start_score, legs_to_win, double_out, date, location)
-                     VALUES (?,?,?,?,?,?,?,?,?)`).run(...vals).lastInsertRowid);
+      const cols = Object.keys(vals);
+      id = Number(q(`INSERT INTO competitions (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((k) => vals[k])).lastInsertRowid);
     }
-    if (Array.isArray(data.playerIds)) setCompetitionPlayers(id, data.playerIds);
     events.emit('competition', id);
     return getCompetition(id);
   }
 
-  function setCompetitionPlayers(id, playerIds) {
-    const c = q('SELECT status FROM competitions WHERE id=?').get(id);
-    if (!c) throw notFound('Wettbewerb');
+  /**
+   * Teilnehmer setzen (nur im Entwurf). Reihenfolge = Setzliste.
+   * Einzel: [{ player1_id }], Doppel: [{ player1_id, player2_id }], Mannschaft: [{ team_id }]
+   */
+  function setEntrants(id, list) {
+    const c = getComp(id);
     if (c.status !== 'draft') throw userError('Teilnehmer können nach dem Start nicht mehr geändert werden.');
-    const ids = [...new Set(playerIds.map(Number))];
+    const used = new Set();
+    const rows = (Array.isArray(list) ? list : []).map((e) => {
+      if (c.mode === 'team') {
+        const tid = Number(e.team_id);
+        getTeam(tid);
+        if (used.has('t' + tid)) throw userError('Mannschaft doppelt eingetragen.');
+        used.add('t' + tid);
+        return [null, null, tid];
+      }
+      const ids = c.mode === 'double' ? [Number(e.player1_id), Number(e.player2_id)] : [Number(e.player1_id)];
+      for (const pid of ids) {
+        const p = getPlayer(pid);
+        if (used.has(pid)) throw userError(`${p.name} ist mehrfach eingetragen.`);
+        used.add(pid);
+      }
+      return [ids[0], ids[1] ?? null, null];
+    });
     tx(db, () => {
-      q('DELETE FROM competition_players WHERE competition_id=?').run(id);
-      const ins = q('INSERT INTO competition_players (competition_id, player_id, seed) VALUES (?,?,?)');
-      ids.forEach((pid, i) => { getPlayer(pid); ins.run(id, pid, i + 1); });
+      q('DELETE FROM entrants WHERE competition_id=?').run(id);
+      const ins = q('INSERT INTO entrants (competition_id, player1_id, player2_id, team_id, seed) VALUES (?,?,?,?,?)');
+      rows.forEach((r, i) => ins.run(id, ...r, i + 1));
     });
     events.emit('competition', id);
     return getCompetition(id);
@@ -119,31 +290,53 @@ function createService(db, emitter) {
   }
 
   function startCompetition(id, { shuffle = false } = {}) {
-    const c = getCompetition(id);
+    const c = getComp(id);
     if (c.status !== 'draft') throw userError('Wettbewerb wurde bereits gestartet.');
-    let ids = c.players.map((p) => p.id);
-    if (ids.length < 2) throw userError('Mindestens 2 Teilnehmer erforderlich.');
-    if (shuffle) ids = shuffled(ids);
+    let ents = entrantRows(id);
+    if (ents.length < 2) throw userError('Mindestens 2 Teilnehmer erforderlich.');
+    if (shuffle) ents = shuffled(ents);
+    const ids = ents.map((e) => e.id);
+    if (c.mode === 'team' && c.format !== 'roundrobin' && c.game_schema.length % 2 === 0) {
+      throw userError('Für K.-o.-Runden mit Mannschaften wird eine ungerade Anzahl Spiele pro Begegnung benötigt (kein Unentschieden).');
+    }
 
     tx(db, () => {
-      const ins = q(`INSERT INTO matches (competition_id, round, position, player1_id, player2_id, status, start_score, legs_to_win, double_out)
-                     VALUES (?,?,?,?,?,?,?,?,?)`);
-      const plan = c.format === 'ko' ? schedule.knockout(ids) : schedule.roundRobin(ids, !!c.double_round);
-      for (const m of plan.matches) {
-        const status = m.player1 && m.player2 ? 'pending' : 'waiting';
-        ins.run(id, m.round, m.position, m.player1, m.player2, status, c.start_score, c.legs_to_win, c.double_out);
-      }
-      if (c.format === 'ko') {
-        // Freilose der ersten Runde direkt weiterleiten
-        for (const m of q(`SELECT * FROM matches WHERE competition_id=? AND round=1`).all(id)) {
-          if ((m.player1_id == null) !== (m.player2_id == null)) {
-            const w = m.player1_id ?? m.player2_id;
-            q(`UPDATE matches SET status='bye', winner_id=? WHERE id=?`).run(w, m.id);
-            advance({ ...m, winner_id: w });
-          }
+      const upd = q('UPDATE entrants SET seed=?, group_no=? WHERE id=?');
+      ids.forEach((eid, i) => upd.run(i + 1, null, eid));
+
+      if (c.format === 'roundrobin') {
+        for (const m of S.roundRobin(ids, !!c.double_round)) insertFixture(id, { stage: 'league', round: m.round, e1: m.a, e2: m.b });
+      } else if (c.format === 'ko') {
+        const r1 = createBracket(id, 'ko', ids);
+        if (c.consolation) {
+          // Trostrunde: Verlierer der ersten Runde (nur echte Spiele, keine Freilose)
+          const losers = r1.filter((f) => f.slots.every((s) => typeof s === 'number')).map((f) => `L:${f.id}`);
+          if (losers.length >= 2) createBracket(id, 'consolation', losers);
+        }
+      } else {
+        const G = c.groups_count;
+        if (ids.length < G * 2) throw userError(`Für ${G} Gruppen werden mindestens ${G * 2} Teilnehmer benötigt.`);
+        const groups = S.snakeGroups(ids, G);
+        const minSize = Math.min(...groups.map((g) => g.length));
+        if (c.qualifiers > minSize) throw userError(`Pro Gruppe können höchstens ${minSize} weiterkommen.`);
+        if (G * c.qualifiers < 2) throw userError('Es müssen mindestens 2 Teilnehmer die K.-o.-Runde erreichen.');
+        groups.forEach((members, gi) => {
+          members.forEach((eid) => q('UPDATE entrants SET group_no=? WHERE id=?').run(gi + 1, eid));
+          for (const m of S.roundRobin(members)) insertFixture(id, { stage: 'group', group_no: gi + 1, round: m.round, e1: m.a, e2: m.b });
+        });
+        const ko = [];
+        for (let r = 1; r <= c.qualifiers; r++) for (let g = 1; g <= G; g++) ko.push(`G:${g}:${r}`);
+        createBracket(id, 'ko', ko);
+        if (c.consolation) {
+          // Trostrunde: alle, die in der Gruppenphase ausscheiden
+          const rest = [];
+          const maxSize = Math.max(...groups.map((g) => g.length));
+          for (let r = c.qualifiers + 1; r <= maxSize; r++) for (let g = 1; g <= G; g++) if (groups[g - 1].length >= r) rest.push(`G:${g}:${r}`);
+          if (rest.length >= 2) createBracket(id, 'consolation', rest);
         }
       }
       q(`UPDATE competitions SET status='running' WHERE id=?`).run(id);
+      for (const f of fixtureRows('WHERE f.competition_id=? ORDER BY f.id', id)) refreshReadiness(f.id);
     });
     events.emit('competition', id);
     return getCompetition(id);
@@ -158,191 +351,403 @@ function createService(db, emitter) {
     return a;
   }
 
-  function nextMatchOf(m) {
-    return q(`SELECT * FROM matches WHERE competition_id=? AND round=? AND position=?`)
-      .get(m.competition_id, m.round + 1, Math.floor(m.position / 2));
+  function insertFixture(compId, { stage, group_no = null, round, position = 0, e1 = null, e2 = null, src1 = null, src2 = null }) {
+    return Number(q(`INSERT INTO fixtures (competition_id, stage, group_no, round, position, entrant1_id, entrant2_id, src1, src2)
+                     VALUES (?,?,?,?,?,?,?,?,?)`).run(compId, stage, group_no, round, position, e1, e2, src1, src2).lastInsertRowid);
   }
 
-  /** K.-o.: Sieger in die nächste Runde eintragen. */
-  function advance(m) {
-    const next = nextMatchOf(m);
-    if (!next) return;
-    const col = m.position % 2 === 0 ? 'player1_id' : 'player2_id';
-    q(`UPDATE matches SET ${col}=? WHERE id=?`).run(m.winner_id, next.id);
-    const updated = q('SELECT * FROM matches WHERE id=?').get(next.id);
-    if (updated.player1_id && updated.player2_id && updated.status === 'waiting') {
-      q(`UPDATE matches SET status='pending' WHERE id=?`).run(next.id);
+  /** K.-o.-Baum. Slot: Zahl = Teilnehmer-ID, Text = Quelle ('L:..', 'G:..', 'BYE'). */
+  function createBracket(compId, stage, slots) {
+    const { rounds, pairs } = S.knockoutPairs(slots);
+    const slotArgs = (s, n) => (typeof s === 'number' ? { [`e${n}`]: s } : { [`src${n}`]: s });
+    let prev = pairs.map(([a, b], p) => ({
+      id: insertFixture(compId, { stage, round: 1, position: p, ...slotArgs(a, 1), ...slotArgs(b, 2) }),
+      slots: [a, b],
+    }));
+    const first = prev;
+    for (let r = 2; r <= rounds; r++) {
+      const cur = [];
+      for (let p = 0; p < prev.length / 2; p++) {
+        cur.push({ id: insertFixture(compId, { stage, round: r, position: p, src1: `W:${prev[2 * p].id}`, src2: `W:${prev[2 * p + 1].id}` }) });
+      }
+      prev = cur;
     }
-    events.emit('match', next.id);
+    return first;
   }
 
-  /** K.-o.: Sieger nach Undo wieder aus der nächsten Runde entfernen. */
-  function retract(m) {
-    const next = nextMatchOf(m);
-    if (!next) return;
-    const n = q('SELECT COUNT(*) AS n FROM visits WHERE match_id=?').get(next.id).n;
-    if (n) throw userError('Das Folgespiel hat bereits begonnen – Korrektur nicht möglich.');
-    const col = m.position % 2 === 0 ? 'player1_id' : 'player2_id';
-    q(`UPDATE matches SET ${col}=NULL, status='waiting' WHERE id=?`).run(next.id);
-    events.emit('match', next.id);
+  // =====================================================================
+  // Turnierablauf: Plätze füllen, Freilose, Weiterleitung, Rücknahme
+  // =====================================================================
+  const getFx = (id) => q('SELECT * FROM fixtures WHERE id=?').get(id);
+  const gamesOf = (fxId) => q('SELECT * FROM games WHERE fixture_id=? ORDER BY game_no').all(fxId);
+
+  /** Prüft, ob eine Begegnung spielbereit ist (beide Teilnehmer) oder ein Freilos hat. */
+  function refreshReadiness(fxId) {
+    const f = getFx(fxId);
+    if (!f || ['live', 'finished'].includes(f.status)) return;
+    const has1 = f.entrant1_id != null;
+    const has2 = f.entrant2_id != null;
+    if (has1 && has2) {
+      if (f.status === 'waiting') {
+        q(`UPDATE fixtures SET status='pending' WHERE id=?`).run(fxId);
+        createGames(getFx(fxId));
+      }
+    } else if ((has1 && f.src2 === 'BYE') || (has2 && f.src1 === 'BYE')) {
+      if (f.status !== 'bye') {
+        const w = has1 ? f.entrant1_id : f.entrant2_id;
+        q(`UPDATE fixtures SET status='bye', winner_entrant_id=? WHERE id=?`).run(w, fxId);
+        propagate(getFx(fxId));
+      }
+    }
+  }
+
+  function createGames(f) {
+    const c = getComp(f.competition_id);
+    const e1 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant1_id);
+    const e2 = q('SELECT * FROM entrants WHERE id=?').get(f.entrant2_id);
+    const legs = f.stage === 'ko' || f.stage === 'consolation' ? c.ko_legs_to_win : c.legs_to_win;
+    const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
+    if (c.mode === 'team') {
+      [...c.game_schema].forEach((t, i) => ins.run(f.id, i + 1, t === 'D' ? 'double' : 'single', null, null, null, null, 'waiting', c.start_score, legs, c.double_out));
+    } else {
+      ins.run(f.id, 1, c.mode === 'double' ? 'double' : 'single', e1.player1_id, e1.player2_id, e2.player1_id, e2.player2_id, 'pending', c.start_score, legs, c.double_out);
+    }
+  }
+
+  /** Abhängige Begegnungen (Sieger/Verlierer) mit dem Ergebnis befüllen. */
+  function propagate(f) {
+    const loser = f.winner_entrant_id == null || f.status === 'bye' ? null
+      : f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id;
+    for (const [prefix, entrant] of [['W', f.winner_entrant_id], ['L', loser]]) {
+      if (entrant == null) continue;
+      const src = `${prefix}:${f.id}`;
+      for (const d of fixtureRows('WHERE f.src1=? OR f.src2=?', src, src)) setSlot(d, d.src1 === src ? 1 : 2, entrant);
+    }
+  }
+
+  /** Ergebnis zurücknehmen: abhängige Plätze leeren. */
+  function retract(f) {
+    for (const src of [`W:${f.id}`, `L:${f.id}`]) {
+      for (const d of fixtureRows('WHERE f.src1=? OR f.src2=?', src, src)) clearSlot(d, d.src1 === src ? 1 : 2);
+    }
+  }
+
+  function setSlot(f, n, entrantId) {
+    f = getFx(f.id);
+    const cur = f[`entrant${n}_id`];
+    if (cur === entrantId) return;
+    if (cur != null) clearSlot(f, n);
+    q(`UPDATE fixtures SET entrant${n}_id=? WHERE id=?`).run(entrantId, f.id);
+    refreshReadiness(f.id);
+  }
+
+  function clearSlot(f, n) {
+    f = getFx(f.id);
+    if (f[`entrant${n}_id`] == null) return;
+    const started = q('SELECT COUNT(*) AS n FROM visits v JOIN games g ON g.id=v.game_id WHERE g.fixture_id=?').get(f.id).n;
+    if (started) throw conflict('Eine Folgebegegnung hat bereits begonnen – diese Korrektur ist nicht mehr möglich.');
+    if (f.status === 'bye' || f.status === 'finished') retract(f);
+    q('DELETE FROM games WHERE fixture_id=?').run(f.id);
+    q(`UPDATE fixtures SET entrant${n}_id=NULL, status='waiting', winner_entrant_id=NULL,
+         score1=0, score2=0, legs1=0, legs2=0, points1=0, darts1=0, points2=0, darts2=0 WHERE id=?`).run(f.id);
+    // Gegenüber hat evtl. ein Freilos (z. B. Trostrunde)
+    refreshReadiness(f.id);
+  }
+
+  /** Ergebnis einer Begegnung aus ihren Spielen berechnen. */
+  function syncFixture(fxId) {
+    const f = getFx(fxId);
+    const games = gamesOf(fxId);
+    if (!games.length) return;
+    const c = getComp(f.competition_id);
+    const sum = (k) => games.reduce((a, g) => a + g[k], 0);
+    let score1;
+    let score2;
+    let status;
+    let winner = null;
+    if (c.mode === 'team') {
+      score1 = games.filter((g) => g.status === 'finished' && g.winner_side === 0).length;
+      score2 = games.filter((g) => g.status === 'finished' && g.winner_side === 1).length;
+      const done = games.every((g) => g.status === 'finished');
+      status = done ? 'finished' : games.some((g) => g.status === 'live' || g.status === 'finished') ? 'live' : 'pending';
+      if (done) {
+        const d = score1 - score2 || (f.stage === 'league' ? 0 : sum('legs1') - sum('legs2'));
+        winner = d > 0 ? f.entrant1_id : d < 0 ? f.entrant2_id : null;
+      }
+    } else {
+      const g = games[0];
+      score1 = g.legs1;
+      score2 = g.legs2;
+      status = g.status === 'waiting' ? 'pending' : g.status;
+      if (g.status === 'finished') winner = g.winner_side === 0 ? f.entrant1_id : f.entrant2_id;
+    }
+    const wasFinished = f.status === 'finished';
+    const isFinished = status === 'finished';
+    const changedWinner = wasFinished && isFinished && f.winner_entrant_id !== winner;
+    if (wasFinished && (!isFinished || changedWinner)) retract(f);
+    q(`UPDATE fixtures SET status=?, score1=?, score2=?, legs1=?, legs2=?, points1=?, darts1=?, points2=?, darts2=?, winner_entrant_id=? WHERE id=?`)
+      .run(status, score1, score2, sum('legs1'), sum('legs2'), sum('points1'), sum('darts1'), sum('points2'), sum('darts2'), winner, fxId);
+    if (isFinished && (!wasFinished || changedWinner)) propagate(getFx(fxId));
+    if (f.stage === 'group' && (wasFinished || isFinished)) syncGroupStage(c);
+    updateCompetitionStatus(c.id);
+  }
+
+  /** Gruppenphase komplett → K.-o.-/Trostrunden-Plätze besetzen; sonst wieder leeren. */
+  function syncGroupStage(c) {
+    const groupFx = fixtureRows(`WHERE f.competition_id=? AND f.stage='group'`, c.id);
+    const complete = groupFx.length > 0 && groupFx.every((f) => f.status === 'finished');
+    const targets = fixtureRows(`WHERE f.competition_id=? AND (f.src1 LIKE 'G:%' OR f.src2 LIKE 'G:%')`, c.id);
+    let tables = null;
+    if (complete) {
+      const ents = entrantRows(c.id);
+      tables = {};
+      for (let g = 1; g <= c.groups_count; g++) {
+        tables[g] = S.standings(ents.filter((e) => e.group_no === g), groupFx.filter((f) => f.group_no === g));
+      }
+    }
+    for (const t of targets) {
+      for (const n of [1, 2]) {
+        const src = t[`src${n}`];
+        if (!src || !src.startsWith('G:')) continue;
+        const [, g, r] = src.split(':').map(Number);
+        if (complete) {
+          const row = tables[g][r - 1];
+          if (row) setSlot(t, n, row.entrantId);
+        } else {
+          clearSlot(t, n);
+        }
+      }
+    }
   }
 
   function updateCompetitionStatus(compId) {
-    if (!compId) return;
-    const open = q(`SELECT COUNT(*) AS n FROM matches WHERE competition_id=? AND status IN ('waiting','pending','live')`).get(compId).n;
+    const open = q(`SELECT COUNT(*) AS n FROM fixtures WHERE competition_id=? AND status IN ('waiting','pending','live')`).get(compId).n;
     q(`UPDATE competitions SET status=? WHERE id=? AND status<>'draft'`).run(open ? 'running' : 'finished', compId);
   }
 
-  // ---------- Matches ----------
-  function matchRows(where, ...params) {
-    return q(`SELECT m.*, p1.name AS player1_name, p1.nickname AS player1_nick, p2.name AS player2_name, p2.nickname AS player2_nick,
-                     c.name AS competition_name, c.kind AS competition_kind
-              FROM matches m
-              LEFT JOIN players p1 ON p1.id=m.player1_id
-              LEFT JOIN players p2 ON p2.id=m.player2_id
-              LEFT JOIN competitions c ON c.id=m.competition_id ${where}`).all(...params);
+  // =====================================================================
+  // Spiele
+  // =====================================================================
+  function gameRows(where, ...params) {
+    const rows = q(`SELECT g.*, b.name AS board_name,
+          pa1.name AS a1_name, pa2.name AS a2_name, pb1.name AS b1_name, pb2.name AS b2_name,
+          f.competition_id, f.stage, f.group_no, f.round, f.position, f.entrant1_id, f.entrant2_id,
+          f.score1 AS fx_score1, f.score2 AS fx_score2, f.legs1 AS fx_legs1, f.legs2 AS fx_legs2, f.status AS fx_status,
+          c.name AS competition_name, c.kind AS competition_kind, c.mode AS competition_mode,
+          e1.team_id AS team1_id, e2.team_id AS team2_id, t1.name AS team1_name, t2.name AS team2_name,
+          (SELECT MAX(round) FROM fixtures x WHERE x.competition_id=f.competition_id AND x.stage=f.stage) AS stage_rounds
+        FROM games g
+        LEFT JOIN boards b ON b.id=g.board_id
+        LEFT JOIN players pa1 ON pa1.id=g.a1 LEFT JOIN players pa2 ON pa2.id=g.a2
+        LEFT JOIN players pb1 ON pb1.id=g.b1 LEFT JOIN players pb2 ON pb2.id=g.b2
+        LEFT JOIN fixtures f ON f.id=g.fixture_id
+        LEFT JOIN competitions c ON c.id=f.competition_id
+        LEFT JOIN entrants e1 ON e1.id=f.entrant1_id LEFT JOIN teams t1 ON t1.id=e1.team_id
+        LEFT JOIN entrants e2 ON e2.id=f.entrant2_id LEFT JOIN teams t2 ON t2.id=e2.team_id
+        ${where}`).all(...params);
+    return rows.map(enrichGame);
   }
 
-  function listMatches({ status } = {}) {
-    const statuses = (status || 'pending,live').split(',').map((s) => s.trim()).filter(Boolean);
+  function enrichGame(g) {
+    const side = (x, y, xn, yn) => [x && { id: x, name: xn }, y && { id: y, name: yn }].filter(Boolean);
+    const sides = [side(g.a1, g.a2, g.a1_name, g.a2_name), side(g.b1, g.b2, g.b1_name, g.b2_name)];
+    const isTeam = g.competition_mode === 'team';
+    const need = g.kind === 'double' ? 2 : 1;
+    const lineupDone = sides[0].length === need && sides[1].length === need;
+    return {
+      ...g,
+      sides,
+      names: sides.map((s, i) => (s.length ? s.map((p) => p.name).join(' / ') : isTeam ? [g.team1_name, g.team2_name][i] : 'offen')),
+      is_team: isTeam,
+      needs_lineup: isTeam && !lineupDone,
+      label: stageLabel(g),
+    };
+  }
+
+  function stageLabel(g) {
+    if (!g.fixture_id) return 'Freies Spiel';
+    const parts = [];
+    if (g.stage === 'group') parts.push(`Gruppe ${groupLetter(g.group_no)}`, `Runde ${g.round}`);
+    else if (g.stage === 'league') parts.push(g.competition_kind === 'league' ? `Spieltag ${g.round}` : `Runde ${g.round}`);
+    else parts.push((g.stage === 'consolation' ? 'Trostrunde · ' : '') + roundName(g.round, g.stage_rounds));
+    if (g.competition_mode === 'team') parts.push(`Spiel ${g.game_no} · ${g.kind === 'double' ? 'Doppel' : 'Einzel'}`);
+    return parts.join(' · ');
+  }
+
+  function getGame(id) {
+    const g = gameRows('WHERE g.id=?', id)[0];
+    if (!g) throw notFound('Spiel');
+    const visits = q('SELECT id, leg, slot, score, darts, bust, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
+    return { ...g, visits, state: computeState(g, visits) };
+  }
+
+  /** Spiele für Scorer/Live. status: Liste, z. B. 'pending,live'. */
+  function listGames({ status, board } = {}) {
+    const statuses = String(status || 'pending,live').split(',').map((s) => s.trim()).filter(Boolean);
     const ph = statuses.map(() => '?').join(',');
-    return matchRows(`WHERE m.status IN (${ph}) ORDER BY CASE m.status WHEN 'live' THEN 0 WHEN 'pending' THEN 1 ELSE 2 END,
-                      CASE WHEN m.status='finished' THEN m.finished_at END DESC,
-                      CASE WHEN m.status='live' THEN m.started_at END,
-                      m.round, m.competition_id IS NULL, m.competition_id, m.position, m.id`, ...statuses);
-  }
-
-  function getMatch(id) {
-    const m = matchRows('WHERE m.id=?', id)[0];
-    if (!m) throw notFound('Spiel');
-    const visits = q('SELECT id, leg, slot, score, darts, bust, client_id FROM visits WHERE match_id=? ORDER BY id').all(id);
-    return { ...m, visits, state: computeState(m, visits) };
+    const params = [...statuses];
+    let extra = '';
+    if (board) { extra = ' AND g.board_id=?'; params.push(Number(board)); }
+    const rows = gameRows(`WHERE g.status IN (${ph})${extra}`, ...params);
+    const order = { live: 0, pending: 1, waiting: 1, finished: 2 };
+    return rows.sort((a, b) => order[a.status] - order[b.status]
+      || (a.status === 'finished' ? String(b.finished_at).localeCompare(String(a.finished_at)) : 0)
+      || (a.competition_id ?? 1e9) - (b.competition_id ?? 1e9)
+      || (STAGE_ORDER[a.stage] ?? 0) - (STAGE_ORDER[b.stage] ?? 0)
+      || (a.round ?? 0) - (b.round ?? 0) || (a.group_no ?? 0) - (b.group_no ?? 0)
+      || (a.position ?? 0) - (b.position ?? 0) || a.game_no - b.game_no || a.id - b.id);
   }
 
   function createFriendly(data) {
-    const p1 = Number(data.player1_id);
-    const p2 = Number(data.player2_id);
-    if (!p1 || !p2 || p1 === p2) throw userError('Bitte zwei verschiedene Spieler wählen.');
-    getPlayer(p1); getPlayer(p2);
-    const startScore = [301, 501, 701].includes(Number(data.start_score)) ? Number(data.start_score) : 501;
-    const legs = Math.min(Math.max(parseInt(data.legs_to_win, 10) || 3, 1), 21);
-    const doubleOut = data.double_out === false || data.double_out === 0 ? 0 : 1;
-    const id = Number(q(`INSERT INTO matches (player1_id, player2_id, status, start_score, legs_to_win, double_out)
-                         VALUES (?,?,'pending',?,?,?)`).run(p1, p2, startScore, legs, doubleOut).lastInsertRowid);
-    events.emit('match', id);
-    return getMatch(id);
+    const kind = data.kind === 'double' ? 'double' : 'single';
+    const n = kind === 'double' ? 2 : 1;
+    const a = (data.a || []).map(Number).slice(0, n);
+    const b = (data.b || []).map(Number).slice(0, n);
+    const all = [...a, ...b];
+    if (all.length !== 2 * n || all.some((x) => !x) || new Set(all).size !== all.length) throw userError(`Bitte ${2 * n} verschiedene Spieler wählen.`);
+    all.forEach(getPlayer);
+    const boardId = data.board_id ? Number(data.board_id) : null;
+    const id = Number(q(`INSERT INTO games (kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, board_id)
+                         VALUES (?,?,?,?,?,'pending',?,?,?,?)`).run(kind, a[0], a[1] ?? null, b[0], b[1] ?? null,
+      startScore(data.start_score), intIn(data.legs_to_win, 1, 21, 3), data.double_out === undefined || bool(data.double_out) ? 1 : 0, boardId).lastInsertRowid);
+    emitGame(id);
+    return getGame(id);
   }
 
-  function setBoard(id, board) {
-    q('UPDATE matches SET board=? WHERE id=?').run((board || '').trim() || null, id);
-    events.emit('match', id);
-    return getMatch(id);
+  /** Board zuweisen. Läuft das Spiel schon auf einem anderen Board, nur mit force. */
+  function setBoard(id, boardId, { force = false } = {}) {
+    const g = getGame(id);
+    boardId = boardId ? Number(boardId) : null;
+    if (boardId && !q('SELECT id FROM boards WHERE id=?').get(boardId)) throw notFound('Board');
+    if (!force && g.status === 'live' && g.board_id && g.board_id !== boardId) {
+      throw conflict(`Dieses Spiel läuft bereits auf ${g.board_name}.`);
+    }
+    q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
+    emitGame(id);
+    events.emit('boards');
+    return getGame(id);
   }
 
-  /** Spielstand neu berechnen und in die Match-Zeile schreiben. */
-  function syncMatch(id) {
-    const m = q('SELECT * FROM matches WHERE id=?').get(id);
-    const visits = q('SELECT * FROM visits WHERE match_id=? ORDER BY id').all(id);
-    const st = computeState(m, visits);
-    const wasFinished = m.status === 'finished';
-    const status = st.finished ? 'finished' : visits.length ? 'live' : 'pending';
-    const winnerId = st.finished ? (st.winner === 0 ? m.player1_id : m.player2_id) : null;
+  /** Aufstellung für ein Mannschaftsspiel: a/b = Spieler-IDs von Heim- und Gastmannschaft. */
+  function setLineup(id, data) {
+    const g = getGame(id);
+    if (!g.is_team) throw userError('Aufstellungen gibt es nur bei Mannschaftsspielen.');
+    if (g.visits.length) throw userError('Das Spiel hat bereits begonnen.');
+    const n = g.kind === 'double' ? 2 : 1;
+    const a = (data.a || []).map(Number).filter(Boolean);
+    const b = (data.b || []).map(Number).filter(Boolean);
+    if (a.length !== n || b.length !== n) throw userError(`Bitte ${n === 2 ? 'je zwei Spieler' : 'je einen Spieler'} pro Mannschaft wählen.`);
+    if (new Set([...a, ...b]).size !== 2 * n) throw userError('Ein Spieler kann nicht mehrfach im selben Spiel stehen.');
+    const roster = (teamId) => new Set(q('SELECT player_id FROM team_players WHERE team_id=?').all(teamId).map((r) => r.player_id));
+    const ra = roster(g.team1_id);
+    const rb = roster(g.team2_id);
+    if (!a.every((p) => ra.has(p))) throw userError(`Spieler gehört nicht zu ${g.team1_name}.`);
+    if (!b.every((p) => rb.has(p))) throw userError(`Spieler gehört nicht zu ${g.team2_name}.`);
+    tx(db, () => {
+      q(`UPDATE games SET a1=?, a2=?, b1=?, b2=?, status='pending' WHERE id=?`).run(a[0], a[1] ?? null, b[0], b[1] ?? null, id);
+      syncFixture(g.fixture_id);
+    });
+    emitGame(id);
+    return getGame(id);
+  }
+
+  /** Spielstand neu berechnen, in die Zeile schreiben und Begegnung aktualisieren. */
+  function syncGame(id) {
+    const g = q('SELECT * FROM games WHERE id=?').get(id);
+    const visits = q('SELECT * FROM visits WHERE game_id=? ORDER BY id').all(id);
+    const st = computeState(g, visits);
+    const status = st.finished ? 'finished' : visits.length ? 'live' : g.a1 && g.b1 ? 'pending' : 'waiting';
     const tot = [0, 1].map((i) => visits.filter((v) => v.slot === i)
       .reduce((a, v) => ({ points: a.points + (v.bust ? 0 : v.score), darts: a.darts + v.darts }), { points: 0, darts: 0 }));
-
-    if (wasFinished && !st.finished && m.competition_id && m.round) {
-      const c = q('SELECT format FROM competitions WHERE id=?').get(m.competition_id);
-      if (c && c.format === 'ko') retract(m);
-    }
-    q(`UPDATE matches SET status=?, legs1=?, legs2=?, winner_id=?, points1=?, darts1=?, points2=?, darts2=?,
+    q(`UPDATE games SET status=?, legs1=?, legs2=?, winner_side=?, points1=?, darts1=?, points2=?, darts2=?,
           started_at=CASE WHEN ?>0 THEN COALESCE(started_at, datetime('now')) ELSE NULL END,
           finished_at=CASE WHEN ?=1 THEN COALESCE(finished_at, datetime('now')) ELSE NULL END
-       WHERE id=?`).run(status, st.players[0].legsWon, st.players[1].legsWon, winnerId,
+       WHERE id=?`).run(status, st.players[0].legsWon, st.players[1].legsWon, st.finished ? st.winner : null,
       tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, visits.length, st.finished ? 1 : 0, id);
-
-    if (st.finished && !wasFinished && m.competition_id) {
-      const c = q('SELECT format FROM competitions WHERE id=?').get(m.competition_id);
-      if (c && c.format === 'ko') advance({ ...m, winner_id: winnerId });
-    }
-    updateCompetitionStatus(m.competition_id);
+    if (g.fixture_id) syncFixture(g.fixture_id);
   }
 
-  function conflict() {
-    const e = new Error('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
-    e.status = 409;
-    return e;
+  function emitGame(id) {
+    events.emit('game', id);
+    const g = q('SELECT f.competition_id FROM games g LEFT JOIN fixtures f ON f.id=g.fixture_id WHERE g.id=?').get(id);
+    if (g && g.competition_id) events.emit('competition', g.competition_id);
   }
 
-  /** ID der letzten Aufnahme (0 = keine) – Basis für Konflikterkennung. */
-  function lastVisitId(m) { return m.visits.length ? m.visits[m.visits.length - 1].id : 0; }
+  const lastVisitId = (g) => (g.visits.length ? g.visits[g.visits.length - 1].id : 0);
 
   /**
    * Aufnahme eintragen.
-   * input.client_id: eindeutige ID vom Gerät → doppelte Übertragung wird ignoriert.
-   * input.base: letzte Aufnahme-ID, die das Gerät kannte → sonst 409 Konflikt.
+   * client_id: eindeutige ID vom Gerät → doppelte Übertragung wird ignoriert.
+   * base: letzte Aufnahme-ID, die das Gerät kannte → sonst 409 Konflikt.
    */
   function addVisit(id, input) {
     const clientId = input.client_id ? String(input.client_id).slice(0, 64) : null;
-    if (clientId) {
-      const dup = q('SELECT id FROM visits WHERE match_id=? AND client_id=?').get(id, clientId);
-      if (dup) return getMatch(id);
-    }
+    if (clientId && q('SELECT id FROM visits WHERE game_id=? AND client_id=?').get(id, clientId)) return getGame(id);
     const result = tx(db, () => {
-      const m = getMatch(id);
-      if (m.status === 'waiting' || m.status === 'bye') throw userError('Dieses Spiel kann noch nicht gespielt werden.');
-      if (input.base != null && Number(input.base) !== lastVisitId(m)) throw conflict();
-      const v = buildVisit(m, m.state, input);
-      q('INSERT INTO visits (match_id, leg, slot, score, darts, bust, client_id) VALUES (?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, clientId);
-      syncMatch(id);
-      return getMatch(id);
+      const g = getGame(id);
+      if (g.status === 'waiting') throw userError(g.needs_lineup ? 'Bitte zuerst die Aufstellung eintragen.' : 'Dieses Spiel kann noch nicht gespielt werden.');
+      if (input.base != null && Number(input.base) !== lastVisitId(g)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
+      const v = buildVisit(g, g.state, input);
+      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, client_id) VALUES (?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, clientId);
+      syncGame(id);
+      return getGame(id);
     });
-    events.emit('match', id);
-    if (result.competition_id) events.emit('competition', result.competition_id);
+    emitGame(id);
     return result;
   }
 
   /**
-   * Letzte Aufnahme löschen.
-   * expect / expectClient: ID bzw. Geräte-ID der Aufnahme, die das Gerät löschen will.
-   * Existiert sie nicht (mehr), ist nichts zu tun (Wiederholung nach Verbindungsabbruch).
-   * Ist sie nicht die letzte Aufnahme, gibt es einen Konflikt (409).
+   * Letzte Aufnahme löschen. expect / expectClient: ID bzw. Geräte-ID der Aufnahme,
+   * die das Gerät löschen will. Existiert sie nicht (mehr), ist nichts zu tun.
    */
   function undoVisit(id, { expect, expectClient } = {}) {
     if (expectClient) {
-      const row = q('SELECT id FROM visits WHERE match_id=? AND client_id=?').get(id, String(expectClient));
-      if (!row) return getMatch(id);
+      const row = q('SELECT id FROM visits WHERE game_id=? AND client_id=?').get(id, String(expectClient));
+      if (!row) return getGame(id);
       expect = row.id;
     } else if (expect != null && expect !== '') {
-      const exists = q('SELECT id FROM visits WHERE match_id=? AND id=?').get(id, Number(expect));
-      if (!exists) return getMatch(id);
+      if (!q('SELECT id FROM visits WHERE game_id=? AND id=?').get(id, Number(expect))) return getGame(id);
     }
     const result = tx(db, () => {
-      getMatch(id);
-      const last = q('SELECT id FROM visits WHERE match_id=? ORDER BY id DESC LIMIT 1').get(id);
+      getGame(id);
+      const last = q('SELECT id FROM visits WHERE game_id=? ORDER BY id DESC LIMIT 1').get(id);
       if (!last) throw userError('Keine Aufnahme zum Rückgängigmachen.');
-      if (expect != null && expect !== '' && last.id !== Number(expect)) throw conflict();
+      if (expect != null && expect !== '' && last.id !== Number(expect)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
       q('DELETE FROM visits WHERE id=?').run(last.id);
-      syncMatch(id);
-      return getMatch(id);
+      syncGame(id);
+      return getGame(id);
     });
-    events.emit('match', id);
-    if (result.competition_id) events.emit('competition', result.competition_id);
+    emitGame(id);
     return result;
   }
 
-  function deleteMatch(id) {
-    const m = q('SELECT * FROM matches WHERE id=?').get(id);
-    if (!m) throw notFound('Spiel');
-    if (m.competition_id) throw userError('Spiele eines Wettbewerbs können nicht gelöscht werden.');
-    q('DELETE FROM matches WHERE id=?').run(id);
-    events.emit('match', id);
+  function deleteGame(id) {
+    const g = q('SELECT * FROM games WHERE id=?').get(id);
+    if (!g) throw notFound('Spiel');
+    if (g.fixture_id) throw userError('Spiele eines Wettbewerbs können nicht gelöscht werden.');
+    q('DELETE FROM games WHERE id=?').run(id);
+    events.emit('game', id);
   }
 
   return {
     listPlayers, getPlayer, savePlayer, deletePlayer,
-    listCompetitions, getCompetition, saveCompetition, setCompetitionPlayers, deleteCompetition, startCompetition,
-    listMatches, getMatch, createFriendly, setBoard, addVisit, undoVisit, deleteMatch,
+    listTeams, getTeam, saveTeam, deleteTeam,
+    listBoards, saveBoard, deleteBoard,
+    listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
+    listGames, getGame, createFriendly, setBoard, setLineup, addVisit, undoVisit, deleteGame,
   };
+}
+
+function groupLetter(n) { return String.fromCharCode(64 + n); }
+
+function roundName(round, rounds) {
+  const left = rounds - round;
+  if (left === 0) return 'Finale';
+  if (left === 1) return 'Halbfinale';
+  if (left === 2) return 'Viertelfinale';
+  if (left === 3) return 'Achtelfinale';
+  return `Runde ${round}`;
 }
 
 module.exports = { createService };

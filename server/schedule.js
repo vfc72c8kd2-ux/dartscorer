@@ -1,5 +1,5 @@
 'use strict';
-/* Erzeugung von K.-o.-Bäumen und Jeder-gegen-jeden-Spielplänen. */
+/* Reine Planungsfunktionen: Setzung, K.-o.-Paarungen, Jeder-gegen-jeden, Gruppen, Tabellen. */
 
 /** Standard-Setzreihenfolge für einen Baum der Größe n (Zweierpotenz). */
 function seedOrder(n) {
@@ -11,77 +11,93 @@ function seedOrder(n) {
   return order;
 }
 
-/**
- * K.-o.-Baum. playerIds in Setzreihenfolge (Index 0 = Nr. 1).
- * Liefert Matches mit round (1..), position (0..) und Spielern; null = Freilos.
- */
-function knockout(playerIds) {
-  if (playerIds.length < 2) throw new Error('Mindestens 2 Spieler erforderlich.');
-  let size = 1;
-  while (size < playerIds.length) size *= 2;
-  const order = seedOrder(size);
-  const rounds = Math.log2(size);
-  const matches = [];
-  for (let p = 0; p < size / 2; p++) {
-    const a = playerIds[order[2 * p] - 1] ?? null;
-    const b = playerIds[order[2 * p + 1] - 1] ?? null;
-    matches.push({ round: 1, position: p, player1: a, player2: b });
-  }
-  for (let r = 2; r <= rounds; r++) {
-    for (let p = 0; p < size / 2 ** r; p++) matches.push({ round: r, position: p, player1: null, player2: null });
-  }
-  return { rounds, matches };
+function nextPow2(n) {
+  let s = 1;
+  while (s < n) s *= 2;
+  return s;
 }
 
-/** Jeder gegen jeden (Kreismethode). doubleRound = Hin- und Rückrunde. */
-function roundRobin(playerIds, doubleRound = false) {
-  if (playerIds.length < 2) throw new Error('Mindestens 2 Spieler erforderlich.');
-  const list = [...playerIds];
+/**
+ * Erste K.-o.-Runde: slots in Setzreihenfolge (Index 0 = Nr. 1).
+ * Leere Plätze werden zu Freilosen ('BYE'). Liefert [[slotA, slotB], ...].
+ */
+function knockoutPairs(slots) {
+  const size = Math.max(2, nextPow2(slots.length));
+  const order = seedOrder(size);
+  const pairs = [];
+  for (let p = 0; p < size / 2; p++) {
+    pairs.push([slots[order[2 * p] - 1] ?? 'BYE', slots[order[2 * p + 1] - 1] ?? 'BYE']);
+  }
+  return { size, rounds: Math.log2(size), pairs };
+}
+
+/** Jeder gegen jeden (Kreismethode). Liefert [{ round, a, b }]. */
+function roundRobin(ids, doubleRound = false) {
+  const list = [...ids];
   if (list.length % 2) list.push(null);
   const n = list.length;
-  const matches = [];
+  const out = [];
   for (let r = 0; r < n - 1; r++) {
     for (let i = 0; i < n / 2; i++) {
       let a = list[i];
       let b = list[n - 1 - i];
       if (a === null || b === null) continue;
       if (r % 2 === 1 && i === 0) [a, b] = [b, a];
-      matches.push({ round: r + 1, position: i, player1: a, player2: b });
+      out.push({ round: r + 1, a, b });
     }
     list.splice(1, 0, list.pop());
   }
   if (doubleRound) {
-    const first = matches.length;
-    for (let k = 0; k < first; k++) {
-      const m = matches[k];
-      matches.push({ round: m.round + n - 1, position: m.position, player1: m.player2, player2: m.player1 });
-    }
+    const first = out.length;
+    for (let k = 0; k < first; k++) out.push({ round: out[k].round + n - 1, a: out[k].b, b: out[k].a });
   }
-  return { rounds: doubleRound ? 2 * (n - 1) : n - 1, matches };
+  return out;
 }
 
-/** Tabelle aus beendeten Matches. Punkte: Sieg 2, Niederlage 0. */
-function standings(playerRows, matches) {
-  const table = new Map(playerRows.map((p) => [p.id, {
-    playerId: p.id, name: p.name, played: 0, won: 0, lost: 0,
-    legsFor: 0, legsAgainst: 0, points: 0, pointsScored: 0, darts: 0,
+/** Schlangenförmige Verteilung auf Gruppen (Setzliste bleibt ausgewogen). */
+function snakeGroups(ids, groups) {
+  const out = Array.from({ length: groups }, () => []);
+  ids.forEach((id, i) => {
+    const row = Math.floor(i / groups);
+    const col = i % groups;
+    out[row % 2 === 0 ? col : groups - 1 - col].push(id);
+  });
+  return out;
+}
+
+/**
+ * Tabelle aus beendeten Begegnungen.
+ * Punkte: Sieg 2, Unentschieden 1. score = Spiele (Mannschaft) bzw. Legs.
+ */
+function standings(entrants, fixtures) {
+  const rows = new Map(entrants.map((e) => [e.id, {
+    entrantId: e.id, name: e.name, played: 0, won: 0, drawn: 0, lost: 0,
+    scoreFor: 0, scoreAgainst: 0, legsFor: 0, legsAgainst: 0, points: 0, pts: 0, darts: 0,
   }]));
-  for (const m of matches) {
-    if (m.status !== 'finished' || m.player1_id == null || m.player2_id == null) continue;
-    const a = table.get(m.player1_id);
-    const b = table.get(m.player2_id);
+  for (const f of fixtures) {
+    if (f.status !== 'finished') continue;
+    const a = rows.get(f.entrant1_id);
+    const b = rows.get(f.entrant2_id);
     if (!a || !b) continue;
     a.played++; b.played++;
-    a.legsFor += m.legs1; a.legsAgainst += m.legs2;
-    b.legsFor += m.legs2; b.legsAgainst += m.legs1;
-    const [w, l] = m.winner_id === m.player1_id ? [a, b] : [b, a];
-    w.won++; w.points += 2; l.lost++;
-    a.pointsScored += m.points1 || 0; a.darts += m.darts1 || 0;
-    b.pointsScored += m.points2 || 0; b.darts += m.darts2 || 0;
+    a.scoreFor += f.score1; a.scoreAgainst += f.score2; b.scoreFor += f.score2; b.scoreAgainst += f.score1;
+    a.legsFor += f.legs1; a.legsAgainst += f.legs2; b.legsFor += f.legs2; b.legsAgainst += f.legs1;
+    a.pts += f.points1; a.darts += f.darts1; b.pts += f.points2; b.darts += f.darts2;
+    if (f.winner_entrant_id == null) { a.drawn++; b.drawn++; a.points++; b.points++; }
+    else {
+      const [w, l] = f.winner_entrant_id === f.entrant1_id ? [a, b] : [b, a];
+      w.won++; w.points += 2; l.lost++;
+    }
   }
-  return [...table.values()]
-    .map((r) => ({ ...r, legDiff: r.legsFor - r.legsAgainst, average: r.darts ? Math.round((r.pointsScored / r.darts) * 300) / 100 : 0 }))
-    .sort((x, y) => y.points - x.points || y.legDiff - x.legDiff || y.legsFor - x.legsFor || y.average - x.average || x.name.localeCompare(y.name));
+  return [...rows.values()]
+    .map(({ pts, darts, ...r }) => ({
+      ...r,
+      scoreDiff: r.scoreFor - r.scoreAgainst,
+      legDiff: r.legsFor - r.legsAgainst,
+      average: darts ? Math.round((pts / darts) * 300) / 100 : 0,
+    }))
+    .sort((x, y) => y.points - x.points || y.scoreDiff - x.scoreDiff || y.legDiff - x.legDiff
+      || y.legsFor - x.legsFor || y.average - x.average || x.name.localeCompare(y.name));
 }
 
-module.exports = { seedOrder, knockout, roundRobin, standings };
+module.exports = { seedOrder, nextPow2, knockoutPairs, roundRobin, snakeGroups, standings };

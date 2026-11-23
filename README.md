@@ -5,16 +5,21 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 ## Funktionen
 
 - **Spielerverwaltung** – Spieler anlegen, bearbeiten, löschen; Statistiken (Spiele, Siege, 3-Dart-Average).
-- **Turniere** – K.-o.-System (mit Setzliste oder Auslosung, automatische Freilose) oder Jeder gegen jeden.
+- **Einzel, Doppel und Mannschaft** – Teilnehmer sind Spieler, Doppelpaare oder Mannschaften (mit Kader).
+- **Turniere** – K.-o.-System, Jeder gegen jeden oder **Gruppenphase + K.-o.**, jeweils optional mit **Trostrunde**.
+  Setzliste oder Auslosung, automatische Freilose, eigene Leg-Anzahl für Gruppen- und K.-o.-Phase.
 - **Ligen** – Spieltage nach dem Kreissystem, optional Hin- und Rückrunde, automatische Tabelle
-  (Punkte, Legs, Leg-Differenz, Average).
+  (Punkte, Spiele, Legs, Differenz, Average). **Mannschaftsligen** mit frei definierbarem Spielplan pro
+  Begegnung (z. B. `EEEEDDEEEE` = 4 Einzel, 2 Doppel, 4 Einzel) und Aufstellung pro Spiel.
+- **Mehrere Boards & Tablets** – jedes Tablet wird einem Board zugeordnet; mehrere Spiele laufen parallel.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
   Checkout-Vorschläge, Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
-- **Live-Bereich** (`/live`) – alle laufenden Spiele in Echtzeit (Server-Sent Events):
-  Rest, Legs, Average, Wurfrecht, Checkout-Weg, letzte Aufnahme, nächste Spiele und Ergebnisse.
-  Ideal für einen Beamer/TV im Vereinsheim. Auch die Verwaltung aktualisiert sich automatisch.
+- **Live-Bereich** (`/live`) – kompakte Karten für alle laufenden Spiele in Echtzeit (Server-Sent Events):
+  Board, Best of, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
+  Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
+  Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
 - **Offline-Puffer im Scorer** – bricht das WLAN weg, wird einfach weitergespielt; Eingaben werden
   auf dem Tablet gespeichert und automatisch nachgereicht, sobald die Verbindung wieder da ist.
@@ -49,13 +54,47 @@ Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000), `DB_FILE` (Stand
 3. Auf dem Tablet `/scorer` öffnen, Spiel antippen und Aufnahmen eintragen.
 4. Ergebnisse, Tabellen und Turnierbaum aktualisieren sich automatisch; `/live` zeigt alles in Echtzeit.
 
+## Boards & Tablets
+
+1. Unter **Boards** die Boards anlegen (z. B. „Board 1“ … „Board 4“).
+2. Auf jedem Tablet `/scorer` öffnen, mit einem Schreiber-Konto anmelden und einmalig auswählen,
+   **welches Board** das Tablet ist (wird auf dem Tablet gespeichert, änderbar über „Board wechseln“).
+3. Das Tablet zeigt dann
+   - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),
+   - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
+     Spiele, deren Spieler gerade auf einem anderen Board stehen, werden markiert und nach hinten sortiert,
+   - **Auf anderen Boards** – eingeklappt; ein laufendes Spiel kann nicht von einem zweiten Tablet übernommen werden.
+4. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
+   Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
+
+## Turnierformate
+
+| Format | Ablauf |
+|---|---|
+| K.-o. | Setzliste nach Standard-Setzung (1 vs. 16, 8 vs. 9 …), fehlende Plätze = Freilose für die Gesetzten |
+| K.-o. + Trostrunde | Die Verlierer der ersten Runde spielen ein eigenes K.-o.-Turnier |
+| Gruppen + K.-o. | Schlangensystem-Verteilung, jeder gegen jeden in der Gruppe; die besten *n* je Gruppe kommen weiter (Gruppensieger gegen Zweite anderer Gruppen) |
+| Gruppen + K.-o. + Trostrunde | Alle in der Gruppenphase Ausgeschiedenen spielen ein eigenes K.-o.-Turnier |
+| Jeder gegen jeden / Liga | Spieltage nach dem Kreissystem, optional Hin- und Rückrunde |
+
+- Sieger (und bei der Trostrunde auch Verlierer) rücken automatisch weiter. Die K.-o.-Runde wird befüllt,
+  sobald alle Gruppenspiele beendet sind.
+- Korrekturen (Undo) sind möglich, solange die Folgebegegnung noch nicht begonnen hat.
+- **Doppel:** Die Partner werfen abwechselnd; im nächsten Leg beginnt der andere Partner. Scorer und Live-Ansicht
+  zeigen, wer gerade dran ist.
+- **Mannschaft:** Jede Begegnung besteht aus mehreren Einzel/Doppel-Spielen. Die Aufstellung wird pro Spiel
+  am Tablet (beim Antippen) oder in der Verwaltung im **Spielbericht** eingetragen; die Spiele einer Begegnung
+  können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine
+  ungerade Anzahl Spiele pro Begegnung nötig.
+
 ## Rollen & Anmeldung
 
 | Bereich | ohne Login | Schreiber | Admin |
 |---|:-:|:-:|:-:|
 | Live-Ansicht `/live` | ✓ | ✓ | ✓ |
 | Scorer `/scorer` (Spiele eintragen, freie Spiele) | – | ✓ | ✓ |
-| Verwaltung: Spieler, Turniere, Ligen, Benutzer | – | – | ✓ |
+| Aufstellung eintragen, Spiel auf sein Board holen | – | ✓ | ✓ |
+| Verwaltung: Spieler, Mannschaften, Boards, Turniere, Ligen, Benutzer | – | – | ✓ |
 
 - Passwörter werden mit scrypt gehasht, Sitzungen per HttpOnly-Cookie (30 Tage, ideal für fest installierte Tablets).
 - Passwortänderung meldet alle Sitzungen des Benutzers ab; der letzte Admin kann nicht gelöscht/herabgestuft werden.
@@ -85,7 +124,8 @@ Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000), `DB_FILE` (Stand
 | Spiellogik| `shared/game.js` – Spielstand wird immer aus den Aufnahmen berechnet (Server **und** Tablet) |
 | Anmeldung | `server/auth.js` – Benutzer, Rollen, Sitzungen |
 | Offline   | `public/js/outbox.js` – Warteschlange, Wiederholung, Konflikterkennung |
-| Turniere  | `server/schedule.js` – K.-o.-Baum mit Standard-Setzung, Kreissystem, Tabelle |
+| Turnierablauf | `server/service.js` – Begegnungen mit Platz-Quellen (Sieger/Verlierer/Gruppenplatz/Freilos), Weiterleitung und Rücknahme |
+| Planung   | `server/schedule.js` – Setzung, K.-o.-Paarungen, Kreissystem, Gruppen, Tabellen |
 | Dart-Regeln | `shared/darts.js` – Checkout-Wege, gültige Aufnahmen (Server **und** Browser) |
 | Echtzeit  | Server-Sent Events `/api/live/stream` |
 | Frontend  | Vanilla JS ohne Build-Schritt (`public/`) |
@@ -98,20 +138,26 @@ Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 
 | Methode | Pfad | Zweck |
 |---|---|---|
-| GET/POST | `/api/players` | Spieler |
+| GET/POST | `/api/players`, `/api/teams`, `/api/boards` | Spieler, Mannschaften, Boards |
 | GET/POST | `/api/competitions` | Turniere & Ligen |
-| PUT | `/api/competitions/:id/players` | Teilnehmer setzen (`{ playerIds }`) |
+| PUT | `/api/competitions/:id/entrants` | Teilnehmer setzen (`{ entrants: [{player1_id, player2_id?} \| {team_id}] }`) |
 | POST | `/api/competitions/:id/start` | Spielplan erzeugen (`{ shuffle }`) |
-| GET | `/api/matches?status=pending,live` | Spiele für den Scorer |
-| POST | `/api/matches` | Freies Spiel anlegen |
+| GET | `/api/games?status=pending,live&board=…` | Spiele für Scorer/Boards |
+| POST | `/api/games` | Freies Spiel anlegen (`{ kind, a: [ids], b: [ids], board_id }`) |
+| PUT | `/api/games/:id/board` | Board zuweisen (`{ board_id }`) |
+| PUT | `/api/games/:id/lineup` | Aufstellung (`{ a: [ids], b: [ids] }`) |
 | POST | `/api/auth/login`, `/api/auth/logout` | Anmelden / Abmelden |
 | GET/POST/PUT/DELETE | `/api/users` | Benutzerverwaltung (Admin) |
-| POST | `/api/matches/:id/visits` | Aufnahme eintragen (`{ score, darts?, client_id?, base? }`) |
-| DELETE | `/api/matches/:id/visits/last?expect_client=…` | Letzte Aufnahme rückgängig |
+| POST | `/api/games/:id/visits` | Aufnahme eintragen (`{ score, darts?, client_id?, base? }`) |
+| DELETE | `/api/games/:id/visits/last?expect_client=…` | Letzte Aufnahme rückgängig |
 | GET | `/api/live/stream` | Live-Ereignisse (SSE) |
+
+## Update von Version 1
+
+Beim ersten Start wird die Datenbank automatisch umgestellt. Spieler, Benutzer und Anmeldungen bleiben erhalten;
+Turniere und Spiele aus Version 1 werden als `legacy_*`-Tabellen archiviert und nicht mehr angezeigt.
 
 ## Mögliche nächste Schritte
 
-- Gruppenphase + K.-o., Doppel/Teams, Mannschafts-Ligaspiele
 - Einzelwurf-Eingabe (Dart für Dart) und Cricket
 - Export (PDF/CSV), Spielerprofile mit Verlauf
