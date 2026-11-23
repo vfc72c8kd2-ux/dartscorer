@@ -421,6 +421,8 @@ function createService(db, emitter) {
   //   Gruppe:  freier Spieler derselben Gruppe, sonst freier Turnierteilnehmer
   //   K.-o.:   Runde 1 freie Spieler; ab Runde 2 die Verlierer der Vorrunde in der
   //            Reihenfolge, in der sie frei wurden (jeder höchstens ein Spiel, Rest ist frei)
+  //   Gruppen + K.-o.: in der Gruppe Ausgeschiedene schreiben mindestens ein K.-o.-Spiel
+  //            (vor den K.-o.-Verlierern, Reihenfolge = Ende ihrer Gruppe)
   //   Liga:    Teilnehmer des Wettbewerbs; Mannschaft: Kader der beiden Mannschaften
   //   Fair:    innerhalb einer Stufe gewinnt, wer bisher am wenigsten geschrieben hat
   //   Frei:    spielt oder schreibt gerade kein laufendes Spiel
@@ -451,26 +453,59 @@ function createService(db, emitter) {
     if (f.stage === 'group') {
       return [ents.filter((e) => e.group_no === f.group_no).flatMap(entrantPlayers), all];
     }
-    if ((f.stage === 'ko' || f.stage === 'consolation') && f.round > 1) {
+    const byId = new Map(ents.map((e) => [e.id, e]));
+    const isKo = f.stage === 'ko' || f.stage === 'consolation';
+    // Gruppen + K.-o.: In der Gruppe Ausgeschiedene müssen mindestens ein K.-o.-Spiel schreiben,
+    // in der Reihenfolge, in der sie mit ihrer Gruppe fertig waren.
+    let groupOwing = [];
+    let groupOut = new Set();
+    if (c.format === 'groups_ko' && f.stage === 'ko') {
+      const out = groupEliminated(c, ents);
+      groupOut = new Set(out);
+      const wrote = new Set(q(`SELECT g.marker_id FROM games g JOIN fixtures x ON x.id=g.fixture_id
+        WHERE x.competition_id=? AND x.stage='ko' AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, g.id).map((r) => r.marker_id));
+      groupOwing = out.filter((p) => !wrote.has(p));
+    }
+    if (isKo && f.round > 1) {
       // Verlierer der Vorrunde in der Reihenfolge, in der sie frei geworden sind
       const prev = q(`SELECT x.*, (SELECT MAX(v.id) FROM visits v JOIN games g2 ON g2.id=v.game_id WHERE g2.fixture_id=x.id) AS done_at
         FROM fixtures x WHERE x.competition_id=? AND x.stage=? AND x.round=? AND x.status='finished'
         ORDER BY done_at, x.id`).all(c.id, f.stage, f.round - 1);
-      const byId = new Map(ents.map((e) => [e.id, e]));
       // Wer in dieser Runde schon schreibt, hat seine Pflicht erfüllt
       const writing = new Set(q(`SELECT g.marker_id FROM games g JOIN fixtures x ON x.id=g.fixture_id
         WHERE x.competition_id=? AND x.stage=? AND x.round=? AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, f.stage, f.round, g.id).map((r) => r.marker_id));
-      const losers = (list) => list.map(loserOf).filter(Boolean).flatMap((eid) => entrantPlayers(byId.get(eid))).filter((p) => !writing.has(p));
+      const losers = prev.map(loserOf).filter(Boolean).flatMap((eid) => entrantPlayers(byId.get(eid))).filter((p) => !writing.has(p));
       const stillIn = new Set(ents.flatMap(entrantPlayers));
-      for (const x of fixtureRows(`WHERE f.competition_id=? AND f.stage IN ('ko','consolation','group') AND f.status='finished'`, c.id)) {
+      groupOut.forEach((p) => stillIn.delete(p));
+      for (const x of fixtureRows(`WHERE f.competition_id=? AND f.stage IN ('ko','consolation') AND f.status='finished'`, c.id)) {
         const l = loserOf(x);
-        if (l && x.stage !== 'group') entrantPlayers(byId.get(l)).forEach((p) => stillIn.delete(p));
+        if (l) entrantPlayers(byId.get(l)).forEach((p) => stillIn.delete(p));
       }
-      const firstFree = losers(prev);
+      const firstFree = [...groupOwing, ...losers];
       firstFree.ordered = true;
       return [firstFree, [...stillIn], all];
     }
+    if (groupOwing.length) {
+      groupOwing.ordered = true;
+      return [groupOwing, all];
+    }
     return [all];
+  }
+
+  /** In der Gruppenphase Ausgeschiedene, sortiert nach dem Ende ihres letzten Gruppenspiels. */
+  function groupEliminated(c, ents) {
+    const groupFx = q(`SELECT x.*, (SELECT MAX(v.id) FROM visits v JOIN games g2 ON g2.id=v.game_id WHERE g2.fixture_id=x.id) AS done_at
+      FROM fixtures x WHERE x.competition_id=? AND x.stage='group'`).all(c.id);
+    if (!groupFx.length || groupFx.some((x) => x.status !== 'finished')) return [];
+    const lastDone = (eid) => Math.max(0, ...groupFx.filter((x) => x.entrant1_id === eid || x.entrant2_id === eid).map((x) => x.done_at || 0));
+    const named = entrantRows(c.id); // gleiche Tabelle wie beim Befüllen der K.-o.-Runde
+    const out = [];
+    for (let gno = 1; gno <= c.groups_count; gno++) {
+      const table = S.standings(named.filter((e) => e.group_no === gno), groupFx.filter((x) => x.group_no === gno));
+      out.push(...table.slice(c.qualifiers).map((r) => r.entrantId));
+    }
+    const byId = new Map(ents.map((e) => [e.id, e]));
+    return out.sort((a, b) => lastDone(a) - lastDone(b)).flatMap((eid) => entrantPlayers(byId.get(eid)));
   }
 
   function markerCounts(compId, exceptGameId) {

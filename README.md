@@ -98,6 +98,7 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Gruppenphase | ein freier Spieler **derselben Gruppe**; spielt die ganze Gruppe gerade, ein anderer freier Turnierteilnehmer |
 | K.-o., 1. Runde | freie Spieler (z. B. mit Freilos oder deren Spiel noch nicht läuft) |
 | K.-o., ab 2. Runde | die **Verlierer der Vorrunde** in der Reihenfolge, in der sie frei geworden sind (wer zuerst ausscheidet, schreibt zuerst), jeder höchstens ein Spiel. Sind alle Spiele der Runde besetzt, haben die übrigen Verlierer frei. Reichen die Verlierer nicht, schreiben noch aktive Spieler |
+| Gruppen + K.-o. | Wer in der Gruppenphase ausscheidet, muss **mindestens ein K.-o.-Spiel** schreiben – in der Reihenfolge, in der die Spieler mit ihrer Gruppe fertig wurden. Sie sind vor den K.-o.-Verlierern dran; reicht die erste K.-o.-Runde nicht für alle, geht die Pflicht in die nächste Runde über |
 | Trostrunde | wie K.-o. |
 | Liga (Einzel/Doppel) | Teilnehmer der Liga |
 | Mannschaft | Spieler aus den Kadern der beiden Mannschaften |

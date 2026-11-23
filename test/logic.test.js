@@ -303,3 +303,27 @@ test('Schreiber: K.-o. – die zuerst ausgeschiedenen Verlierer schreiben', () =
   // Nur zwei Halbfinals: die beiden zuerst Ausgeschiedenen schreiben, die anderen sind frei
   assert.deepStrictEqual(new Set(markers), new Set(loserIds.slice(0, 2)));
 });
+
+test('Schreiber: in der Gruppe Ausgeschiedene schreiben zuerst ein K.-o.-Spiel', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 12 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'GK', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  // Gruppe B zuerst fertig spielen, dann Gruppe A
+  const order = [2, 1].flatMap((gno) => comp.fixtures.filter((f) => f.stage === 'group' && f.group_no === gno));
+  order.forEach((f) => win(svc, f.games[0].id, 0));
+  comp = svc.getCompetition(c.id);
+  const out = (gno) => comp.groups[gno - 1].standings.slice(2).map((r) => comp.entrants.find((e) => e.id === r.entrantId).player1_id);
+  const outB = out(2);
+  const outA = out(1);
+  // 4 Qualifikanten → 2 Halbfinals: die beiden zuerst Ausgeschiedenen (Gruppe B) schreiben
+  const sf = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1).map((f) => f.games[0]);
+  assert.strictEqual(sf.length, 2);
+  sf.forEach((g) => assert.ok(outB.includes(g.marker_id), 'Ausgeschiedener aus Gruppe B schreibt'));
+  // Halbfinals spielen → im Finale haben die restlichen Gruppen-Ausgeschiedenen Vorrang vor den Halbfinal-Verlierern
+  sf.forEach((g) => win(svc, g.id, 0));
+  const fin = svc.getCompetition(c.id).fixtures.find((f) => f.stage === 'ko' && f.round === 2).games[0];
+  const owing = [...outB, ...outA].filter((p) => !sf.some((g) => g.marker_id === p));
+  assert.ok(owing.includes(fin.marker_id), 'Finale wird von einem noch verpflichteten Gruppen-Ausgeschiedenen geschrieben');
+});
