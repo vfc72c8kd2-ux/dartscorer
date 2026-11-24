@@ -40,7 +40,7 @@ async function userMenu(container) {
     const { user } = await api('GET', '/api/auth/me');
     if (!user) return;
     container.replaceChildren(
-      h('span.muted', { style: 'font-size:.85rem' }, `${user.username} · ${ROLE_LABEL[user.role]}`),
+      h('span.muted', { style: 'font-size:.85rem' }, `${user.username} (${ROLE_LABEL[user.role]})`),
       h('button.small', { onclick: logout }, 'Abmelden'));
   } catch { /* offline */ }
 }
@@ -75,7 +75,7 @@ function toast(msg, ok = false) {
   setTimeout(() => t.remove(), 2600);
 }
 
-const STATUS_LABEL = { waiting: 'wartet', pending: 'offen', live: 'LIVE', finished: 'beendet', bye: 'Freilos' };
+const STATUS_LABEL = { waiting: 'wartet', pending: 'offen', live: 'live', finished: 'beendet', bye: 'Freilos' };
 function statusBadge(status) {
   return h('span.badge.' + status, STATUS_LABEL[status] || status);
 }
@@ -90,7 +90,7 @@ function lineupForm(game, teams, onSaved, onCancel) {
   const a = Array.from({ length: n }, (_, i) => sel(game.team1_id, game.sides[0][i]?.id));
   const b = Array.from({ length: n }, (_, i) => sel(game.team2_id, game.sides[1][i]?.id));
   const form = h('form',
-    h('h2', `Aufstellung · Spiel ${game.game_no} (${game.kind === 'double' ? 'Doppel' : 'Einzel'})`),
+    h('h2', `Aufstellung für Spiel ${game.game_no} (${game.kind === 'double' ? 'Doppel' : 'Einzel'})`),
     h('div.fields',
       h('div.field', h('label', game.team1_name), a),
       h('div.field', h('label', game.team2_name), b)),

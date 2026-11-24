@@ -3,22 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Anmelden – Dart Manager</title>
+  <meta name="description" content="Anmeldung für Verwaltung und Tablet-Scorer des Dart Managers.">
+  <title>Anmelden beim Dart Manager</title>
   <link rel="stylesheet" href="/css/style.css">
-  <style>
-    body { min-height: 100dvh; display: grid; place-items: center; padding: 1rem; }
-    .login { width: min(400px, 100%); }
-    .login .brand { margin-bottom: 1.2rem; font-size: 1.3rem; }
-    .login button { width: 100%; padding: .8rem; font-size: 1.05rem; margin-top: .4rem; }
-    .login .links { margin-top: 1.2rem; text-align: center; font-size: .9rem; }
-    .notice { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: .6rem .8rem; font-size: .9rem; margin-bottom: 1rem; }
-  </style>
 </head>
-<body>
+<body class="login-page admin">
   <div class="login card" id="box">
     <div class="brand">Dart Manager</div>
     <div id="content"></div>
-    <div class="links"><a href="/live">Zur Live-Ansicht →</a></div>
+    <div class="links"><a href="/live">Live-Ansicht öffnen</a></div>
   </div>
   <script src="/js/common.js"></script>
   <script>

@@ -15,7 +15,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Mehrere Boards & Tablets** – jedes Tablet wird einem Board zugeordnet; mehrere Spiele laufen parallel.
 - **Feste Schreiber** – jedes Turnierspiel bekommt automatisch und fair verteilt einen Schreiber aus den Teilnehmern.
 - **Ausbullen ab 30/45/60/… Darts** – haben beide Spieler im Leg die Grenze erreicht, fragt das Tablet, wer den
-  Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „AUSBULLEN“ und danach „BULL“.
+  Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „Ausbullen“ und danach „Bull“.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
   Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
@@ -31,11 +31,11 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
   Checkout-Dialog „🎯 Mit Bull gecheckt?“ bzw. nach dem Checken per Halten ein kurzer Knopf am Tablet.
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
-  (mit Schreiber) als orange Kästen „NÄCHSTES SPIEL“, damit die Spieler sehen, dass sie ans Board müssen.
+  (mit Schreiber) als orange Kästen „Nächstes Spiel“, damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
   Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht (grüner Rahmen), Anwurf im Leg (weißer Punkt), Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
-  Nach einem Checkout steht auf der Kachel 5 Sekunden lang **CHECK** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
+  Nach einem Checkout steht auf der Kachel 5 Sekunden lang **Check** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
 - **Offline-Puffer im Scorer** – bricht das WLAN weg, wird einfach weitergespielt; Eingaben werden
@@ -98,10 +98,10 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 7. Am Fernseher `http://192.168.1.10/tv` öffnen (**Fernseher-Startseite**, mit der Maus bedienbar): großer Knopf
    **„Turnier-Live“** (unser TV-Modus) oder **„Ligaspiel (3K Live)“**. Der Link für die Ligaspiele wird in der Verwaltung
    unter **Boards → Fernseher** eingetragen (z. B. die Vereins- oder Ligaseite bei live.3k-darts.com). Die gewählte Ansicht
-   füllt den Bildschirm; **„☰ Auswahl“** unten links führt zurück. Die 3K-Seite lässt sich dort mit **− / +** vergrößern
+   füllt den Bildschirm; **„Auswahl“** unten links führt zurück. Die 3K-Seite lässt sich dort mit **− / +** vergrößern
    (Standard 225 %: zwei Boards füllen einen Full-HD-Fernseher; der Wert bleibt auf dem Gerät gespeichert). Der TV-Modus allein geht weiterhin über `/live?tv`.
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2, 6 als 2 × 3 …
-   Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „NÄCHSTES SPIEL – Bitte an Board …“.
+   Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „Nächstes Spiel“ mit „Bitte an Board …“.
    Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigt der grüne Rahmen.
    Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen
    zweiten Raspberry Pi am Fernseher.
@@ -180,7 +180,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
    bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen; startet ein anderes Tablet
    die Begegnung zuerst, springt die Anzeige automatisch weiter. Vor dem ersten Wurf zeigt das Spiel einen deutlichen
-   Balken „🎯 Anwurf: …“ mit „⇄ Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
+   Balken „Anwurf: …“ mit „Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
 4. Die Liste (über „Andere Partie wählen“) zeigt
    - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),
    - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
@@ -188,12 +188,12 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    - **Auf anderen Boards** – eingeklappt; ein laufendes Spiel kann nicht von einem zweiten Tablet übernommen werden.
 5. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
-6. **Eingabeart:** Oben im Spiel wechselt der Knopf **„Σ Gesamt“ / „🎯 Einzeln“** zwischen der Eingabe der ganzen
+6. **Eingabeart:** Oben im Spiel wechselt der Knopf **„Eingabe: Gesamt“ / „Eingabe: Einzeln“** zwischen der Eingabe der ganzen
    Aufnahme und **jedem Pfeil einzeln** (für alle, die nicht im Kopf zusammenrechnen möchten). Einzeln: bei Bedarf
    **Double** oder **Triple** antippen, dann die Zahl; dazu 25, Bull und 0 (daneben). Das Tablet rechnet Summe und Rest
    selbst und trägt die Aufnahme nach dem 3. Pfeil, beim Checkout oder beim Überwerfen automatisch ein
    (⌫ löscht den letzten Pfeil, OK trägt früher ein – fehlende Pfeile zählen 0). Die Wahl bleibt auf dem Tablet gespeichert.
-7. **Partie abbrechen:** Im Spiel oben rechts **„✕ Abbrechen“** (mit Sicherheitsabfrage, nur mit Verbindung zum Server).
+7. **Partie abbrechen:** Im Spiel oben rechts **„Abbrechen“** (mit Sicherheitsabfrage, nur mit Verbindung zum Server).
    Ein **freies Spiel** wird gelöscht. Ein **Turnier-/Ligaspiel** verliert alle Würfe, das Board wird frei und das Spiel
    ist wieder offen – es kann später neu gestartet werden. Beendete Spiele lassen sich nicht abbrechen
    (dafür „Letzte Aufnahme korrigieren“).
@@ -227,7 +227,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   sobald alle Gruppenspiele beendet sind.
 - Korrekturen (Undo) sind möglich, solange die Folgebegegnung noch nicht begonnen hat.
 - **Ergebnis von Hand eintragen** (Admin): Muss ein Spieler weg oder fällt ein Spiel aus, beim Spiel
-  **„✍ Ergebnis eintragen“** antippen und die Legs eintragen (Knöpfe „… gewinnt“ füllen das aus; bei Mannschaften im
+  **„Ergebnis eintragen“** antippen und die Legs eintragen (Knöpfe „… gewinnt“ füllen das aus; bei Mannschaften im
   Spielbericht). Der Sieger kommt weiter wie bei einem gespielten Spiel; bereits geworfene Aufnahmen bleiben für die
   Statistik erhalten. Am Tablet erscheint das Spiel als beendet. „Ergebnis ändern“ → „Ergebnis löschen“ nimmt es zurück
   (solange die Folgebegegnung noch nicht begonnen hat).

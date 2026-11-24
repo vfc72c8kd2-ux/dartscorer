@@ -42,8 +42,8 @@ const ZOOM_DEFAULT = 2.25;
 let zoom = (() => { try { const z = Number(localStorage.getItem(ZOOM_KEY)); return ZOOMS.includes(z) ? z : ZOOM_DEFAULT; } catch { return ZOOM_DEFAULT; } })();
 function applyZoom(frame, label) {
   // Die Seite wird für einen kleineren Bildschirm aufgebaut und dann vergrößert (wie Zoomen im Browser)
-  frame.style.width = `${100 / zoom}vw`;
-  frame.style.height = `${100 / zoom}vh`;
+  frame.style.width = `${100 / zoom}%`;
+  frame.style.height = `${100 / zoom}%`;
   frame.style.transform = `scale(${zoom})`;
   label.textContent = `${Math.round(zoom * 100)} %`;
 }
@@ -51,23 +51,21 @@ function applyZoom(frame, label) {
 function menu() {
   const ext = !!settings.extern_url;
   root.replaceChildren(h('div.tv-menu',
-    h('h1', '🎯 Dart Live'),
+    h('h1', 'Dart Live'),
     h('p.muted', 'Was soll der Fernseher zeigen?'),
     h('div.tv-choices',
       h('button.tv-choice', { onclick: () => choose('turnier') },
-        h('span.tv-icon', '🏆'),
         h('b', 'Turnier-Live'),
         h('small', 'Laufende Spiele und nächste Begegnungen an unseren Boards')),
       h('button.tv-choice' + (ext ? '' : '.off'), { onclick: () => (ext ? choose('liga') : null), disabled: !ext },
-        h('span.tv-icon', '📺'),
         h('b', settings.extern_label || 'Ligaspiel (3K Live)'),
-        h('small', ext ? 'Ligaspiele über die externe Live-Ansicht' : 'Noch kein Link eingetragen – in der Verwaltung unter Boards → Fernseher'))),
-    h('p.muted.tv-hint', 'Zurück zu dieser Auswahl: Knopf „☰ Auswahl“ unten links.')));
+        h('small', ext ? 'Ligaspiele über die externe Live-Ansicht' : 'Noch kein Link eingetragen. In der Verwaltung unter Boards, Abschnitt Fernseher'))),
+    h('p.muted.tv-hint', 'Zurück zu dieser Auswahl: Knopf „Auswahl“ unten links.')));
 }
 
 function show(src, { zoomable = false } = {}) {
   const frame = h('iframe.tv-frame', { src, allow: 'fullscreen; autoplay', referrerpolicy: 'no-referrer' });
-  const back = h('button.tv-back', { title: 'Zurück zur Auswahl', onclick: () => { location.hash = ''; } }, '☰ Auswahl');
+  const back = h('button.tv-back', { title: 'Zurück zur Auswahl', onclick: () => { location.hash = ''; } }, 'Auswahl');
   if (!zoomable) { root.replaceChildren(frame, back); return; }
   const label = h('span.tv-zoom-val');
   const step = (d) => {

@@ -860,9 +860,9 @@ function createService(db, emitter) {
     const parts = [];
     if (g.stage === 'group') parts.push(`Gruppe ${groupLetter(g.group_no)}`, `Runde ${g.round}`);
     else if (g.stage === 'league') parts.push(g.competition_kind === 'league' ? `Spieltag ${g.round}` : `Runde ${g.round}`);
-    else parts.push((g.stage === 'consolation' ? 'Trostrunde · ' : '') + roundName(g.round, g.stage_rounds));
-    if (g.competition_mode === 'team') parts.push(`Spiel ${g.game_no} · ${g.kind === 'double' ? 'Doppel' : 'Einzel'}`);
-    return parts.join(' · ');
+    else parts.push((g.stage === 'consolation' ? 'Trostrunde, ' : '') + roundName(g.round, g.stage_rounds));
+    if (g.competition_mode === 'team') parts.push(`Spiel ${g.game_no}, ${g.kind === 'double' ? 'Doppel' : 'Einzel'}`);
+    return parts.join(', ');
   }
 
   function getGame(id) {

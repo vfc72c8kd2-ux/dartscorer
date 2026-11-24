@@ -136,10 +136,10 @@ Gilt für **Android-Tablets mit Chrome**.
 
 ## 6. Fernseher bedienen (nur mit der Maus)
 
-- **Turnier-Live** – unsere Live-Ansicht: laufende Spiele und „NÄCHSTES SPIEL“ an den Boards.
+- **Turnier-Live** – unsere Live-Ansicht: laufende Spiele und „Nächstes Spiel“ an den Boards.
 - **Ligaspiel (3K Live)** – die eingetragene 3K-Seite. Unten links mit **−** / **+** vergrößern
   (Standard 225 % = zwei Boards füllen den Fernseher).
-- **☰ Auswahl** unten links → zurück zur Auswahl.
+- **Auswahl** unten links → zurück zur Auswahl.
 - Den Mauszeiger einfach liegen lassen – er verschwindet nach ein paar Sekunden.
 
 ---
@@ -155,7 +155,7 @@ Gilt für **Android-Tablets mit Chrome**.
    **Start** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
-**Ergebnis von Hand** (z. B. jemand muss weg): Verwaltung → Turnier → beim Spiel **„✍ Ergebnis eintragen“**.
+**Ergebnis von Hand** (z. B. jemand muss weg): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 
 **Statistiken** für alle: `http://<Pi-Adresse>/turnier` (auch ohne Anmeldung, z. B. am Handy).
 
@@ -168,10 +168,10 @@ Gilt für **Android-Tablets mit Chrome**.
 | Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
-| Fehler korrigieren | **↶ Undo** nimmt die letzte Aufnahme zurück |
-| Anwurf tauschen | vor dem ersten Wurf: **⇄ Anwurf tauschen** oder auf den anderen Spieler tippen |
-| Jeden Pfeil einzeln | oben **Σ Gesamt** antippen → wird zu **🎯 Einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
-| Partie abbrechen | oben **✕ Abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
+| Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
+| Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
+| Jeden Pfeil einzeln | oben **Eingabe: Gesamt** antippen, dann steht dort **Eingabe: Einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
+| Partie abbrechen | oben **Abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
 
 Fällt das **WLAN kurz aus**, einfach weiterspielen: Die Eingaben werden gespeichert und automatisch
@@ -186,7 +186,7 @@ Bitte notieren (am besten mit Foto), was auffällt:
 - [ ] **Schreiber:** Schreibt immer jemand aus der eigenen Gruppe? Ist niemand doppelt eingeteilt?
 - [ ] **Fernseher:** Alles gut lesbar? Wird ein Name abgeschnitten (z. B. das „g“)?
 - [ ] **Nächstes Spiel:** Zeigen Tablet und Fernseher dasselbe?
-- [ ] **Eingabe „🎯 Einzeln“** einmal ausprobieren – verständlich?
+- [ ] **Eingabe „Einzeln“** einmal ausprobieren – verständlich?
 - [ ] **WLAN-Test:** Am Tablet kurz WLAN aus, zwei Aufnahmen eingeben, WLAN wieder an → kommen sie an?
 - [ ] **Dauer:** Wann gestartet, wann fertig? Wie lange pro Spiel?
 - [ ] **Neustart-Test** (am Ende): Pi kurz vom Strom → startet der Fernseher von selbst wieder? Sind alle Daten noch da?

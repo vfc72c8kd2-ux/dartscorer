@@ -99,14 +99,15 @@ async function viewDashboard() {
   const running = comps.filter((c) => c.status === 'running');
   return h('div.stack',
     h('h1', 'Übersicht'),
-    h('div.grid',
+    // Kennzahlen wie im Vereinsheft: große Zahlen, durch feine Linien getrennt
+    h('div.figures',
       statCard('Spieler', players.length, '#/players'),
       statCard('Laufende Wettbewerbe', running.length, '#/competitions'),
       statCard('Spiele live', live.live.length, '/live'),
       statCard('Boards', boards.length, '#/boards'),
     ),
     h('div.card',
-      h('div.row.spread', h('h2', 'Boards'), h('a', { href: '#/boards' }, 'Spielaufruf →')),
+      h('div.row.spread', h('h2', 'Boards'), h('a', { href: '#/boards' }, 'Zum Spielaufruf')),
       boards.length ? boardStatusGrid(boards) : h('p.muted', 'Noch keine Boards angelegt. ', h('a', { href: '#/boards' }, 'Boards anlegen')),
     ),
     h('div.card',
@@ -121,14 +122,14 @@ async function viewDashboard() {
 }
 
 function statCard(label, value, href) {
-  return h('a.card', { href }, h('div.muted', label), h('div', { style: 'font-size:2rem;font-weight:800' }, value));
+  return h('a.figure', { href }, h('span.figure-value', value), h('span.figure-label', label));
 }
 
 function boardStatusGrid(boards) {
   return h('div.board-grid', boards.map((b) => h('div.board-card' + (b.live ? '.busy' : ''),
     h('div.row.spread', h('strong', b.name), b.live ? statusBadge('live') : h('span.badge.finished', 'frei')),
     b.live
-      ? h('div', h('div', `${b.live.names[0]} vs ${b.live.names[1]}`), h('div.muted', { style: 'font-size:.8rem' }, `Legs ${b.live.legs1}:${b.live.legs2} · ${b.live.competition_name || 'Freies Spiel'}`))
+      ? h('div', h('div', `${b.live.names[0]} vs ${b.live.names[1]}`), h('div.muted', { style: 'font-size:.8rem' }, `Legs ${b.live.legs1}:${b.live.legs2}, ${b.live.competition_name || 'Freies Spiel'}`))
       : h('div.muted', { style: 'font-size:.85rem' }, 'kein laufendes Spiel'),
     b.queue.length > 0 && h('div.muted', { style: 'font-size:.8rem;margin-top:.25rem' },
       `Als Nächstes: ${b.queue[0].names.join(' vs ')}${b.queue.length > 1 ? ` (+${b.queue.length - 1})` : ''}`),
@@ -250,10 +251,10 @@ function tvCard(tv) {
     } catch (e) { toast(e.message); }
   };
   return h('div.card',
-    h('div.row.spread', h('h2', { style: 'margin:0' }, 'Fernseher'), h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen ↗')),
+    h('div.row.spread', h('h2', { style: 'margin:0' }, 'Fernseher'), h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen')),
     h('p.muted', 'Am Fernseher ', h('strong', '/tv'), ' öffnen: Dort wählt man mit der Maus zwischen unserer Turnier-Live-Ansicht und den ',
       'Ligaspielen. Für Ligaspiele hier den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
-      '(live.3k-darts.com → euren Verein/eure Liga auswählen → Adresse aus der Adresszeile kopieren).'),
+      '(auf live.3k-darts.com euren Verein oder eure Liga öffnen und die Adresse aus der Adresszeile kopieren).'),
     h('div.grid', { style: 'grid-template-columns:2fr 1fr;gap:.6rem;align-items:end' },
       h('label', 'Link für Ligaspiele', url),
       h('label', 'Name auf dem Knopf', label)),
@@ -283,7 +284,7 @@ async function viewBoards() {
           return h('tr',
             h('td', h('strong', `${g.names[0]} vs ${g.names[1]}`), b && h('span.badge', { style: 'margin-left:.4rem' }, 'Spieler im Spiel'),
               g.needs_lineup && h('span.badge.pending', { style: 'margin-left:.4rem' }, 'Aufstellung fehlt')),
-            h('td.muted', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+            h('td.muted', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
             h('td', g.fixture_id ? markerSelect(g, players) : h('span.muted', '–')),
             h('td', boardSelect(g, boards)));
         })),
@@ -359,7 +360,7 @@ function competitionTable(comps) {
     h('thead', h('tr', h('th', 'Name'), h('th', 'Art'), h('th', 'Modus'), h('th', 'Datum'), h('th.r', 'Teilnehmer'), h('th.r', 'Fortschritt'), h('th', 'Status'))),
     h('tbody', comps.map((c) => h('tr',
       h('td', h('a', { href: `#/competitions/${c.id}` }, h('strong', c.name))),
-      h('td', `${KIND[c.kind]} · ${MODE[c.mode]}`), h('td', FORMAT[c.format]),
+      h('td', `${KIND[c.kind]}, ${MODE[c.mode]}`), h('td', FORMAT[c.format]),
       h('td', fmtDate(c.date) || '–'), h('td.r.num', c.entrant_count),
       h('td.r.num', c.fixture_count ? `${c.finished_count}/${c.fixture_count}` : '–'),
       h('td', cBadge(c.status)),
@@ -482,9 +483,9 @@ async function viewCompetition(id) {
   const header = h('div.card',
     h('div.row.spread',
       h('div',
-        h('div.muted', [KIND[c.kind], fmtDate(c.date), c.location].filter(Boolean).join(' · ')),
+        h('div.muted', [KIND[c.kind], fmtDate(c.date), c.location].filter(Boolean).join(', ')),
         h('h1', { style: 'margin:.2rem 0' }, c.name),
-        h('div.muted', settings.join(' · ')),
+        h('div.muted', settings.join(', ')),
       ),
       h('div.row', { style: 'gap:.5rem' },
         cBadge(c.status),
@@ -492,7 +493,7 @@ async function viewCompetition(id) {
         h('button.small.danger', { onclick: () => deleteCompetition(c) }, 'Löschen')),
     ),
   );
-  if (c.status === 'draft') return h('div.stack', h('a', { href: '#/competitions' }, '← Zurück'), header, await entrantsEditor(c));
+  if (c.status === 'draft') return h('div.stack', h('a', { href: '#/competitions' }, 'Zurück zur Liste'), header, await entrantsEditor(c));
 
   const ctx = { c, boards };
   const body = [];
@@ -502,7 +503,7 @@ async function viewCompetition(id) {
   };
   if (c.status === 'finished') {
     const champ = c.format === 'roundrobin' ? c.standings[0]?.name : champion('ko');
-    if (champ) body.push(h('div.card', { style: 'border-color:var(--accent)' }, h('h2', { style: 'margin:0' }, `🏆 Sieger: ${champ}`)));
+    if (champ) body.push(h('div.card.champ', h('h2', { style: 'margin:0' }, `Sieger: ${champ}`)));
   }
   if (c.format === 'roundrobin') {
     body.push(h('div.card', h('h2', 'Tabelle'), standingsTable(c.standings, c)));
@@ -523,7 +524,7 @@ async function viewCompetition(id) {
     const cons = c.fixtures.filter((f) => f.stage === 'consolation');
     if (cons.length) body.push(h('div.card', h('h2', 'Trostrunde'), bracket(cons, c.rounds.consolation, ctx)));
   }
-  return h('div.stack', h('a', { href: '#/competitions' }, '← Zurück'), header, ...body);
+  return h('div.stack', h('a', { href: '#/competitions' }, 'Zurück zur Liste'), header, ...body);
 }
 
 /** Teilnehmer-Auswahl im Entwurf: Spieler, Doppelpaare oder Mannschaften. */
@@ -651,8 +652,8 @@ function fixtureRow(f, { c, boards }) {
       isTeam && f.games.length > 0 && h('span', `${f.games.filter((x) => x.status === 'finished').length}/${f.games.length} Spiele`),
       g && g.status !== 'finished' && boardSelect(g, boards),
       g && g.status === 'finished' && g.board_name && h('span', g.board_name),
-      g && g.marker_name && h('span', { title: 'Schreiber' }, `✎ ${g.marker_name}`),
-      canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten ▶'),
+      g && g.marker_name && h('span', `Schreiber: ${g.marker_name}`),
+      canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten'),
       g && resultButton(g, { style: canPlay ? '' : 'margin-left:auto' }),
       isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
     h('div.match',
@@ -661,7 +662,7 @@ function fixtureRow(f, { c, boards }) {
       h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, show && h('span.avg', `Ø ${avgOf(f.points2, f.darts2)} `), label(2)),
     ),
     isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
-    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, '✍ Ergebnis von Hand eingetragen'),
+    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, 'Ergebnis von Hand eingetragen'),
   );
 }
 
@@ -670,7 +671,7 @@ function resultButton(g, { style = '', after } = {}) {
   if (!g.fixture_id || !g.a1 || !g.b1) return '';
   const manual = g.manual_legs1 != null;
   if (g.status === 'finished' && !manual) return '';
-  return h('button.small', { style, onclick: () => resultDialog(g, after) }, manual ? '✍ Ergebnis ändern' : '✍ Ergebnis eintragen');
+  return h('button.small', { style, onclick: () => resultDialog(g, after) }, manual ? 'Ergebnis ändern' : 'Ergebnis eintragen');
 }
 
 function resultDialog(g, after) {
@@ -759,7 +760,7 @@ async function fixtureDialog(fxId, compId) {
     h('td.num', { style: 'text-align:center;font-weight:800' }, g.status === 'live' || g.status === 'finished' ? `${g.legs1}:${g.legs2}` : '–'),
     h('td', { class: g.winner_side === 1 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[1]),
     h('td', statusBadge(g.status)),
-    h('td', g.marker_name ? `✎ ${g.marker_name}` : h('span.muted', '–')),
+    h('td', g.marker_name ? g.marker_name : h('span.muted', 'offen')),
     h('td', g.status === 'finished' ? (g.board_name || '') : boardSelect(g, boards)),
     h('td.r', g.status !== 'live' && g.status !== 'finished'
       && h('button.small', { onclick: () => openDialog(lineupForm(g, teams, () => fixtureDialog(fxId, compId), () => fixtureDialog(fxId, compId)), true) }, 'Aufstellung'),
@@ -778,7 +779,7 @@ async function fixtureDialog(fxId, compId) {
 function gameRow(g, { boards }) {
   const fin = g.status === 'finished';
   return h('div',
-    h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+    h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
       g.board_name && h('span', g.board_name)),
     h('div.match',
       h('div', { class: fin && g.winner_side === 0 ? 'win' : '' }, g.names[0]),

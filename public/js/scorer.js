@@ -143,32 +143,32 @@ async function renderList() {
   const tile = (g, { action, dim } = {}) => {
     const busyBoard = g.status !== 'live' && busyOn(g);
     return h('button.tile' + (dim ? '.dim' : ''), { onclick: () => pick(g, data) },
-      h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+      h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
         g.board_name && h('span.badge', g.board_name)),
       g.is_team && h('div.muted', { style: 'font-size:.85rem' }, fixtureTitle(g)),
       h('div.vs', `${g.names[0]}  vs  ${g.names[1]}`),
       h('div.tile-foot',
-        h('span.muted', `${g.start_score} · ${bestOf(g)}${g.status === 'live' ? ` · Legs ${g.legs1}:${g.legs2}` : ''}`),
+        h('span.muted', `${g.start_score}, ${bestOf(g)}${g.status === 'live' ? `, Legs ${g.legs1}:${g.legs2}` : ''}`),
         g.needs_lineup && h('span.badge.pending', 'Aufstellung fehlt'),
-        g.marker_name && h('span.marker', '✎ Schreiber: ', h('b', g.marker_name)),
+        g.marker_name && h('span.marker', 'Schreiber: ', h('b', g.marker_name)),
         busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
         action && h('span.tile-action', action)));
   };
 
-  const title = board?.id ? `Scorer · ${board.name}` : 'Scorer';
+  const title = board?.id ? `Scorer für ${board.name}` : 'Scorer';
   root.replaceChildren(
     topBar(title,
-      myId && listRequested() && h('button.small', { onclick: () => { location.hash = ''; } }, '← Nächstes Spiel'),
+      myId && listRequested() && h('button.small', { onclick: () => { location.hash = ''; } }, 'Zum nächsten Spiel'),
       data.boards.length > 0 && h('button.small', { onclick: () => renderBoardPicker(data.boards) }, 'Board wechseln'),
       h('span.row', { id: 'user', style: 'gap:.5rem' })),
     h('div.s-list',
       h('div', { style: 'max-width:860px;margin:0 auto' },
         offline && h('div.card', { style: 'border-color:var(--warn)' }, 'Keine Verbindung zum Server – zeige zwischengespeicherte Spiele. Eingaben werden lokal gespeichert und später übertragen.'),
         myId && h('h3', `Auf ${board.name}`),
-        myId && (mine.length ? mine.map((g) => tile(g, { action: g.status === 'live' ? 'Fortsetzen ▶' : 'Starten ▶' }))
+        myId && (mine.length ? mine.map((g) => tile(g, { action: g.status === 'live' ? 'Fortsetzen' : 'Starten' }))
           : h('p.muted', 'Diesem Board ist gerade kein Spiel zugewiesen. Wähle unten ein freies Spiel.')),
         h('h3', { style: 'margin-top:1.2rem' }, myId ? 'Freie Spiele' : 'Offene Spiele'),
-        free.length ? free.slice(0, 25).map((g) => tile(g, { action: myId ? `Auf ${board.name} spielen ▶` : 'Starten ▶' }))
+        free.length ? free.slice(0, 25).map((g) => tile(g, { action: myId ? `Auf ${board.name} spielen` : 'Starten' }))
           : h('p.muted', 'Keine freien Spiele.'),
         elsewhere.length > 0 && h('details', { style: 'margin-top:1rem' },
           h('summary', { style: 'cursor:pointer;color:var(--muted);font-weight:600;margin-bottom:.6rem' }, `Auf anderen Boards (${elsewhere.length})`),
@@ -219,7 +219,7 @@ function suggestFor(myId, data, candidates, busyOn) {
 /** Nächste Begegnung groß anzeigen: wer spielt jetzt an diesem Board? */
 function renderNext(g, data, busyBoard, offline) {
   if (g && nextChoice.gameId !== g.id) nextChoice = { gameId: g.id, starter: g.starter || 0 };
-  const top = topBar(`Scorer · ${board.name}`,
+  const top = topBar(`Scorer für ${board.name}`,
     data.boards.length > 0 && h('button.small', { onclick: () => renderBoardPicker(data.boards) }, 'Board wechseln'),
     h('span.row', { id: 'user', style: 'gap:.5rem' }));
   const other = h('button.next-other', { onclick: () => { location.hash = 'list'; } }, 'Andere Partie wählen');
@@ -234,22 +234,22 @@ function renderNext(g, data, busyBoard, offline) {
   const s = nextChoice.starter;
   const player = (i) => h('div.next-player' + (s === i ? '.starts' : ''),
     h('div.next-name', g.names[i]),
-    h('div.next-tag', s === i ? '● Anwurf' : ''));
+    h('div.next-tag', s === i ? 'hat Anwurf' : ''));
   root.replaceChildren(top, h('div.next',
     h('div.next-label', `Nächstes Spiel auf ${board.name}`),
-    h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(' · ')),
+    h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
     g.is_team && h('div.next-meta', fixtureTitle(g)),
     h('div.next-vs', player(0), h('div.next-dash', '–'), player(1)),
-    g.marker_name && h('div.next-marker', h('span.next-marker-label', '✎ Schreiber'), h('span.next-marker-name', g.marker_name)),
+    g.marker_name && h('div.next-marker', h('span.next-marker-label', 'Schreiber'), h('span.next-marker-name', g.marker_name)),
     h('div.next-info',
-      h('span', `${g.start_score} · ${bestOf(g)}${g.bull_after ? ` · Ausbullen ab ${g.bull_after} Darts` : ''}`)),
+      h('span', `${g.start_score}, ${bestOf(g)}${g.bull_after ? `, Ausbullen ab ${g.bull_after} Darts` : ''}`)),
     h('div.next-warn',
       g.needs_lineup && h('span.badge.pending', 'Aufstellung wird beim Start eingetragen'),
       busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
       offline && h('span.badge', 'Offline – Start nur mit Verbindung')),
     h('div.next-actions',
-      h('button.next-swap', { onclick: () => { nextChoice.starter = 1 - s; renderNext(g, data, busyBoard, offline); } }, '⇄ Anwurf tauschen'),
-      h('button.primary.next-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, '▶ Spiel starten')),
+      h('button.next-swap', { onclick: () => { nextChoice.starter = 1 - s; renderNext(g, data, busyBoard, offline); } }, 'Anwurf tauschen'),
+      h('button.primary.next-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, 'Spiel starten')),
     other,
   ));
   userMenu(document.getElementById('user'));
@@ -333,9 +333,9 @@ function updateSync() {
   const online = st.online && sseOnline;
   let node;
   if (st.authRequired) {
-    node = h('button.small.sync-bad', { onclick: goToLogin, title: 'Eingaben bleiben gespeichert' }, `Anmeldung abgelaufen · ${n} wartend – neu anmelden`);
+    node = h('button.small.sync-bad', { onclick: goToLogin, title: 'Eingaben bleiben gespeichert' }, `Anmeldung abgelaufen, ${n} wartend – neu anmelden`);
   } else if (n && !st.online) {
-    node = h('button.small.sync-bad', { onclick: () => Outbox.retryNow(), title: 'Erneut versuchen' }, `Offline · ${n} wartend`);
+    node = h('button.small.sync-bad', { onclick: () => Outbox.retryNow(), title: 'Erneut versuchen' }, `Offline, ${n} wartend`);
   } else if (n) {
     node = h('span.sync-wait', `Übertrage ${n} …`);
   } else {
@@ -388,7 +388,7 @@ function currentThrowerName() {
 function renderMatch() {
   const st = match.state;
   const title = [match.board_name, match.competition_name || 'Freies Spiel', match.label !== 'Freies Spiel' && match.label,
-    `${match.start_score} · ${bestOf(match)} · Leg ${st.currentLeg}`].filter(Boolean).join(' · ');
+    `${match.start_score}, ${bestOf(match)}, Leg ${st.currentLeg}`].filter(Boolean).join(', ');
   const currentLeg = st.legs[st.legs.length - 1];
 
   // Vor dem ersten Wurf: Anwurf deutlich sichtbar wechselbar
@@ -422,21 +422,21 @@ function renderMatch() {
 
   root.replaceChildren(
     topBar(title,
-      match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`),
+      match.marker_name && h('span.marker-top', `Schreiber: ${match.marker_name}`),
       h('button.small.mode-switch', { onclick: toggleInputMode, title: 'Eingabeart wechseln' },
-        inputMode === 'darts' ? '🎯 Einzeln' : 'Σ Gesamt'),
-      h('button.small.danger', { onclick: abortGame }, '✕ Abbrechen'),
+        inputMode === 'darts' ? 'Eingabe: Einzeln' : 'Eingabe: Gesamt'),
+      h('button.small.danger', { onclick: abortGame }, 'Abbrechen'),
       h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
     canSwap ? h('div.s-starter',
-      h('span.s-starter-text', '🎯 Anwurf: ', h('b', currentThrowerName())),
+      h('span.s-starter-text', 'Anwurf: ', h('b', currentThrowerName())),
       h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
-      h('button.s-starter-btn', { onclick: swapStarter }, '⇄ Anwurf tauschen')) : '',
+      h('button.s-starter-btn', { onclick: swapStarter }, 'Anwurf tauschen')) : '',
     st.bullOff ? bullOffPanel(st) : inputMode === 'darts' ? dartsPanel(st) : h('div.s-input',
       h('div.s-quick',
         QUICK.map((q) => key(q === 0 ? 'No Score' : q, () => submit(q), q === 0 ? '.zero' : '.quick')),
-        key('↶ Undo', undo, '.undo'),
+        key('Undo', undo, '.undo'),
         key('Rest', enterRemaining, '.alt'),
       ),
       h('div.s-pad',
@@ -471,7 +471,7 @@ function dartsPanel(st) {
   return h('div.s-input.s-darts',
     h('div.d-side',
       h('div.d-display',
-        h('div.d-hint', `${currentThrowerName()} wirft`, multName && h('b.d-mult', ` · ${multName}`)),
+        h('div.d-hint', `${currentThrowerName()} wirft`, multName && h('b.d-mult', `, ${multName}`)),
         h('div.d-slots', slots),
         h('div.d-sum', h('span', 'Summe ', h('b', ev.sum)), h('span', 'Rest ', h('b', ev.rest)))),
       h('div.d-mods',
@@ -482,7 +482,7 @@ function dartsPanel(st) {
         key('Bull', () => { dartMult = 2; addDart(25); }, '.alt2'),
         key('0', () => { dartMult = 1; addDart(0); }, '.zero'),
         key('⌫', dartBack, '.alt'),
-        key('↶ Undo', undo, '.undo'),
+        key('Undo', undo, '.undo'),
         key('OK', submitDarts, '.ok', { title: 'Aufnahme eintragen (fehlende Pfeile = 0)' }))),
     h('div.d-nums', Array.from({ length: 20 }, (_, i) => key(String(i + 1), () => addDart(i + 1), '.num'))),
   );
@@ -518,7 +518,7 @@ function submitDarts() {
   if (ev.status === 'bust') extra.bust = 1;
   if (ev.status === 'checkout') { darts = ev.count; if (ev.bullFinish) extra.bull_finish = 1; }
   try { Game.buildVisit(match, match.state, { score: ev.sum, darts, ...extra }); } catch (e) { toast(e.message); return; }
-  const labels = dartBuf.map(Darts.dartLabel).join(' · ');
+  const labels = dartBuf.map(Darts.dartLabel).join(', ');
   dartBuf = []; dartMult = 1;
   if (ev.status === 'bust') toast(`Überworfen – Bust! (${labels})`);
   else if (ev.status === 'checkout') toast(`Gecheckt: ${ev.sum} mit ${ev.count} Dart${ev.count > 1 ? 's' : ''} (${labels})`, true);
@@ -528,11 +528,11 @@ function submitDarts() {
 /** Beide haben die Dart-Grenze erreicht: Wer hat den Bullwurf gewonnen? */
 function bullOffPanel(st) {
   return h('div.s-bull',
-    h('div.s-bull-title', '🎯 Ausbullen!'),
+    h('div.s-bull-title', 'Ausbullen!'),
     h('div.s-bull-text', `Beide Spieler haben ${st.bullAfter} Darts geworfen. Jeder wirft einen Dart auf das Bull – wer war näher?`),
     h('div.s-bull-btns', [0, 1].map((i) => h('button.s-bull-btn', { onclick: () => bullWinner(i) },
       h('span', match.names[i]), h('small', 'hat das Bull gewonnen')))),
-    h('button.s-bull-undo', { onclick: undo }, '↶ Letzte Aufnahme korrigieren'));
+    h('button.s-bull-undo', { onclick: undo }, 'Letzte Aufnahme korrigieren'));
 }
 
 function bullWinner(i) {
@@ -621,7 +621,7 @@ function offerBullFinish(remaining, darts, clientId) {
   if (bullBar) bullBar.remove();
   const gid = gameId;
   bullBar = h('div.bull-bar',
-    h('span', `🎯 ${remaining} mit Bull gecheckt?`),
+    h('span', `${remaining} mit Bull gecheckt?`),
     h('button', { onclick: () => { Outbox.flagBull(gid, clientId); toast('Als Bull-Finish gespeichert', true); bullBar.remove(); bullBar = null; } }, 'Ja, Bull-Finish'),
     h('button.bull-bar-x', { 'aria-label': 'Schließen', onclick: () => { bullBar.remove(); bullBar = null; } }, '×'));
   document.body.append(bullBar);
@@ -659,7 +659,7 @@ function askDarts(min, remaining) {
     let bull = false;
     const done = (n) => { dialog.close(); resolve(n ? { darts: n, bull: bull && Darts.bullFinishPossible(remaining, n) ? 1 : 0 } : null); };
     const canBull = match.double_out && [1, 2, 3].some((n) => n >= min && Darts.bullFinishPossible(remaining, n) && !Darts.bullFinishRequired(remaining, n));
-    const toggle = canBull && h('button.bull-toggle', { type: 'button', onclick: () => { bull = !bull; toggle.classList.toggle('on', bull); toggle.textContent = bull ? '🎯 Bull-Finish ✓' : '🎯 Mit Bull gecheckt?'; } }, '🎯 Mit Bull gecheckt?');
+    const toggle = canBull && h('button.bull-toggle', { type: 'button', onclick: () => { bull = !bull; toggle.classList.toggle('on', bull); toggle.textContent = bull ? 'Bull-Finish ✓' : 'Mit Bull gecheckt?'; } }, 'Mit Bull gecheckt?');
     dialog.replaceChildren(
       h('h2', 'Checkout! Mit wie vielen Darts?'),
       toggle,
@@ -714,18 +714,18 @@ function renderFinished() {
     ['Bestes Leg', (p) => (p.bestLeg ? `${p.bestLeg} Darts` : '–')],
   ];
   root.replaceChildren(
-    topBar([match.board_name, match.competition_name || 'Freies Spiel'].filter(Boolean).join(' · '), h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
+    topBar([match.board_name, match.competition_name || 'Freies Spiel'].filter(Boolean).join(', '), h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     h('div.s-finished',
       h('div.muted', 'Spiel beendet'),
       match.pending > 0 && h('div', { style: 'color:var(--warn);margin-top:.4rem' }, `${match.pending} Eingabe(n) werden noch übertragen …`),
-      h('div.winner', `🏆 ${match.names[st.winner]}`),
-      st.manual && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, `✍ Ergebnis ${st.players[0].legsWon}:${st.players[1].legsWon} von der Turnierleitung eingetragen`),
+      h('div.winner', `${match.names[st.winner]} gewinnt`),
+      st.manual && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, `Ergebnis ${st.players[0].legsWon}:${st.players[1].legsWon} von der Turnierleitung eingetragen`),
       match.is_team && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, fixtureTitle(match)),
       h('table',
         h('thead', h('tr', h('th', match.names[0]), h('th'), h('th', match.names[1]))),
         h('tbody', rows.map(([l, f]) => h('tr', h('td.num', f(st.players[0])), h('td.muted', l), h('td.num', f(st.players[1])))))),
       h('div.row', { style: 'justify-content:center' },
-        !st.manual && h('button', { onclick: undo }, '↶ Letzte Aufnahme korrigieren'),
+        !st.manual && h('button', { onclick: undo }, 'Letzte Aufnahme korrigieren'),
         h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel')),
     ),
   );

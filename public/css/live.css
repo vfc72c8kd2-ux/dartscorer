@@ -1,84 +1,87 @@
-main { max-width: 1600px; padding-top: 1rem; }
-.live-tools { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; margin-bottom: 1rem; }
-.live-tools .count { color: var(--muted); font-size: .9rem; }
-.live-group + .live-group { margin-top: 1.4rem; }
-.live-group > h2 { font-size: 1.05rem; margin: 0 0 .55rem; display: flex; gap: .6rem; align-items: baseline; flex-wrap: wrap; }
-.live-group > h2 .sub { color: var(--muted); font-weight: 600; font-size: .85rem; }
-.live-grid { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); }
-@media (max-width: 400px) { .live-grid { grid-template-columns: 1fr; } }
+/* Live-Ansicht und TV-Modus: Anzeigetafel auf Kneipen-Espresso (html[data-mode="dark"], Tokens in tokens.css). */
+main { max-width: 1600px; padding-top: var(--space-lg); }
+.live-tools { display: flex; gap: var(--space-sm); align-items: baseline; flex-wrap: wrap; margin-bottom: var(--space-lg); }
+.live-tools h1 { font-size: var(--text-display); }
+.live-tools .count { color: var(--color-muted); font: 500 var(--text-sm)/1.3 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.live-group + .live-group { margin-top: var(--space-xl); }
+.live-group > h2 { font-size: var(--text-section); margin: 0 0 var(--space-sm); padding-top: var(--space-sm); border-top: var(--rule-heavy) solid var(--color-ink); display: flex; gap: var(--space-sm); align-items: baseline; flex-wrap: wrap; }
+.live-group > h2 .sub { font: 500 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; letter-spacing: 0; }
+.live-grid { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 
-/* Kompakte Spielkarte */
-.lc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+/* Spielkarte: eine Tafel mit kräftiger Kopflinie */
+.lc { background: var(--color-paper-2); border: 0; border-top: var(--rule-heavy) solid var(--color-ink); border-radius: 0; overflow: hidden; }
 .lc.flash { animation: flash .7s; }
-@keyframes flash { from { box-shadow: 0 0 0 2px var(--accent); } }
-.lc-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: .35rem .7rem; background: var(--panel-2); font-size: .85rem; }
-.lc-head .board { color: var(--text); font-weight: 600; }
-.lc-head .bo { font-weight: 700; }
-.lc-head .star { justify-self: end; background: none; border: 0; padding: 0 .1rem; font-size: 1.15rem; line-height: 1; color: var(--muted); cursor: pointer; }
-.lc-head .star.on { color: var(--warn); }
-.lc-label { padding: .15rem .7rem; font-size: .72rem; color: var(--muted); background: var(--panel-2); border-top: 1px solid var(--line); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-body { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--line); }
-.lc-side { background: var(--bg); padding: .45rem .4rem .5rem; border: 2px solid transparent; min-width: 0; }
-.lc-side.turn { border-color: var(--accent); }
-.lc-name { text-align: center; font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.lc-name.dbl { font-size: .85rem; line-height: 1.25; white-space: normal; }
+@keyframes flash { from { box-shadow: inset 0 0 0 2px var(--color-go); } }
+.lc-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); font: 500 var(--text-sm)/1.2 var(--font-display); font-variation-settings: "opsz" 12; }
+.lc-head .board { white-space: nowrap; color: var(--color-ink); font: var(--display-weight) var(--text-lg)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; }
+.lc-head .bo { color: var(--color-muted); font-weight: 500; }
+.lc-head .star { justify-self: end; min-height: 32px; min-width: 32px; padding: 0; background: none; border: 0; font-size: var(--text-lg); line-height: 1; color: var(--color-muted); cursor: pointer; }
+.lc-head .star:hover { color: var(--color-ink); background: none; }
+.lc-head .star.on { color: var(--color-next); }
+.lc-label { padding: var(--space-3xs) var(--space-sm); font: 500 var(--text-xs)/1.4 var(--font-display); color: var(--color-muted); border-top: var(--rule-hair) solid var(--color-rule); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--rule-hair); background: var(--color-rule); border-top: var(--rule-hair) solid var(--color-rule); }
+.lc-side { background: var(--color-paper); padding: var(--space-sm) var(--space-sm) var(--space-sm); border: 2px solid transparent; min-width: 0; }
+.lc-side.turn { border-color: var(--color-go); }
+.lc-name { text-align: center; font: 700 var(--text-md)/1.4 var(--font-display); font-variation-settings: "opsz" 12; color: var(--color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .08em; }
+.lc-name.dbl { font-size: var(--text-sm); line-height: 1.3; white-space: normal; }
 .lc-name.dbl > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; padding-bottom: .05em; }
-.lc-name .thr { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
-.lc-name .oth { color: var(--muted); font-weight: 600; }
-.lc-score { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem; align-items: center; margin-top: .1rem; }
-.lc-score .rest { text-align: center; font-size: clamp(1.7rem, 2.6vw, 2.2rem); font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.lc-score .last { font-size: 1.1rem; font-weight: 800; color: #cbd5e1; font-variant-numeric: tabular-nums; }
-.lc-score .last.bust { color: var(--danger); text-decoration: line-through; }
+.lc-name .thr { text-decoration: underline; text-decoration-color: var(--color-go); text-underline-offset: 3px; }
+.lc-name .oth { color: var(--color-muted); font-weight: 500; }
+.lc-score { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; align-items: center; margin-top: var(--space-3xs); }
+/* Die Anzeigetafel: Restzahl in schmaler, fetter Bricolage */
+.lc-score .rest { text-align: center; font: var(--display-weight) clamp(2.2rem, 3.4vw, 2.8rem)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: var(--tracking-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); }
+.lc-score .last { font: 700 var(--text-lg)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; color: var(--color-muted); font-variant-numeric: lining-nums tabular-nums; }
+.lc-score .last.bust { color: var(--color-live); text-decoration: line-through; }
 .lc-side.b .lc-score .last { text-align: right; }
-.lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text); justify-self: center; }
-.lc-co { text-align: center; font-size: .75rem; font-weight: 700; color: var(--accent); min-height: 1.1em; letter-spacing: .02em; }
-.lc-foot { display: grid; grid-template-columns: repeat(6, 1fr); background: var(--panel-2); padding: .3rem .2rem; font-size: .72rem; text-align: center; color: var(--muted); }
-.lc-foot b { display: block; color: var(--text); font-size: .9rem; font-variant-numeric: tabular-nums; }
-.lc-foot .legs b { color: var(--warn); font-size: 1.05rem; }
-
+/* Weißer Punkt = Anwurf im laufenden Leg (fester Wunsch des Vereins) */
+.lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); justify-self: center; }
+.lc-co { text-align: center; font: 700 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; color: var(--color-go); min-height: 1.3em; }
+.lc-foot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-2xs) var(--space-3xs); font: 500 var(--text-xs)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: center; color: var(--color-muted); }
+.lc-foot b { display: block; color: var(--color-ink); font: 700 var(--text-md)/1.2 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.lc-foot .legs b { color: var(--color-next); font: var(--display-weight) var(--text-lg)/1.1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; }
 
 /* Checkout-Anzeige nach einem gewonnenen Leg */
-.lc-side.checked { border-color: var(--accent); background: #143d27; }
-.lc-check { text-align: center; font-size: 2.1rem; font-weight: 900; letter-spacing: .08em; color: var(--accent); line-height: 1.15; margin-top: .1rem; animation: checkPop .5s ease-out; }
-@keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }
+.lc-side.checked { border-color: var(--color-go); background: color-mix(in oklab, var(--color-go) 16%, var(--color-paper)); }
+.lc-check { text-align: center; font: var(--display-weight) 2.6rem/1.1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; color: var(--color-go); margin-top: var(--space-3xs); animation: checkPop .5s var(--ease-out); }
+@keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } to { transform: scale(1); } }
 
 /* Schreiber und Ausbullen auf der Kachel */
-.lc-marker { padding: .28rem .7rem; font-size: .85rem; text-align: center; color: #bfdbfe; background: #1e3a5f; border-top: 1px solid #2c4f7c; }
-.lc-marker b { color: #fff; }
-.lc-bull { padding: .3rem .7rem; font-size: .82rem; font-weight: 800; text-align: center; color: #1a1200; background: var(--warn); letter-spacing: .04em; }
+.lc-marker { padding: var(--space-2xs) var(--space-sm); font: 500 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: center; color: var(--color-marker); background: color-mix(in oklab, var(--color-marker) 14%, var(--color-paper-2)); border-top: var(--rule-hair) solid var(--color-rule); }
+.lc-marker b { color: var(--color-ink); font-weight: 700; }
+.lc-bull { padding: var(--space-2xs) var(--space-sm); font: 700 var(--text-sm)/1.3 var(--font-display); text-align: center; color: var(--color-paper); background: var(--color-next); }
 
 /* ---------------- TV-Modus (/live?tv) ----------------
    Alle Maße der Kachel in em; die Schriftgröße setzt live.js je nach Kachelgröße. */
-body.tv { overflow: hidden; height: 100vh; }
+body.tv { overflow: clip; height: 100vh; }
 body.tv.idle, body.tv.idle * { cursor: none; }
 body.tv .topbar { display: none; }
 body.tv main { max-width: none; padding: 0; margin: 0; }
-.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 2.6vh; }
-.tv-brand { font-weight: 800; }
-.tv-count { color: var(--muted); flex: 1; }
-.tv-clock { font-weight: 800; font-variant-numeric: tabular-nums; }
-.tv-empty { height: 94vh; display: grid; place-items: center; font-size: 5vh; color: var(--muted); }
+.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--color-paper); border-bottom: var(--rule-heavy) solid var(--color-ink); font: 500 2.6vh/1 var(--font-display); }
+.tv-brand { font-weight: var(--display-weight); font-variation-settings: "wdth" 75, "opsz" 96; font-size: 1.3em; }
+.tv-count { color: var(--color-muted); flex: 1; }
+.tv-clock { font-weight: var(--display-weight); font-variation-settings: "wdth" 75, "opsz" 96; font-size: 1.3em; font-variant-numeric: lining-nums tabular-nums; }
+.tv-empty { height: 94vh; display: grid; place-items: center; font: 500 5vh/1.2 var(--font-display); color: var(--color-muted); }
 .tv-grid { box-sizing: border-box; display: grid; }
-.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: .5em; border-width: .08em; }
-.tv .lc-head { font-size: 1em; padding: .3em .7em; grid-template-columns: auto 1fr auto; gap: .6em; }
-.tv .lc-head .board { font-size: 1.15em; font-weight: 800; }
-.tv .lc-head .bo { justify-self: center; font-size: .8em; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top-width: .18em; }
+.tv .lc-head { font-size: 1em; padding: .4em .7em; grid-template-columns: auto 1fr auto; gap: .6em; }
+.tv .lc-head .board { font-size: 1.5em; }
+.tv .lc-head .bo { justify-self: center; font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .tv .lc-label { font-size: .75em; padding: .2em .7em; }
-.tv .lc-marker { font-size: 1.2em; padding: .2em .7em; font-weight: 600; }
+.tv .lc-marker { font-size: 1.2em; padding: .35em .7em; }
 .tv .lc-marker b { font-weight: 800; }
-.tv .lc-bull { font-size: .9em; padding: .3em .7em; }
+.tv .lc-bull { font-size: .95em; padding: .3em .7em; }
 .tv .lc-body { flex: 1; min-height: 0; }
-.tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .4em .5em; border-width: .14em; }
+.tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .5em .7em; border-width: .14em; }
 /* Namen, Rest und Checkout-Zeile dürfen nicht in der Höhe schrumpfen (sonst wird z. B. das „g“ abgeschnitten);
    wird es eng, verkleinert live.js stattdessen die Restzahl */
 .tv .lc-side > * { flex: none; }
-.tv .lc-name { font-size: 1.35em; line-height: 1.45; padding-bottom: .12em; }
-.tv .lc-name.dbl { font-size: 1.05em; }
+.tv .lc-name { font-size: 1.45em; line-height: 1.45; padding-bottom: .12em; }
+.tv .lc-name.dbl { font-size: 1.1em; }
 /* Rest genau mittig unter dem Namen: beide Seitenspalten gleich breit */
 .tv .lc-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: .3em; margin-top: .1em; }
 .tv .lc-score .rest { font-size: var(--rest); line-height: 1; text-align: center; }
 /* Letzte Aufnahme als Zahl neben dem Rest (außen), feste Breite für 3 Ziffern */
-.tv .lc-score .last { font-size: var(--last); font-weight: 800; color: #cbd5e1; min-width: 2em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tv .lc-score .last { font-size: var(--last); min-width: 2em; line-height: 1; }
 .tv .lc-side.a .lc-score .last { text-align: left; }
 .tv .lc-side.b .lc-score .last { text-align: right; }
 /* Weißer Punkt „Anwurf“ innen neben dem Rest, wie in der normalen Live-Ansicht */
@@ -87,23 +90,27 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-side.b .lc-score .dot { justify-self: end; margin-right: calc(var(--rest) * .15); }
 .tv .lc-co { font-size: 1em; min-height: 1.3em; margin-top: .15em; }
 .tv .lc-check { font-size: var(--check); }
-.tv .lc-foot { font-size: .75em; padding: .35em .3em; }
+.tv .lc-foot { font-size: .8em; padding: .35em .3em; }
 .tv .lc-foot b { font-size: 1.45em; }
-.tv .lc-foot .legs b { font-size: 1.9em; }
+.tv .lc-foot .legs b { font-size: 2em; }
 
-/* Als Nächstes an den Boards: Kästen „Nächstes Spiel“ (normale Ansicht; TV-Größen darunter) */
-.nx-section { margin-bottom: 1.4rem; }
-.lc.nt { border: 2px solid var(--warn); display: flex; flex-direction: column; }
-.nt-tag { background: var(--warn); color: #1a1200; font-weight: 900; letter-spacing: .12em; text-align: center; font-size: .8rem; padding: .2rem; }
-.nt-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .05rem; padding: .5rem .8rem; text-align: center; min-width: 0; }
-.nt-name { font-size: 1.35rem; font-weight: 900; line-height: 1.25; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .05em; }
-.nt-vs { font-size: .8rem; color: var(--muted); font-weight: 600; }
-.nt-foot { text-align: center; font-weight: 800; color: var(--warn); font-size: .85rem; padding: .3rem; background: var(--panel-2); }
-/* TV: Kachel „Nächstes Spiel“ */
-.tv .lc.nt { border: .12em solid var(--warn); }
-.tv .nt-tag { font-size: 1.05em; padding: .25em; }
-.tv .nt-body { min-height: 0; gap: .1em; padding: .3em .8em; }
-.tv .nt-name { font-size: var(--next-name); line-height: 1.2; }
+/* Als Nächstes an den Boards: Tafel „Nächstes Spiel“ (normale Ansicht; TV-Größen darunter) */
+.nx-section { margin-bottom: var(--space-xl); }
+.lc.nt { border-top-color: var(--color-next); display: flex; flex-direction: column; }
+.nt-tag { background: var(--color-next); color: var(--color-paper); font: 700 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: left; padding: var(--space-2xs) var(--space-sm); }
+.nt-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--space-3xs); padding: var(--space-md); text-align: left; min-width: 0; background: var(--color-paper); }
+.nt-name { font: var(--display-weight) var(--text-2xl)/1.05 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: var(--tracking-display); color: var(--color-ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .06em; }
+.nt-vs { font: italic 400 var(--text-sm)/1.2 var(--font-body); color: var(--color-muted); }
+.nt-foot { text-align: left; font: 700 var(--text-sm)/1.3 var(--font-display); color: var(--color-next); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+/* TV: Tafel „Nächstes Spiel“ */
+.tv .lc.nt { border-top-width: .18em; }
+.tv .nt-tag { font-size: 1.1em; padding: .25em .7em; }
+.tv .nt-body { min-height: 0; gap: .1em; padding: .3em .8em; justify-content: center; align-items: center; text-align: center; }
+.tv .nt-name { font-size: var(--next-name); line-height: 1.1; }
 .tv .nt-vs { font-size: 1.1em; }
 .tv .nt-marker { font-size: 1.35em; padding: .3em .7em; }
-.tv .nt-foot { font-size: 1.1em; padding: .35em; }
+.tv .nt-foot { font-size: 1.15em; padding: .35em .7em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .lc.flash, .lc-check { animation: none; }
+}

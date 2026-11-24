@@ -33,7 +33,7 @@ const es = liveStream({
   removed: ({ id }) => { live.delete(id); render(); },
 });
 es.onerror = () => { connBadge.textContent = 'VERBINDE…'; connBadge.classList.remove('live'); };
-es.onopen = () => { connBadge.textContent = 'LIVE'; connBadge.classList.add('live'); };
+es.onopen = () => { connBadge.textContent = 'live'; connBadge.classList.add('live'); };
 
 /** War die letzte Aufnahme ein Checkout? Dann das Leg kurz als „CHECK“ anzeigen. */
 function trackCheck(g) {
@@ -85,7 +85,7 @@ function render(changedId) {
   const games = [...live.values()];
   // Gruppieren: Mannschaftsbegegnung / Wettbewerb / freie Spiele; Favoriten zuerst
   const groups = new Map();
-  if (games.some((g) => favs.has(g.id))) groups.set('fav', { title: '★ Favoriten', games: [] });
+  if (games.some((g) => favs.has(g.id))) groups.set('fav', { title: 'Favoriten', games: [] });
   for (const g of games.sort(boardSort)) {
     if (favs.has(g.id)) { groups.get('fav').games.push(g); continue; }
     const key = g.is_team ? `f${g.fixture_id}` : g.competition_id ? `c${g.competition_id}` : 'free';
@@ -117,7 +117,7 @@ function renderTV(changedId) {
   const head = h('div.tv-head',
     h('span.tv-brand', 'Dart Live'),
     h('span.tv-count', [games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`,
-      nextUp.length ? `${nextUp.length} als Nächstes` : null].filter(Boolean).join(' · ')),
+      nextUp.length ? `${nextUp.length} als Nächstes` : null].filter(Boolean).join(', ')),
     h('span.tv-clock', new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })));
   // Laufende Spiele und nächste Begegnungen als gleich große Kacheln, nach Board sortiert
   const nat = (a, b) => (a || '~').localeCompare(b || '~', 'de', { numeric: true });
@@ -190,14 +190,14 @@ function nextCard(n) {
   return h('div.lc.nt',
     h('div.lc-head',
       h('span.board', n.board_name),
-      h('span.bo', [n.competition_name || 'Freies Spiel', n.is_team && `${n.team1_name} – ${n.team2_name}`, n.label !== 'Freies Spiel' && n.label].filter(Boolean).join(' · ')),
+      h('span.bo', [n.competition_name || 'Freies Spiel', n.is_team && `${n.team1_name} – ${n.team2_name}`, n.label !== 'Freies Spiel' && n.label].filter(Boolean).join(', ')),
       h('span')),
-    h('div.nt-tag', n.after ? 'DANACH AN DIESEM BOARD' : 'NÄCHSTES SPIEL'),
+    h('div.nt-tag', n.after ? 'Danach an diesem Board' : 'Nächstes Spiel'),
     h('div.nt-body',
       h('div.nt-name', n.names[0]),
       h('div.nt-vs', 'gegen'),
       h('div.nt-name', n.names[1])),
-    n.marker_name ? h('div.lc-marker.nt-marker', '✎ Schreiber: ', h('b', n.marker_name)) : '',
+    n.marker_name ? h('div.lc-marker.nt-marker', 'Schreiber: ', h('b', n.marker_name)) : '',
     h('div.nt-foot', n.after ? 'Nach dem laufenden Spiel bereithalten' : `Bitte an ${n.board_name}`));
 }
 
@@ -231,8 +231,8 @@ function card(g, flash) {
       if (i === chk.slot) {
         return h('div.lc-side.checked' + (i ? '.b' : '.a'),
           h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, -1, false)),
-          h('div.lc-check', chk.bull ? 'BULL' : 'CHECK'),
-          h('div.lc-co', chk.bull ? `Ausbullen gewonnen · ${legDarts} Darts im Leg` : `${chk.score} · ${chk.darts} Dart${chk.darts > 1 ? 's' : ''} · ${legDarts} im Leg`));
+          h('div.lc-check', chk.bull ? 'Bull' : 'Check'),
+          h('div.lc-co', chk.bull ? `Ausbullen gewonnen, ${legDarts} Darts im Leg` : `${chk.score} mit ${chk.darts} Dart${chk.darts > 1 ? 's' : ''}, ${legDarts} im Leg`));
       }
       const rem = last ? last.remaining : g.start_score;
       return h('div.lc-side' + (i ? '.b' : '.a'),
@@ -258,11 +258,11 @@ function card(g, flash) {
   return h('div.lc' + (flash && !chk ? '.flash' : ''),
     h('div.lc-head',
       h('span.board', g.board_name || '–'),
-      h('span.bo', TV ? [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name} ${g.fx_score1}:${g.fx_score2}`, g.label !== 'Freies Spiel' && g.label, bestOf(g)].filter(Boolean).join(' · ') : bestOf(g)),
+      h('span.bo', TV ? [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name} ${g.fx_score1}:${g.fx_score2}`, g.label !== 'Freies Spiel' && g.label, bestOf(g)].filter(Boolean).join(', ') : bestOf(g)),
       TV ? h('span') : h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
     !TV && g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
-    g.marker_name && h('div.lc-marker', '✎ Schreiber: ', h('b', g.marker_name)),
-    st.bullOff && !chk && h('div.lc-bull', `🎯 AUSBULLEN – beide ${st.bullAfter} Darts`),
+    g.marker_name && h('div.lc-marker', 'Schreiber: ', h('b', g.marker_name)),
+    st.bullOff && !chk && h('div.lc-bull', `Ausbullen: beide haben ${st.bullAfter} Darts`),
     h('div.lc-body', side(0), side(1)),
     h('div.lc-foot',
       stat('Darts', legDarts(0)), stat('Avg', p0.average.toFixed(1)), stat('Legs', p0.legsWon, '.legs'),

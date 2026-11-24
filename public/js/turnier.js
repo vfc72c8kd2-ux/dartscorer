@@ -40,7 +40,7 @@ async function viewList() {
   const running = comps.filter((c) => c.status === 'running');
   const done = comps.filter((c) => c.status === 'finished');
   const item = (c) => h('a.tn-item', { href: `#/c/${c.id}` },
-    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(' · '))),
+    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
     h('span.badge' + (c.status === 'running' ? '.live' : '.finished'), c.status === 'running' ? 'läuft' : 'beendet'));
   return h('div.stack',
     h('h1', 'Turniere & Statistiken'),
@@ -66,9 +66,9 @@ async function viewCompetition(id, tab, sub) {
   else if (tab === 'statistik') body = await statsTab(c, sub);
   else body = await recordsTab(c, sub);
   return h('div.stack',
-    h('a', { href: '#/' }, '← Alle Turniere'),
+    h('a', { href: '#/' }, 'Alle Turniere'),
     h('div.tn-head',
-      h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(' · '))),
+      h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
       h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
     h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
     body);
@@ -84,7 +84,7 @@ function gameRow(g, no) {
     h('span.tg-no', no),
     h('div.tg-main', side(0), side(1)),
     h('div.tg-info',
-      g.status === 'live' ? h('span.badge.live', 'LIVE') : played ? statsIcon() : h('span.tg-open', 'offen')));
+      g.status === 'live' ? h('span.badge.live', 'live') : played ? statsIcon() : h('span.tg-open', 'offen')));
 }
 
 /** Statistik-Symbol (Balkendiagramm) als kleine runde Schaltfläche. */
@@ -251,13 +251,13 @@ async function openGame(id) {
   const better = (key, low) => (i) => { const a = st.players[i][key]; const b = st.players[1 - i][key]; return a != null && a !== 0 && (b == null || (low ? a < b : a > b)); };
   const legs = g.legs.filter((l) => l.winner != null || l.visits.length);
   dialog.replaceChildren(h('div.gd',
-    h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(' · ')),
+    h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(', ')),
       h('button.small', { onclick: () => dialog.close() }, 'Schließen')),
     h('div.gd-score',
       h('div' + (st.winner === 0 ? '.win' : ''), g.names[0]),
       h('div.gd-legs', `${p0.legsWon} : ${p1.legsWon}`),
       h('div' + (st.winner === 1 ? '.win' : ''), g.names[1])),
-    g.marker_name && h('div.muted', { style: 'text-align:center;margin-top:-.4rem' }, `✎ Schreiber: ${g.marker_name}`),
+    g.marker_name && h('div.muted', { style: 'text-align:center;margin-top:-.4rem' }, `Schreiber: ${g.marker_name}`),
     h('table.gd-stats', h('tbody',
       row('Ø 3-Dart', (p) => fmt1(p.average), better('average')),
       row('Ø First 9', (p) => fmt1(p.first9Average), better('first9Average')),
@@ -274,10 +274,10 @@ async function openGame(id) {
       h('summary',
         h('span', `Leg ${l.number}`),
         l.winner != null
-          ? h('span', h('b', g.names[l.winner]), l.bull ? ' · per Ausbullen' : ` · ${l.darts[l.winner]} Darts · Finish ${l.finish}${l.bullFinish ? ' (Bull)' : ''}`)
+          ? h('span', h('b', g.names[l.winner]), l.bull ? ', per Ausbullen' : `, ${l.darts[l.winner]} Darts, Finish ${l.finish}${l.bullFinish ? ' (Bull)' : ''}`)
           : h('span.muted', 'läuft')),
       h('div.gd-visits', [0, 1].map((i) => h('div',
-        h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ' · Anwurf' : '')),
+        h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ', Anwurf' : '')),
         l.visits.filter((v) => v.slot === i).map((v) => h('div.gd-visit' + (v.bust ? '.bust' : '') + (v.score >= 171 ? '.max' : '') + (v.remaining === 0 ? '.fin' : ''),
           h('span', v.score), h('span.muted', v.remaining))))))))));
   dialog.showModal();

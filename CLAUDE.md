@@ -16,9 +16,15 @@ wie hier gearbeitet wird.
 - **README** bei neuen Funktionen/Regeln mitpflegen.
 - **Git:** Entwicklung auf dem Branch des offenen PRs (#1: `claude/pensive-tesla-93hmoc`), solange er nicht gemergt ist;
   danach neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
-- **Design bleibt wie es ist** (dunkles Theme, `public/css/style.css`). Drei modernere Entwürfe wurden gezeigt und
-  abgelehnt, ein umgesetzter Apple-Stil (dunkel, alle Seiten) wurde ebenfalls zurückgenommen – kein Redesign ohne
-  ausdrücklichen Wunsch; nur gezielte Einzelverbesserungen.
+- **Design: Hallmark „Editorial“, Gefühl „Vereinsheim-gemütlich“** (Nutzerwunsch per `/hallmark redesign`, alle Seiten,
+  komplett neu; davor drei moderne Entwürfe und ein Apple-Stil abgelehnt). Hell = **Vereinsheft** (Verwaltung, Anmeldung,
+  Statistik: warmes Papier, schwarze Druckschrift, Bricolage Grotesque schmal 800 für Überschriften/Zahlen, Source Serif 4
+  für Text, eckig, kräftige Linie öffnet Abschnitte, Haarlinien statt Kästen); dunkel = **Kneipe am Abend**
+  (`html[data-mode="dark"]` auf Scorer, Live, `/tv`). Tokens in `public/css/tokens.css` (alte Namen `--bg`, `--accent` …
+  als Verweise), Schriften lokal in `public/fonts/` (Pi ohne Internet). Akzent = Vereinsblau; Grün = Checkout, Orange =
+  nächstes Spiel/Bogey, Rot = live, Blau = Schreiber. Hallmark-Regeln: keine Emojis/Pfeile an Beschriftungen, keine
+  Mittelpunkt-Aufzählungen (Kommas), keine Großbuchstaben-Beschriftungen. Prüfen: `sloplint.mjs` (Skill hallmark).
+  Weitere Umbauten nur auf ausdrücklichen Wunsch.
 
 ## Technik
 
@@ -87,9 +93,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   wer gerade spielt oder schreibt, wird nicht vorgeschlagen. Lieber ein Board ohne Vorschlag als eine Doppelbelegung.
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
-  „⇄ Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
+  „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
-- **Partie abbrechen** (Tablet, „✕ Abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
+- **Partie abbrechen** (Tablet, „Abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
   Nur online; offene Outbox-Eingaben des Spiels werden verworfen.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
@@ -97,27 +103,27 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
   Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
-- **Eingabeart je Tablet** (Knopf oben „Σ Gesamt“ / „🎯 Einzeln“, localStorage `dm_input_mode`): ganze Aufnahme oder
+- **Eingabeart je Tablet** (Knopf oben „Eingabe: Gesamt“ / „Eingabe: Einzeln“, localStorage `dm_input_mode`): ganze Aufnahme oder
   **Pfeil für Pfeil** (Double/Triple vorwählen, dann Zahl; 25, Bull, 0; ⌫ letzter Pfeil; OK = Rest der Pfeile 0).
   Automatisch eingetragen nach 3 Pfeilen, bei Checkout (Dart-Anzahl und Bull-Finish ergeben sich) und bei Bust
   (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
 - **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze
   erreicht, sperrt das Tablet die Eingabe und fragt, wer den Bullwurf gewonnen hat → Leg an diesen Spieler (Aufnahme mit `bull=1`,
-  0 Darts). Anzeige „Darts 39/45“; Live: „AUSBULLEN“-Streifen, danach 5 s „BULL“. Undo nimmt den Bullwurf zurück.
+  0 Darts). Anzeige „Darts 39/45“; Live: „Ausbullen“-Streifen, danach 5 s „Bull“. Undo nimmt den Bullwurf zurück.
 
 **Live-Ansicht**
 - Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
-  normale Live-Seite: **Kästen „NÄCHSTES SPIEL“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „NÄCHSTES SPIEL“ (orange) im selben Raster und genauso groß
+  normale Live-Seite: **Kästen „Nächstes Spiel“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „Nächstes Spiel“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
-- Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
+- Nach einem Checkout 5 Sekunden „Check“ auf der Kachel, dann das neue Leg.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage
-  `dm_tv_zoom`, Standard 225 % = zwei 3K-Kacheln nebeneinander auf 1920×1080; Liga hat immer 2 Boards). „☰ Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
+  `dm_tv_zoom`, Standard 225 % = zwei 3K-Kacheln nebeneinander auf 1920×1080; Liga hat immer 2 Boards). „Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
   Die 3K-Daten-Schnittstelle (live-backend.3k-darts.com) wird **nicht** abgefragt – automatisch „unser nächstes Spiel“
   bräuchte das (bei 3K nachfragen/erlauben lassen). Mauszeiger im TV-Modus nur bei Stillstand ausgeblendet.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
@@ -140,12 +146,12 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.
-  Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „● Live“ öffnet `/live` in neuem Tab.
+  Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „Live“ öffnet `/live` in neuem Tab.
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 
-**Vereinsfarben:** Blau `#4088c0` und Weiß – in der **Verwaltung** statt Grün (`body.admin` überschreibt `--accent` in
-`style.css`) und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
+**Vereinsfarben:** Blau `#4088c0` und Weiß – Akzent der hellen Seiten (`--color-brand`/`--color-accent` in `tokens.css`),
+Quadrat vor dem Namen in der Kopfzeile und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
 Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Grün = Checkout möglich).
 
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
