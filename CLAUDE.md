@@ -16,8 +16,10 @@ wie hier gearbeitet wird.
 - **README** bei neuen Funktionen/Regeln mitpflegen.
 - **Git:** Entwicklung auf dem Branch des offenen PRs (#1: `claude/pensive-tesla-93hmoc`), solange er nicht gemergt ist;
   danach neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
-- **Design bleibt wie es ist** (dunkles Theme, `public/css/style.css`). Drei modernere Entwürfe wurden gezeigt und
-  abgelehnt – kein Redesign ohne ausdrücklichen Wunsch; nur gezielte Einzelverbesserungen.
+- **Design: Apple-Stil, dunkel** (auf ausdrücklichen Wunsch, nachdem drei frühere „modernere“ Entwürfe abgelehnt wurden):
+  iOS-Dunkelmodus-Farben (`--bg #000`, `--panel #1c1c1e`, `--panel-2 #2c2c2e`), Systemschrift (-apple-system), Flächen ohne
+  harte Rahmen, durchscheinende Kopfzeile, Pillen-Knöpfe, Segmentschalter, getönte Flächen per `color-mix`. Alles in
+  `public/css/*.css` über Variablen in `style.css`; Aufbau/JS unverändert. Keine weiteren Umbauten ohne Wunsch.
 
 ## Technik
 

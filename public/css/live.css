@@ -8,7 +8,7 @@ main { max-width: 1600px; padding-top: 1rem; }
 @media (max-width: 400px) { .live-grid { grid-template-columns: 1fr; } }
 
 /* Kompakte Spielkarte */
-.lc { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.lc { background: var(--panel); border: 0; border-radius: 18px; overflow: hidden; }
 .lc.flash { animation: flash .7s; }
 @keyframes flash { from { box-shadow: 0 0 0 2px var(--accent); } }
 .lc-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: .35rem .7rem; background: var(--panel-2); font-size: .85rem; }
@@ -27,7 +27,7 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-name .oth { color: var(--muted); font-weight: 600; }
 .lc-score { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem; align-items: center; margin-top: .1rem; }
 .lc-score .rest { text-align: center; font-size: clamp(1.7rem, 2.6vw, 2.2rem); font-weight: 900; line-height: 1.05; font-variant-numeric: tabular-nums; }
-.lc-score .last { font-size: 1.1rem; font-weight: 800; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.lc-score .last { font-size: 1.1rem; font-weight: 700; color: #aeaeb2; font-variant-numeric: tabular-nums; }
 .lc-score .last.bust { color: var(--danger); text-decoration: line-through; }
 .lc-side.b .lc-score .last { text-align: right; }
 .lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--text); justify-self: center; }
@@ -38,12 +38,12 @@ main { max-width: 1600px; padding-top: 1rem; }
 
 
 /* Checkout-Anzeige nach einem gewonnenen Leg */
-.lc-side.checked { border-color: var(--accent); background: #143d27; }
+.lc-side.checked { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--bg)); }
 .lc-check { text-align: center; font-size: 2.1rem; font-weight: 900; letter-spacing: .08em; color: var(--accent); line-height: 1.15; margin-top: .1rem; animation: checkPop .5s ease-out; }
 @keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } to { transform: scale(1); } }
 
 /* Schreiber und Ausbullen auf der Kachel */
-.lc-marker { padding: .28rem .7rem; font-size: .85rem; text-align: center; color: #bfdbfe; background: #1e3a5f; border-top: 1px solid #2c4f7c; }
+.lc-marker { padding: .3rem .7rem; font-size: .85rem; text-align: center; color: var(--marker); background: color-mix(in srgb, var(--marker) 16%, var(--panel)); }
 .lc-marker b { color: #fff; }
 .lc-bull { padding: .3rem .7rem; font-size: .82rem; font-weight: 800; text-align: center; color: #1a1200; background: var(--warn); letter-spacing: .04em; }
 
@@ -53,13 +53,13 @@ body.tv { overflow: hidden; height: 100vh; }
 body.tv.idle, body.tv.idle * { cursor: none; }
 body.tv .topbar { display: none; }
 body.tv main { max-width: none; padding: 0; margin: 0; }
-.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 2.6vh; }
+.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--panel); border-bottom: .5px solid var(--line); font-size: 2.6vh; }
 .tv-brand { font-weight: 800; }
 .tv-count { color: var(--muted); flex: 1; }
 .tv-clock { font-weight: 800; font-variant-numeric: tabular-nums; }
 .tv-empty { height: 94vh; display: grid; place-items: center; font-size: 5vh; color: var(--muted); }
 .tv-grid { box-sizing: border-box; display: grid; }
-.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: .5em; border-width: .08em; }
+.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: .8em; }
 .tv .lc-head { font-size: 1em; padding: .3em .7em; grid-template-columns: auto 1fr auto; gap: .6em; }
 .tv .lc-head .board { font-size: 1.15em; font-weight: 800; }
 .tv .lc-head .bo { justify-self: center; font-size: .8em; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -78,7 +78,7 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: .3em; margin-top: .1em; }
 .tv .lc-score .rest { font-size: var(--rest); line-height: 1; text-align: center; }
 /* Letzte Aufnahme als Zahl neben dem Rest (außen), feste Breite für 3 Ziffern */
-.tv .lc-score .last { font-size: var(--last); font-weight: 800; color: #cbd5e1; min-width: 2em; line-height: 1; font-variant-numeric: tabular-nums; }
+.tv .lc-score .last { font-size: var(--last); font-weight: 700; color: #aeaeb2; min-width: 2em; line-height: 1; font-variant-numeric: tabular-nums; }
 .tv .lc-side.a .lc-score .last { text-align: left; }
 .tv .lc-side.b .lc-score .last { text-align: right; }
 /* Weißer Punkt „Anwurf“ innen neben dem Rest, wie in der normalen Live-Ansicht */
@@ -93,7 +93,7 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 
 /* Als Nächstes an den Boards: Kästen „Nächstes Spiel“ (normale Ansicht; TV-Größen darunter) */
 .nx-section { margin-bottom: 1.4rem; }
-.lc.nt { border: 2px solid var(--warn); display: flex; flex-direction: column; }
+.lc.nt { border: 2px solid color-mix(in srgb, var(--warn) 75%, transparent); display: flex; flex-direction: column; }
 .nt-tag { background: var(--warn); color: #1a1200; font-weight: 900; letter-spacing: .12em; text-align: center; font-size: .8rem; padding: .2rem; }
 .nt-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .05rem; padding: .5rem .8rem; text-align: center; min-width: 0; }
 .nt-name { font-size: 1.35rem; font-weight: 900; line-height: 1.25; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .05em; }

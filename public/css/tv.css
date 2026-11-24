@@ -4,18 +4,18 @@ body.tvstart { height: 100vh; overflow: hidden; margin: 0; }
 .tv-menu h1 { font-size: 3.2rem; margin: 0; }
 .tv-menu > p { font-size: 1.4rem; margin: 0; }
 .tv-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 28rem)); gap: 2rem; margin-top: 1rem; }
-.tv-choice { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 2.4rem 1.6rem; border-radius: 18px; background: var(--panel); border: 3px solid var(--line); color: var(--text); cursor: pointer; font: inherit; transition: border-color .15s, transform .15s; }
+.tv-choice { display: flex; flex-direction: column; align-items: center; gap: .6rem; padding: 2.6rem 1.6rem; border-radius: 28px; background: var(--panel); border: 3px solid transparent; color: var(--text); cursor: pointer; font: inherit; transition: border-color .15s, transform .15s; }
 .tv-choice:hover { border-color: var(--accent); transform: scale(1.03); }
 .tv-choice b { font-size: 2rem; }
 .tv-choice small { font-size: 1.05rem; color: var(--muted); }
 .tv-icon { font-size: 4rem; line-height: 1; }
 .tv-choice.off { opacity: .45; cursor: default; }
-.tv-choice.off:hover { border-color: var(--line); transform: none; }
+.tv-choice.off:hover { border-color: transparent; transform: none; }
 .tv-hint { font-size: 1rem !important; }
 .tv-frame { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; border: 0; background: var(--bg); transform-origin: 0 0; }
-.tv-back { position: fixed; left: .8rem; bottom: .8rem; z-index: 10; padding: .55rem .9rem; font-size: 1rem; font-weight: 700; border-radius: 10px; background: rgba(23, 27, 33, .85); color: var(--text); border: 1px solid var(--line); opacity: .45; cursor: pointer; transition: opacity .15s; }
+.tv-back { position: fixed; left: .8rem; bottom: .8rem; z-index: 10; padding: .55rem 1rem; font-size: 1rem; font-weight: 600; border-radius: 99px; background: rgba(23, 27, 33, .85); color: var(--text); border: 1px solid var(--line); opacity: .45; cursor: pointer; transition: opacity .15s; }
 .tv-back:hover { opacity: 1; }
 @media (max-width: 800px) { .tv-choices { grid-template-columns: 1fr; } }
 .tv-bar { position: fixed; left: 0; bottom: 0; z-index: 10; display: flex; align-items: center; gap: .4rem; padding: .5rem .6rem; background: var(--bg); border-top-right-radius: 12px; }
 .tv-bar .tv-back { position: static; opacity: 1; min-width: 2.6rem; background: var(--panel); }
-.tv-zoom-val { font-weight: 700; font-size: .95rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .6rem; min-width: 3.6rem; text-align: center; }
+.tv-zoom-val { font-weight: 600; font-size: .95rem; background: var(--panel); border: 0; border-radius: 99px; padding: .55rem .6rem; min-width: 3.6rem; text-align: center; }
