@@ -33,7 +33,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
   (mit Schreiber), damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
-  Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht, Darts, Average, Legs, Checkout-Weg. Gruppiert nach
+  Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht (grüner Rahmen), Anwurf im Leg (weißer Punkt), Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
   Nach einem Checkout steht auf der Kachel 5 Sekunden lang **CHECK** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
@@ -97,7 +97,7 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 7. Am Fernseher `http://192.168.1.10/live?tv` öffnen (**TV-Modus**, einmal auf den Bildschirm klicken = Vollbild).
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele übereinander, 3–4 als 2 × 2, 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „NÄCHSTES SPIEL – Bitte an Board …“.
-   Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigen grüner Rahmen und weißer Punkt (wie in der normalen Live-Ansicht).
+   Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigt der grüne Rahmen.
    Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen
    zweiten Raspberry Pi am Fernseher.
 

@@ -77,7 +77,7 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-score .last { font-size: var(--last); font-weight: 800; color: #cbd5e1; min-width: 2em; line-height: 1; font-variant-numeric: tabular-nums; }
 .tv .lc-side.a .lc-score .last { text-align: left; }
 .tv .lc-side.b .lc-score .last { text-align: right; }
-/* Weißer Punkt „am Wurf“ innen neben dem Rest, wie in der normalen Live-Ansicht */
+/* Weißer Punkt „Anwurf“ innen neben dem Rest, wie in der normalen Live-Ansicht */
 .tv .lc-score .dot { width: calc(var(--rest) * .2); height: calc(var(--rest) * .2); }
 .tv .lc-side.a .lc-score .dot { justify-self: start; }
 .tv .lc-side.b .lc-score .dot { justify-self: end; }

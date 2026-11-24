@@ -238,7 +238,8 @@ function card(g, flash) {
     const turn = st.turn === i;
     const last = lastOf(i);
     const lastEl = h('span.last' + (last && last.bust ? '.bust' : ''), last ? last.score : '');
-    const dot = turn ? h('span.dot', { title: 'am Wurf' }) : h('span');
+    // Weißer Punkt bleibt fest beim Spieler mit Anwurf im laufenden Leg (wer dran ist, zeigt der grüne Rahmen)
+    const dot = st.legStarter === i ? h('span.dot', { title: 'Anwurf' }) : h('span');
     const rest = h('span.rest', { class: restClass(p.remaining, g.double_out) }, p.remaining);
     return h('div.lc-side' + (i ? '.b' : '.a') + (turn ? '.turn' : ''),
       h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn)),

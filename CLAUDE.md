@@ -96,12 +96,13 @@ wie hier gearbeitet wird.
   normale Live-Seite: Streifen oben; **TV-Modus: eigene Kacheln „NÄCHSTES SPIEL“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
 - Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
+- **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
+  der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, 2 übereinander, 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
-  Rest **mittig unter dem Namen** (gleich breite Seitenspalten), weißer Punkt „am Wurf“ innen wie in der normalen Ansicht
-  (ein „ANWURF“-Schild wurde ausprobiert und abgelehnt).
+  Rest **mittig unter dem Namen** (gleich breite Seitenspalten).
   Passt eine Kachel nicht (Checkout-Weg, Ausbullen-Streifen), wird nur dort der Rest verkleinert. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
