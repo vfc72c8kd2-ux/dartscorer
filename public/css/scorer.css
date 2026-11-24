@@ -199,3 +199,12 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-menu button { min-height: 52px; font-size: var(--text-md); }
 .s-top .title .muted { margin-left: var(--space-xs); font-weight: 500; }
 .dslot { font-family: var(--font-display); }
+
+/* Vorschau des Rests während der Eingabe (noch nicht bestätigt) */
+.s-player .rest-was { color: var(--color-ink-2); }
+.s-player.previewing .rest-was { padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-paper-3); }
+.s-player.previewing .rest { text-decoration: underline dotted var(--color-muted); text-decoration-thickness: 3px; text-underline-offset: 0.12em; }
+.s-player .rest.bust { color: var(--color-live); text-decoration: none; }
+/* Rest im Checkout-Bereich grün, Bogey orange (gilt auch für die Vorschau) */
+.s-player .rest.co { color: var(--color-go); }
+.s-player .rest.bogey { color: var(--color-next); }

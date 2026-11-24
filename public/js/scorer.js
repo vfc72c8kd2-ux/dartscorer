@@ -406,7 +406,8 @@ function renderMatch() {
       h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
       h('div.meta',
         h('span', 'Ø ', h('b', fmtAvg(p.average))),
-        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg))),
+        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg)),
+        h('span.rest-was')),
       h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : '') + (v.id == null ? '.pending' : ''), v.score))),
       h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''),
     );
@@ -444,7 +445,60 @@ function renderMatch() {
     ),
   );
   updateDisplay(display);
+  updatePreview();
   updateSync();
+}
+
+/**
+ * Vorschau im Feld des Spielers am Wurf: Rest und Checkout-Weg nach der eingetippten, noch nicht bestätigten Aufnahme
+ * (Gesamt: die getippte Zahl; Pfeil für Pfeil: die bisherigen Pfeile, Checkout-Weg nur mit den restlichen Pfeilen).
+ */
+function updatePreview() {
+  if (!match || match.state.finished || match.state.bullOff) return;
+  const st = match.state;
+  const p = st.players[st.turn];
+  const dout = !!match.double_out;
+  const panel = document.querySelectorAll('.s-player')[st.turn];
+  if (!panel) return;
+  const restEl = panel.querySelector('.rest');
+  const coEl = panel.querySelector('.checkout');
+  const wasEl = panel.querySelector('.rest-was');
+  let score = null;
+  let left = 3;
+  let bust = false;
+  if (inputMode === 'darts' && dartBuf.length) {
+    const ev = Darts.evaluateDarts(p.remaining, dartBuf, dout);
+    score = ev.sum;
+    left = 3 - ev.count;
+    bust = ev.status === 'bust';
+  } else if (inputMode !== 'darts' && input !== '' && Darts.isValidVisitScore(Number(input))) {
+    score = Number(input);
+    const r = p.remaining - score;
+    bust = r < 0 || (dout && r === 1) || (r === 0 && !Darts.isCheckoutPossible(p.remaining, dout));
+  }
+  if (score === null) {
+    panel.classList.remove('previewing');
+    restEl.textContent = p.remaining;
+    restEl.className = `rest ${restClass(p.remaining, dout)}`;
+    if (wasEl) wasEl.textContent = '';
+    coEl.textContent = p.suggestion ? p.suggestion.join('  ') : '';
+    return;
+  }
+  panel.classList.add('previewing');
+  if (wasEl) wasEl.textContent = `vorher ${p.remaining}`;
+  if (bust) {
+    restEl.textContent = 'Bust';
+    restEl.className = 'rest bust';
+    coEl.textContent = '';
+    return;
+  }
+  const r = p.remaining - score;
+  restEl.textContent = r;
+  restEl.className = `rest ${restClass(r, dout)}`;
+  if (r === 0) { coEl.textContent = 'Gecheckt'; return; }
+  const sug = left > 0 ? Darts.checkoutSuggestion(r, dout, left) : null;
+  coEl.textContent = sug ? sug.join('  ')
+    : left > 0 && left < 3 && Darts.isCheckoutPossible(r, dout) ? `Mit ${left} Dart${left > 1 ? 's' : ''} nicht zu checken` : '';
 }
 
 /** Menü im Spiel: Eingabeart, Spieleliste, Partie abbrechen (aus der Kopfzeile hierher, damit sie ruhig bleibt). */
@@ -566,6 +620,7 @@ function updateDisplay(display = document.querySelector('.s-display')) {
   if (!display) return;
   display.querySelector('.val').textContent = input || '0';
   display.classList.toggle('invalid', input !== '' && !Darts.isValidVisitScore(Number(input)));
+  updatePreview();
 }
 
 function typeDigit(n) {

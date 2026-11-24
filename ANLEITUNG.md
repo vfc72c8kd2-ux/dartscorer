@@ -166,6 +166,7 @@ Gilt für **Android-Tablets mit Chrome**.
 | Was | Wie |
 |---|---|
 | Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
+| Rest vorab sehen | Schon beim Tippen zeigt das Spielerfeld den Rest nach dieser Eingabe und den Checkout-Weg (z. B. nach 2 Pfeilen: was der 3. noch bringen muss); erst **OK** trägt ein |
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
