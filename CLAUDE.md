@@ -117,8 +117,9 @@ wie hier gearbeitet wird.
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 
-**Vereinsfarben:** Blau `#4088c0` und Weiß – bisher nur im App-Symbol des Scorers (`public/icons/`, Manifest
-`public/scorer.webmanifest`, Installation unter Android über `chrome://flags`, siehe README).
+**Vereinsfarben:** Blau `#4088c0` und Weiß – in der **Verwaltung** statt Grün (`body.admin` überschreibt `--accent` in
+`style.css`) und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
+Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Grün = Checkout möglich).
 
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 

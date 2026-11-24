@@ -15,6 +15,9 @@
   color-scheme: dark;
 }
 * { box-sizing: border-box; }
+/* Verwaltung in den Vereinsfarben Blau und Weiß (Scorer und Live bleiben grün: Grün = Checkout möglich) */
+body.admin { --accent: #4088c0; --accent-ink: #ffffff; }
+body.admin .rest.co { color: #2fbf71; }
 html, body { margin: 0; background: var(--bg); color: var(--text); }
 body { font-size: 15px; line-height: 1.45; }
 a { color: var(--accent); text-decoration: none; }
