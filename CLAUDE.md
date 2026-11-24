@@ -96,7 +96,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
-- **Partie abbrechen** (Tablet, „Abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
+- **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
   Nur online; offene Outbox-Eingaben des Spiels werden verworfen.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
@@ -104,10 +104,13 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
   Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
-- **Eingabeart je Tablet** (Knopf oben „Eingabe: Gesamt“ / „Eingabe: Einzeln“, localStorage `dm_input_mode`): ganze Aufnahme oder
+- **Eingabeart je Tablet** (oben „Menü“ → „Eingabe: jeden Pfeil einzeln / ganze Aufnahme“, localStorage `dm_input_mode`): ganze Aufnahme oder
   **Pfeil für Pfeil** (Double/Triple vorwählen, dann Zahl; 25, Bull, 0; ⌫ letzter Pfeil; OK = Rest der Pfeile 0).
   Automatisch eingetragen nach 3 Pfeilen, bei Checkout (Dart-Anzahl und Bull-Finish ergeben sich) und bei Bust
   (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
+- **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Partie
+  abbrechen); Spielerfelder nur Rest, Ø, Darts, letzte 3 Aufnahmen (180er/Checkout-Quote in der Auswertung am Ende); kein
+  „am Wurf“-Schild (grüner Rahmen genügt); flache Tasten, Schnelltasten umrandet.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
 - **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze
   erreicht, sperrt das Tablet die Eingabe und fragt, wer den Bullwurf gewonnen hat → Leg an diesen Spieler (Aufnahme mit `bull=1`,

@@ -387,15 +387,15 @@ function currentThrowerName() {
 
 function renderMatch() {
   const st = match.state;
-  const title = [match.board_name, match.competition_name || 'Freies Spiel', match.label !== 'Freies Spiel' && match.label,
-    `${match.start_score}, ${bestOf(match)}, Leg ${st.currentLeg}`].filter(Boolean).join(', ');
+  // Kopfzeile kurz: Board und Leg; Wettbewerb und Runde stehen auf der Anzeige vor dem Spiel
+  const title = h('span', h('b', match.board_name || 'Freies Spiel'), h('span.muted', `  Leg ${st.currentLeg}, ${bestOf(match)}`));
   const currentLeg = st.legs[st.legs.length - 1];
 
   // Vor dem ersten Wurf: Anwurf deutlich sichtbar wechselbar
   const canSwap = match.visits.length === 0 && !match.pending;
   const panels = [0, 1].map((i) => {
     const p = st.players[i];
-    const hist = currentLeg.visits.filter((v) => v.slot === i).slice(-6);
+    const hist = currentLeg.visits.filter((v) => v.slot === i).slice(-3);
     return h('div.s-player' + (st.turn === i ? '.active' : '') + (canSwap ? '.pickable' : ''), {
       onclick: canSwap && st.turn !== i ? () => setStarter(i) : null,
       title: canSwap && st.turn !== i ? 'Antippen: dieser Spieler beginnt' : null,
@@ -406,9 +406,7 @@ function renderMatch() {
       h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
       h('div.meta',
         h('span', 'Ø ', h('b', fmtAvg(p.average))),
-        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg)),
-        h('span', '180er ', h('b', p.count180)),
-        h('span', 'Checkout ', h('b', `${p.checkouts}/${p.checkoutAttempts}`))),
+        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg))),
       h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : '') + (v.id == null ? '.pending' : ''), v.score))),
       h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''),
     );
@@ -423,10 +421,7 @@ function renderMatch() {
   root.replaceChildren(
     topBar(title,
       match.marker_name && h('span.marker-top', `Schreiber: ${match.marker_name}`),
-      h('button.small.mode-switch', { onclick: toggleInputMode, title: 'Eingabeart wechseln' },
-        inputMode === 'darts' ? 'Eingabe: Einzeln' : 'Eingabe: Gesamt'),
-      h('button.small.danger', { onclick: abortGame }, 'Abbrechen'),
-      h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
+      h('button.small', { onclick: openMenu, title: 'Eingabeart, Spieleliste, Partie abbrechen' }, 'Menü')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
     canSwap ? h('div.s-starter',
@@ -450,6 +445,22 @@ function renderMatch() {
   );
   updateDisplay(display);
   updateSync();
+}
+
+/** Menü im Spiel: Eingabeart, Spieleliste, Partie abbrechen (aus der Kopfzeile hierher, damit sie ruhig bleibt). */
+function openMenu() {
+  const close = () => dialog.close();
+  dialog.replaceChildren(
+    h('h2', 'Menü'),
+    h('div.s-menu',
+      h('button', { onclick: () => { close(); toggleInputMode(); } },
+        inputMode === 'darts' ? 'Eingabe: ganze Aufnahme' : 'Eingabe: jeden Pfeil einzeln'),
+      h('button', { onclick: () => { close(); location.hash = ''; } }, 'Zur Spieleliste'),
+      h('button.danger', { onclick: () => { close(); abortGame(); } }, 'Partie abbrechen'),
+      h('button.primary', { onclick: close }, 'Zurück zum Spiel')),
+  );
+  dialog.onclose = null;
+  dialog.showModal();
 }
 
 // ---------- Eingabe Pfeil für Pfeil ----------

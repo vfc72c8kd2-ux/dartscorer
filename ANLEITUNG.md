@@ -170,8 +170,8 @@ Gilt für **Android-Tablets mit Chrome**.
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
 | Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
-| Jeden Pfeil einzeln | oben **Eingabe: Gesamt** antippen, dann steht dort **Eingabe: Einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
-| Partie abbrechen | oben **Abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
+| Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
+| Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
 
 Fällt das **WLAN kurz aus**, einfach weiterspielen: Die Eingaben werden gespeichert und automatisch
