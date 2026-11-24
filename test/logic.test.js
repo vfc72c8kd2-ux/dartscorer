@@ -743,3 +743,35 @@ test('Partie abbrechen: freies Spiel gelöscht, Turnierspiel wieder offen', () =
   // Beendete Spiele lassen sich nicht abbrechen
   assert.throws(() => svc.abortGame(gid), /bereits beendet/);
 });
+
+test('Eingabe Pfeil für Pfeil: Summe, Checkout und Bust', () => {
+  const D = (n, mult = 1) => ({ n, mult });
+  // normale Aufnahme
+  assert.deepStrictEqual(Darts.evaluateDarts(501, [D(18, 3), D(5), D(20, 3)]), { sum: 119, rest: 382, status: 'done', count: 3 });
+  assert.strictEqual(Darts.evaluateDarts(501, [D(18, 3)]).status, 'open');
+  assert.strictEqual(Darts.dartLabel(D(18, 3)), 'T18');
+  assert.strictEqual(Darts.dartLabel(D(25, 2)), 'Bull');
+  assert.strictEqual(Darts.dartValue(D(25, 3)), null, 'Triple 25 gibt es nicht');
+  // Checkout mit Doppel nach 2 Darts
+  assert.deepStrictEqual(Darts.evaluateDarts(56, [D(16), D(20, 2)]), { sum: 56, rest: 0, status: 'checkout', count: 2, bullFinish: false });
+  // Bull-Finish
+  assert.strictEqual(Darts.evaluateDarts(50, [D(25, 2)]).bullFinish, true);
+  // Rest 0 ohne Doppel = Bust (Double Out), bei Single Out ein Checkout
+  assert.strictEqual(Darts.evaluateDarts(40, [D(20), D(20)]).status, 'bust');
+  assert.strictEqual(Darts.evaluateDarts(40, [D(20), D(20)], false).status, 'checkout');
+  // Überworfen und Rest 1
+  assert.deepStrictEqual(Darts.evaluateDarts(20, [D(20, 3)]), { sum: 60, rest: -40, status: 'bust', count: 1 });
+  assert.strictEqual(Darts.evaluateDarts(21, [D(20)]).status, 'bust');
+
+  // Server: Bust-Kennzeichen wird übernommen, auch wenn die Punkte genau den Rest ergeben
+  const { svc, player } = setup();
+  const g = svc.createFriendly({ a: [player('A')], b: [player('B')], start_score: 301, legs_to_win: 1 });
+  svc.addVisit(g.id, { score: 180 });
+  svc.addVisit(g.id, { score: 0 });
+  let m = svc.addVisit(g.id, { score: 121, bust: 1 });
+  assert.strictEqual(m.state.players[0].remaining, 121, 'Bust zählt nicht');
+  assert.strictEqual(m.visits.at(-1).bust, 1);
+  svc.addVisit(g.id, { score: 0 });
+  m = svc.addVisit(g.id, { score: 121, darts: 3 });
+  assert.strictEqual(m.state.finished, true);
+});

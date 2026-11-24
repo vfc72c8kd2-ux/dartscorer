@@ -16,6 +16,11 @@ let match = null;     // lokaler Stand (Server + offene Eingaben), siehe Outbox.
 let input = '';       // aktuelle Eingabe
 let wakeLock = null;
 let aborting = null; // Spiel-ID, die dieses Gerät gerade abbricht
+// Eingabeart, auf dem Tablet gespeichert: 'total' = ganze Aufnahme, 'darts' = Pfeil für Pfeil
+const MODE_KEY = 'dm_input_mode';
+let inputMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'darts' ? 'darts' : 'total'; } catch { return 'total'; } })();
+let dartBuf = [];     // bereits eingegebene Pfeile der laufenden Aufnahme
+let dartMult = 1;     // gewählter Ring für den nächsten Pfeil (1, 2 = Double, 3 = Triple)
 let sseOnline = false;
 let firstList = true; // beim ersten Laden laufendes Spiel des Boards direkt öffnen
 let board = loadBoard();
@@ -344,6 +349,7 @@ function updateSync() {
 async function openGame(id) {
   gameId = id;
   input = '';
+  dartBuf = []; dartMult = 1;
   requestWake();
   if (Outbox.entry(id)) refreshView(); // sofort lokalen Stand zeigen
   try {
@@ -416,6 +422,8 @@ function renderMatch() {
   root.replaceChildren(
     topBar(title,
       match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`),
+      h('button.small.mode-switch', { onclick: toggleInputMode, title: 'Eingabeart wechseln' },
+        inputMode === 'darts' ? '🎯 Einzeln' : 'Σ Gesamt'),
       h('button.small.danger', { onclick: abortGame }, '✕ Abbrechen'),
       h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
@@ -424,7 +432,7 @@ function renderMatch() {
       h('span.s-starter-text', '🎯 Anwurf: ', h('b', currentThrowerName())),
       h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
       h('button.s-starter-btn', { onclick: swapStarter }, '⇄ Anwurf tauschen')) : '',
-    st.bullOff ? bullOffPanel(st) : h('div.s-input',
+    st.bullOff ? bullOffPanel(st) : inputMode === 'darts' ? dartsPanel(st) : h('div.s-input',
       h('div.s-quick',
         QUICK.map((q) => key(q === 0 ? 'No Score' : q, () => submit(q), q === 0 ? '.zero' : '.quick')),
         key('↶ Undo', undo, '.undo'),
@@ -441,6 +449,79 @@ function renderMatch() {
   );
   updateDisplay(display);
   updateSync();
+}
+
+// ---------- Eingabe Pfeil für Pfeil ----------
+function toggleInputMode() {
+  inputMode = inputMode === 'darts' ? 'total' : 'darts';
+  try { localStorage.setItem(MODE_KEY, inputMode); } catch { /* egal */ }
+  input = ''; dartBuf = []; dartMult = 1;
+  toast(inputMode === 'darts' ? 'Eingabe: jeden Pfeil einzeln' : 'Eingabe: ganze Aufnahme', true);
+  refreshView();
+}
+
+function dartsPanel(st) {
+  const remaining = st.players[st.turn].remaining;
+  const ev = Darts.evaluateDarts(remaining, dartBuf, !!match.double_out);
+  const key = (label, fn, cls = '', attrs = {}) => h('button.key' + cls, { onclick: fn, ...attrs }, label);
+  const slots = [0, 1, 2].map((i) => h('span.dslot' + (dartBuf[i] ? '.set' : i === dartBuf.length ? '.next' : ''),
+    dartBuf[i] ? Darts.dartLabel(dartBuf[i]) : `${i + 1}.`));
+  const multName = dartMult === 3 ? 'Triple' : dartMult === 2 ? 'Double' : '';
+  return h('div.s-input.s-darts',
+    h('div.d-side',
+      h('div.d-display',
+        h('div.d-hint', `${currentThrowerName()} wirft`, multName && h('b.d-mult', ` · ${multName}`)),
+        h('div.d-slots', slots),
+        h('div.d-sum', h('span', 'Summe ', h('b', ev.sum)), h('span', 'Rest ', h('b', ev.rest)))),
+      h('div.d-mods',
+        key('Double', () => setMult(2), '.mod' + (dartMult === 2 ? '.on' : '')),
+        key('Triple', () => setMult(3), '.mod' + (dartMult === 3 ? '.on' : ''))),
+      h('div.d-extra',
+        key('25', () => addDart(25), '.alt2', { disabled: dartMult === 3 }),
+        key('Bull', () => { dartMult = 2; addDart(25); }, '.alt2'),
+        key('0', () => { dartMult = 1; addDart(0); }, '.zero'),
+        key('⌫', dartBack, '.alt'),
+        key('↶ Undo', undo, '.undo'),
+        key('OK', submitDarts, '.ok', { title: 'Aufnahme eintragen (fehlende Pfeile = 0)' }))),
+    h('div.d-nums', Array.from({ length: 20 }, (_, i) => key(String(i + 1), () => addDart(i + 1), '.num'))),
+  );
+}
+
+function setMult(m) { dartMult = dartMult === m ? 1 : m; refreshView(); }
+
+function dartBack() {
+  if (dartMult !== 1) dartMult = 1;
+  else dartBuf.pop();
+  refreshView();
+}
+
+function addDart(n) {
+  if (!match || match.state.finished || dartBuf.length >= 3) return;
+  const d = { n, mult: n === 0 ? 1 : dartMult };
+  if (Darts.dartValue(d) == null) { toast('Triple 25 gibt es nicht.'); return; }
+  dartBuf.push(d);
+  dartMult = 1;
+  const remaining = match.state.players[match.state.turn].remaining;
+  const ev = Darts.evaluateDarts(remaining, dartBuf, !!match.double_out);
+  if (ev.status === 'open') { refreshView(); return; }
+  submitDarts();
+}
+
+/** Pfeile als Aufnahme eintragen (Checkout, Bust oder nach 3 Pfeilen; „OK“ auch früher – fehlende Pfeile zählen 0). */
+function submitDarts() {
+  if (!match || match.state.finished) return;
+  const remaining = match.state.players[match.state.turn].remaining;
+  const ev = Darts.evaluateDarts(remaining, dartBuf, !!match.double_out);
+  const extra = {};
+  let darts;
+  if (ev.status === 'bust') extra.bust = 1;
+  if (ev.status === 'checkout') { darts = ev.count; if (ev.bullFinish) extra.bull_finish = 1; }
+  try { Game.buildVisit(match, match.state, { score: ev.sum, darts, ...extra }); } catch (e) { toast(e.message); return; }
+  const labels = dartBuf.map(Darts.dartLabel).join(' · ');
+  dartBuf = []; dartMult = 1;
+  if (ev.status === 'bust') toast(`Überworfen – Bust! (${labels})`);
+  else if (ev.status === 'checkout') toast(`Gecheckt: ${ev.sum} mit ${ev.count} Dart${ev.count > 1 ? 's' : ''} (${labels})`, true);
+  Outbox.addVisit(gameId, ev.sum, darts, extra);
 }
 
 /** Beide haben die Dart-Grenze erreicht: Wer hat den Bullwurf gewonnen? */
@@ -651,7 +732,7 @@ function renderFinished() {
 
 // Hardware-Tastatur
 document.addEventListener('keydown', (e) => {
-  if (!match || match.state.finished || dialog.open || e.target.matches('input, select')) return;
+  if (!match || match.state.finished || dialog.open || inputMode !== 'total' || e.target.matches('input, select')) return;
   if (/^\d$/.test(e.key)) typeDigit(Number(e.key));
   else if (e.key === 'Backspace') backspace();
   else if (e.key === 'Enter') submit(Number(input || 0));

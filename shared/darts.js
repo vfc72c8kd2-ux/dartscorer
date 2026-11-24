@@ -277,7 +277,51 @@
     return bullFinishPossible(remaining, darts);
   }
 
+  /**
+   * Eingabe Pfeil für Pfeil: ein Dart als { n: 0–20 oder 25, mult: 1–3 }.
+   * Gültig: 1–20 einfach/doppelt/dreifach, 25 einfach oder doppelt (Bull), 0 = daneben.
+   */
+  function dartValue(d) {
+    const n = Number(d.n);
+    const mult = Number(d.mult) || 1;
+    if (n === 0) return 0;
+    if (n === 25 && mult <= 2) return 25 * mult;
+    if (Number.isInteger(n) && n >= 1 && n <= 20 && mult >= 1 && mult <= 3) return n * mult;
+    return null;
+  }
+
+  /** Anzeige eines Darts: „T18“, „D16“, „5“, „25“, „Bull“, „0“. */
+  function dartLabel(d) {
+    if (Number(d.n) === 0) return '0';
+    if (Number(d.n) === 25) return d.mult === 2 ? 'Bull' : '25';
+    return (d.mult === 3 ? 'T' : d.mult === 2 ? 'D' : '') + d.n;
+  }
+
+  /**
+   * Stand einer Aufnahme aus einzelnen Darts.
+   * status: 'open' (weiterwerfen), 'done' (3 Darts), 'checkout' (Rest 0 regelgerecht), 'bust' (überworfen).
+   */
+  function evaluateDarts(remaining, darts, doubleOut = true) {
+    let sum = 0;
+    for (let i = 0; i < darts.length; i++) {
+      const v = dartValue(darts[i]);
+      if (v == null) throw new Error('Ungültiger Dart.');
+      sum += v;
+      const rest = remaining - sum;
+      const last = darts[i];
+      if (rest < 0 || (doubleOut && rest === 1)) return { sum, rest, status: 'bust', count: i + 1 };
+      if (rest === 0) {
+        if (doubleOut && last.mult !== 2) return { sum, rest, status: 'bust', count: i + 1 };
+        return { sum, rest, status: 'checkout', count: i + 1, bullFinish: Number(last.n) === 25 && last.mult === 2 };
+      }
+    }
+    return { sum, rest: remaining - sum, status: darts.length >= 3 ? 'done' : 'open', count: darts.length };
+  }
+
   return {
+    dartValue,
+    dartLabel,
+    evaluateDarts,
     bullFinishPossible,
     bullFinishRequired,
     IMPOSSIBLE_SCORES,

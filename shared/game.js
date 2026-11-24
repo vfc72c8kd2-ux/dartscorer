@@ -144,9 +144,12 @@ function buildVisit(match, state, input) {
   const doubleOut = !!match.double_out;
   const after = remaining - score;
 
-  let bust = false;
+  // input.bust: bei Eingabe Pfeil für Pfeil erkannt (z. B. Rest 0 ohne Doppel)
+  let bust = !!input.bust;
   let darts = 3;
-  if (after < 0 || (doubleOut && after === 1)) {
+  if (bust) {
+    // überworfen – zählt mit 3 Darts
+  } else if (after < 0 || (doubleOut && after === 1)) {
     bust = true;
   } else if (after === 0) {
     if (!Darts.isCheckoutPossible(remaining, doubleOut)) {

@@ -164,7 +164,7 @@ const Outbox = (() => {
           try {
             let m;
             if (op.type === 'visit') {
-              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, bull: op.bull, winner: op.winner, bull_finish: op.bull_finish, client_id: op.client_id, base: lastServerId(e.server) });
+              m = await request('POST', `/api/games/${id}/visits`, { score: op.score, darts: op.darts, bust: op.bust, bull: op.bull, winner: op.winner, bull_finish: op.bull_finish, client_id: op.client_id, base: lastServerId(e.server) });
             } else if (op.type === 'flag') {
               m = await request('PUT', `/api/games/${id}/bullfinish`, { client_id: op.client_id, value: 1 });
             } else {

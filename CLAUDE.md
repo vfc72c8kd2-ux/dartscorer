@@ -88,6 +88,10 @@ wie hier gearbeitet wird.
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).
 - Rest im Checkout-Bereich **grün**, Bogey (159, 162, 163, 165, 166, 168, 169 bei Double Out) **orange** – Scorer und Live.
   Tasten 1/2/3 im Checkout-Bereich grün; **gedrückt halten** (450 ms) = Checkout mit so vielen Darts.
+- **Eingabeart je Tablet** (Knopf oben „Σ Gesamt“ / „🎯 Einzeln“, localStorage `dm_input_mode`): ganze Aufnahme oder
+  **Pfeil für Pfeil** (Double/Triple vorwählen, dann Zahl; 25, Bull, 0; ⌫ letzter Pfeil; OK = Rest der Pfeile 0).
+  Automatisch eingetragen nach 3 Pfeilen, bei Checkout (Dart-Anzahl und Bull-Finish ergeben sich) und bei Bust
+  (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
 - **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze
   erreicht, sperrt das Tablet die Eingabe und fragt, wer den Bullwurf gewonnen hat → Leg an diesen Spieler (Aufnahme mit `bull=1`,
@@ -135,5 +139,5 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 - Trainingssimulation (11 Spieler, 3 Gruppen, 3 Boards, 3er Bo5/4er Bo3, K.-o. Bo5, Ausbullen ab 45) dauerte geschätzt
   3–4 Stunden (20 s je Aufnahme, 2 min Wechsel). Mit 6 Spielern in der K.-o.-Runde gibt es 2 Freilose, Board 3 hat dann frei.
 - USB-Stick wird unter Raspberry Pi OS Lite nicht automatisch eingehängt (Sicherung dann nur lokal).
-- Möglich, aber noch nicht gewünscht: direkter Vergleich in Tabellen, Cricket, Eingabe Dart für Dart, Export (PDF/CSV),
+- Möglich, aber noch nicht gewünscht: direkter Vergleich in Tabellen, Cricket, Export (PDF/CSV),
   Zugriff von außen (z. B. Cloudflare Tunnel mit HTTPS).
