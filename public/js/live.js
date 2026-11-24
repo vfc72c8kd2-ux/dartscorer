@@ -151,9 +151,10 @@ function renderTV(changedId) {
   const unit = Math.max(8, Math.min(best.tw / 30, best.th / 22));
   // Rest so groß wie möglich: drei Ziffern müssen in eine Kachelhälfte passen,
   // und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik bleibt die restliche Höhe
-  // Daneben (außen) steht die letzte Aufnahme in gut einem Drittel der Größe
+  // Daneben (außen) steht die letzte Aufnahme in gut einem Drittel der Größe, innen der Punkt „am Wurf“;
+  // beide Seitenspalten sind gleich breit, damit der Rest genau mittig unter dem Namen steht
   const half = best.tw / 2 - unit * 1.8;
-  const rest = Math.max(24, Math.min(unit * 9, half / 2.75, best.th - unit * 12));
+  const rest = Math.max(24, Math.min(unit * 9, half / 3.5, best.th - unit * 12));
   const last = Math.max(12, rest * 0.34);
   const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
   // Namen auf den „Nächstes Spiel“-Kacheln: so groß, wie Breite und Höhe es erlauben
@@ -239,10 +240,8 @@ function card(g, flash) {
     const lastEl = h('span.last' + (last && last.bust ? '.bust' : ''), last ? last.score : '');
     const dot = turn ? h('span.dot', { title: 'am Wurf' }) : h('span');
     const rest = h('span.rest', { class: restClass(p.remaining, g.double_out) }, p.remaining);
-    const name = h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn));
     return h('div.lc-side' + (i ? '.b' : '.a') + (turn ? '.turn' : ''),
-      // TV: wer das laufende Leg begonnen hat (in der normalen Ansicht zeigt der Punkt, wer am Wurf ist)
-      TV && st.legStarter === i ? h('div.lc-namerow', name, h('span.lc-anwurf', 'Anwurf')) : name,
+      h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn)),
       h('div.lc-score', i === 0 ? [lastEl, rest, dot] : [dot, rest, lastEl]),
       h('div.lc-co', turn && p.suggestion ? p.suggestion.join(' ') : ''),
     );
