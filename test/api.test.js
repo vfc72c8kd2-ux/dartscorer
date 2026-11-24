@@ -121,3 +121,23 @@ test('Offline-Übertragung: Wiederholung und Konflikte', async (t) => {
   const live = (await client(base)('GET', '/api/live')).data;
   assert.ok(!JSON.stringify(live).includes('c3'));
 });
+
+test('Scorer als App installierbar (Manifest und Symbole ohne Login)', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const res = await fetch(base + '/scorer.webmanifest');
+  assert.strictEqual(res.status, 200);
+  assert.match(res.headers.get('content-type'), /manifest\+json/);
+  const m = await res.json();
+  assert.strictEqual(m.start_url, '/scorer');
+  assert.strictEqual(m.display, 'fullscreen');
+  for (const size of ['192x192', '512x512']) {
+    const icon = m.icons.find((i) => i.sizes === size);
+    assert.ok(icon, `Symbol ${size} fehlt`);
+    const r = await fetch(base + icon.src);
+    assert.strictEqual(r.status, 200);
+    assert.strictEqual(r.headers.get('content-type'), 'image/png');
+  }
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'public', 'scorer.html'), 'utf8');
+  assert.ok(html.includes('<link rel="manifest" href="/scorer.webmanifest">'), 'Scorer-Seite verweist auf das Manifest');
+});

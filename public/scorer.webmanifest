@@ -1,0 +1,19 @@
+{
+  "name": "Dart Scorer",
+  "short_name": "Dart Scorer",
+  "description": "Tablet-Scorer des Dart Managers",
+  "lang": "de",
+  "id": "/scorer",
+  "start_url": "/scorer",
+  "scope": "/",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "any",
+  "background_color": "#0f1216",
+  "theme_color": "#0f1216",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

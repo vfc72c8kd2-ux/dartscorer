@@ -59,8 +59,8 @@ Beim ersten Aufruf erscheint die **Ersteinrichtung**: dort das erste Admin-Konto
 Alternativ beim ersten Start per Umgebungsvariablen: `ADMIN_USER=chef ADMIN_PASSWORD=… npm start`.
 Danach unter *Benutzer* je Tablet (oder für alle Schreiber) ein Konto mit Rolle **Schreiber** anlegen.
 
-Tablet und Rechner müssen im selben Netzwerk sein. Tipp: Scorer-Seite auf dem Tablet
-„Zum Home-Bildschirm hinzufügen“, dann läuft sie im Vollbild.
+Tablet und Rechner müssen im selben Netzwerk sein. Tipp: Scorer-Seite auf dem Tablet als App installieren,
+dann läuft sie im Vollbild (siehe *Scorer als App auf dem Tablet*).
 
 Konfiguration über Umgebungsvariablen: `PORT` (Standard 3000, auf dem Pi 80), `DB_FILE` (Standard `data/dartscorer.db`, auf dem Pi `/var/lib/dartscorer/dartscorer.db`).
 
@@ -91,8 +91,8 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
    Optional `--hostname dartpi` (dann zusätzlich `http://dartpi.local`) oder `--port 3000`.
 4. Im Router dem Pi eine **feste IP** geben (DHCP-Reservierung), z. B. `192.168.1.10`.
 5. Im Browser `http://192.168.1.10/` öffnen → Admin-Konto anlegen → Boards, Schreiber-Konten, Spieler anlegen.
-6. Auf jedem Tablet `http://192.168.1.10/scorer` öffnen, anmelden, Board wählen und die Seite zum
-   Startbildschirm hinzufügen. **Bildschirm-Abschaltung in den Tablet-Einstellungen auf „nie“ stellen**
+6. Auf jedem Tablet `http://192.168.1.10/scorer` öffnen, anmelden, Board wählen und den Scorer
+   als App installieren (siehe unten). **Bildschirm-Abschaltung in den Tablet-Einstellungen auf „nie“ stellen**
    (das automatische Wachhalten funktioniert im lokalen Netz ohne HTTPS nicht).
 7. Am Fernseher `http://192.168.1.10/live?tv` öffnen (**TV-Modus**, einmal auf den Bildschirm klicken = Vollbild).
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele übereinander, 3–4 als 2 × 2, 6 als 2 × 3 …
@@ -124,6 +124,23 @@ sudo rm -f /var/lib/dartscorer/dartscorer.db-wal /var/lib/dartscorer/dartscorer.
 sudo chown <benutzer>: /var/lib/dartscorer/dartscorer.db
 sudo systemctl start dartscorer
 ```
+
+### Scorer als App auf dem Tablet (Vollbild)
+
+Der Scorer bringt ein App-Symbol (Dartscheibe) mit und öffnet sich als App ohne Adressleiste im Vollbild.
+
+**Android (Chrome):** Chrome erlaubt das Installieren nur bei sicheren Verbindungen. Im Vereins-WLAN (`http://…`)
+deshalb einmalig je Tablet freischalten:
+1. In Chrome `chrome://flags` öffnen, nach **„Insecure origins treated as secure“** suchen.
+2. Die Adresse des Pi eintragen, z. B. `http://192.168.1.10` (ohne `/scorer`), auf **Enabled** stellen, **Relaunch** tippen.
+3. `http://192.168.1.10/scorer` öffnen, anmelden, im Chrome-Menü (⋮) **„App installieren“** bzw.
+   „Zum Startbildschirm hinzufügen“ → **Installieren** wählen.
+4. Ab jetzt den Scorer über das Symbol **„Dart Scorer“** starten. Das Board bleibt gespeichert.
+   Nebeneffekt der Freischaltung: Der Bildschirm bleibt während eines Spiels automatisch an.
+
+Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-Adresse als Startseite.
+
+**iPad (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“.
 
 ## Ablauf
 
