@@ -16,14 +16,15 @@ wie hier gearbeitet wird.
 - **README** bei neuen Funktionen/Regeln mitpflegen.
 - **Git:** Entwicklung auf dem Branch des offenen PRs (#1: `claude/pensive-tesla-93hmoc`), solange er nicht gemergt ist;
   danach neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
-- **Design: Hallmark „Editorial“, Gefühl „Vereinsheim-gemütlich“** (Nutzerwunsch per `/hallmark redesign`, alle Seiten,
-  komplett neu; davor drei moderne Entwürfe und ein Apple-Stil abgelehnt). Hell = **Vereinsheft** (Verwaltung, Anmeldung,
-  Statistik: warmes Papier, schwarze Druckschrift, Bricolage Grotesque schmal 800 für Überschriften/Zahlen, Source Serif 4
-  für Text, eckig, kräftige Linie öffnet Abschnitte, Haarlinien statt Kästen); dunkel = **Kneipe am Abend**
-  (`html[data-mode="dark"]` auf Scorer, Live, `/tv`). Tokens in `public/css/tokens.css` (alte Namen `--bg`, `--accent` …
-  als Verweise), Schriften lokal in `public/fonts/` (Pi ohne Internet). Akzent = Vereinsblau; Grün = Checkout, Orange =
-  nächstes Spiel/Bogey, Rot = live, Blau = Schreiber. Hallmark-Regeln: keine Emojis/Pfeile an Beschriftungen, keine
-  Mittelpunkt-Aufzählungen (Kommas), keine Großbuchstaben-Beschriftungen. Prüfen: `sloplint.mjs` (Skill hallmark).
+- **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
+  Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes
+  Morgenpapier mit feiner Faser (`--grain`), weiße Flächen mit weichem Schatten, Radius 14/10 px, gegossene Plastikknöpfe
+  (Rand, Kante unten, sinken beim Drücken ein), Kennzahlen und Boards als getönte Plastikfächer einer Tablettenbox (Signatur).
+  Nacht (Dose „night“, `html[data-mode="dark"]` auf Scorer, Live, `/tv`). Schriften lokal in `public/fonts/`: Schibsted
+  Grotesk 700 (Überschriften, Spielstände), Instrument Sans (Text, Beschriftungen), DM Mono (Averages). Signal = Vereinsblau
+  statt Apothekengrün; Grün = Checkout, Orange = nächstes Spiel/Bogey, Rot = live, Blau = Schreiber. Tokens in
+  `public/css/tokens.css` (alte Namen `--bg`, `--accent` … als Verweise). Hallmark-Regeln: keine Emojis/Pfeile an
+  Beschriftungen, keine Mittelpunkt-Aufzählungen, keine Großbuchstaben-Beschriftungen. Prüfen: `sloplint.mjs` (Skill hallmark).
   Weitere Umbauten nur auf ausdrücklichen Wunsch.
 
 ## Technik

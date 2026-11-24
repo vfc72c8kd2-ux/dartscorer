@@ -1,6 +1,7 @@
 Schriften im Ordner public/fonts (lokal, damit der Pi ohne Internet auskommt):
 
-- Bricolage Grotesque (Mathieu Triay) – SIL Open Font License 1.1
-- Source Serif 4 (Adobe, Frank Grießhammer) – SIL Open Font License 1.1
+- Schibsted Grotesk (Schibsted, Bakken & Bæck) – SIL Open Font License 1.1
+- Instrument Sans (Instrument) – SIL Open Font License 1.1
+- DM Mono (Colophon Foundry) – SIL Open Font License 1.1
 
 Quelle: Google Fonts (fonts.google.com). Lizenztext: https://openfontlicense.org

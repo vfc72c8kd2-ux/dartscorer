@@ -2,53 +2,53 @@
 main { max-width: 1600px; padding-top: var(--space-lg); }
 .live-tools { display: flex; gap: var(--space-sm); align-items: baseline; flex-wrap: wrap; margin-bottom: var(--space-lg); }
 .live-tools h1 { font-size: var(--text-display); }
-.live-tools .count { color: var(--color-muted); font: 500 var(--text-sm)/1.3 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.live-tools .count { color: var(--color-muted); font: 500 var(--text-sm)/1.3 var(--font-body); font-variant-numeric: lining-nums tabular-nums; }
 .live-group + .live-group { margin-top: var(--space-xl); }
 .live-group > h2 { font-size: var(--text-section); margin: 0 0 var(--space-sm); padding-top: var(--space-sm); border-top: var(--rule-heavy) solid var(--color-ink); display: flex; gap: var(--space-sm); align-items: baseline; flex-wrap: wrap; }
-.live-group > h2 .sub { font: 500 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; letter-spacing: 0; }
+.live-group > h2 .sub { font: 500 var(--text-sm)/1.3 var(--font-body); letter-spacing: 0; }
 .live-grid { display: grid; gap: var(--space-md); grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); }
 
 /* Spielkarte: eine Tafel mit kräftiger Kopflinie */
-.lc { background: var(--color-paper-2); border: 0; border-top: var(--rule-heavy) solid var(--color-ink); border-radius: 0; overflow: hidden; }
+.lc { background: var(--color-paper-2); border: var(--rule-hair) solid var(--color-rule); border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-card); }
 .lc.flash { animation: flash .7s; }
 @keyframes flash { from { box-shadow: inset 0 0 0 2px var(--color-go); } }
-.lc-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); font: 500 var(--text-sm)/1.2 var(--font-display); font-variation-settings: "opsz" 12; }
-.lc-head .board { white-space: nowrap; color: var(--color-ink); font: var(--display-weight) var(--text-lg)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; }
+.lc-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: var(--space-xs); padding: var(--space-xs) var(--space-sm); font: 500 var(--text-sm)/1.2 var(--font-body); }
+.lc-head .board { white-space: nowrap; color: var(--color-ink); font: var(--display-weight) var(--text-lg)/1 var(--font-display); }
 .lc-head .bo { color: var(--color-muted); font-weight: 500; }
 .lc-head .star { justify-self: end; min-height: 32px; min-width: 32px; padding: 0; background: none; border: 0; font-size: var(--text-lg); line-height: 1; color: var(--color-muted); cursor: pointer; }
 .lc-head .star:hover { color: var(--color-ink); background: none; }
 .lc-head .star.on { color: var(--color-next); }
-.lc-label { padding: var(--space-3xs) var(--space-sm); font: 500 var(--text-xs)/1.4 var(--font-display); color: var(--color-muted); border-top: var(--rule-hair) solid var(--color-rule); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-label { padding: var(--space-3xs) var(--space-sm); font: 500 var(--text-xs)/1.4 var(--font-body); color: var(--color-muted); border-top: var(--rule-hair) solid var(--color-rule); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--rule-hair); background: var(--color-rule); border-top: var(--rule-hair) solid var(--color-rule); }
 .lc-side { background: var(--color-paper); padding: var(--space-sm) var(--space-sm) var(--space-sm); border: 2px solid transparent; min-width: 0; }
 .lc-side.turn { border-color: var(--color-go); }
-.lc-name { text-align: center; font: 700 var(--text-md)/1.4 var(--font-display); font-variation-settings: "opsz" 12; color: var(--color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .08em; }
+.lc-name { text-align: center; font: 700 var(--text-md)/1.4 var(--font-body); color: var(--color-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .08em; }
 .lc-name.dbl { font-size: var(--text-sm); line-height: 1.3; white-space: normal; }
 .lc-name.dbl > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; padding-bottom: .05em; }
 .lc-name .thr { text-decoration: underline; text-decoration-color: var(--color-go); text-underline-offset: 3px; }
 .lc-name .oth { color: var(--color-muted); font-weight: 500; }
 .lc-score { display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 2.4rem; align-items: center; margin-top: var(--space-3xs); }
 /* Die Anzeigetafel: Restzahl in schmaler, fetter Bricolage */
-.lc-score .rest { text-align: center; font: var(--display-weight) clamp(2.2rem, 3.4vw, 2.8rem)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: var(--tracking-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); }
-.lc-score .last { font: 700 var(--text-lg)/1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; color: var(--color-muted); font-variant-numeric: lining-nums tabular-nums; }
+.lc-score .rest { text-align: center; font: var(--display-weight) clamp(2.2rem, 3.4vw, 2.8rem)/1 var(--font-display); letter-spacing: var(--tracking-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); }
+.lc-score .last { font: 700 var(--text-lg)/1 var(--font-body); color: var(--color-muted); font-variant-numeric: lining-nums tabular-nums; }
 .lc-score .last.bust { color: var(--color-live); text-decoration: line-through; }
 .lc-side.b .lc-score .last { text-align: right; }
 /* Weißer Punkt = Anwurf im laufenden Leg (fester Wunsch des Vereins) */
 .lc-score .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--color-ink); justify-self: center; }
-.lc-co { text-align: center; font: 700 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; color: var(--color-go); min-height: 1.3em; }
-.lc-foot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-2xs) var(--space-3xs); font: 500 var(--text-xs)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: center; color: var(--color-muted); }
-.lc-foot b { display: block; color: var(--color-ink); font: 700 var(--text-md)/1.2 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
-.lc-foot .legs b { color: var(--color-next); font: var(--display-weight) var(--text-lg)/1.1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; }
+.lc-co { text-align: center; font: 700 var(--text-sm)/1.3 var(--font-body); color: var(--color-go); min-height: 1.3em; }
+.lc-foot { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-2xs) var(--space-3xs); font: 500 var(--text-xs)/1.3 var(--font-body); text-align: center; color: var(--color-muted); }
+.lc-foot b { display: block; color: var(--color-ink); font: 700 var(--text-md)/1.2 var(--font-body); font-variant-numeric: lining-nums tabular-nums; }
+.lc-foot .legs b { color: var(--color-next); font: var(--display-weight) var(--text-lg)/1.1 var(--font-display); }
 
 /* Checkout-Anzeige nach einem gewonnenen Leg */
 .lc-side.checked { border-color: var(--color-go); background: color-mix(in oklab, var(--color-go) 16%, var(--color-paper)); }
-.lc-check { text-align: center; font: var(--display-weight) 2.6rem/1.1 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; color: var(--color-go); margin-top: var(--space-3xs); animation: checkPop .5s var(--ease-out); }
+.lc-check { text-align: center; font: var(--display-weight) 2.6rem/1.1 var(--font-display); color: var(--color-go); margin-top: var(--space-3xs); animation: checkPop .5s var(--ease-out); }
 @keyframes checkPop { from { transform: scale(.6); opacity: 0; } 60% { transform: scale(1.1); opacity: 1; } to { transform: scale(1); } }
 
 /* Schreiber und Ausbullen auf der Kachel */
-.lc-marker { padding: var(--space-2xs) var(--space-sm); font: 500 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: center; color: var(--color-marker); background: color-mix(in oklab, var(--color-marker) 14%, var(--color-paper-2)); border-top: var(--rule-hair) solid var(--color-rule); }
+.lc-marker { padding: var(--space-2xs) var(--space-sm); font: 500 var(--text-sm)/1.3 var(--font-body); text-align: center; color: var(--color-marker); background: color-mix(in oklab, var(--color-marker) 14%, var(--color-paper-2)); border-top: var(--rule-hair) solid var(--color-rule); }
 .lc-marker b { color: var(--color-ink); font-weight: 700; }
-.lc-bull { padding: var(--space-2xs) var(--space-sm); font: 700 var(--text-sm)/1.3 var(--font-display); text-align: center; color: var(--color-paper); background: var(--color-next); }
+.lc-bull { padding: var(--space-2xs) var(--space-sm); font: 700 var(--text-sm)/1.3 var(--font-body); text-align: center; color: var(--color-paper); background: var(--color-next); }
 
 /* ---------------- TV-Modus (/live?tv) ----------------
    Alle Maße der Kachel in em; die Schriftgröße setzt live.js je nach Kachelgröße. */
@@ -56,13 +56,13 @@ body.tv { overflow: clip; height: 100vh; }
 body.tv.idle, body.tv.idle * { cursor: none; }
 body.tv .topbar { display: none; }
 body.tv main { max-width: none; padding: 0; margin: 0; }
-.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--color-paper); border-bottom: var(--rule-heavy) solid var(--color-ink); font: 500 2.6vh/1 var(--font-display); }
-.tv-brand { font-weight: var(--display-weight); font-variation-settings: "wdth" 75, "opsz" 96; font-size: 1.3em; }
+.tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--color-paper); border-bottom: var(--rule-heavy) solid var(--color-ink); font: 500 2.6vh/1 var(--font-body); }
+.tv-brand { font-weight: var(--display-weight); font-size: 1.3em; }
 .tv-count { color: var(--color-muted); flex: 1; }
-.tv-clock { font-weight: var(--display-weight); font-variation-settings: "wdth" 75, "opsz" 96; font-size: 1.3em; font-variant-numeric: lining-nums tabular-nums; }
-.tv-empty { height: 94vh; display: grid; place-items: center; font: 500 5vh/1.2 var(--font-display); color: var(--color-muted); }
+.tv-clock { font-weight: var(--display-weight); font-size: 1.3em; font-variant-numeric: lining-nums tabular-nums; }
+.tv-empty { height: 94vh; display: grid; place-items: center; font: 500 5vh/1.2 var(--font-body); color: var(--color-muted); }
 .tv-grid { box-sizing: border-box; display: grid; }
-.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-top-width: .18em; }
+.tv .lc { display: flex; flex-direction: column; min-height: 0; min-width: 0; border-radius: .7em; }
 .tv .lc-head { font-size: 1em; padding: .4em .7em; grid-template-columns: auto 1fr auto; gap: .6em; }
 .tv .lc-head .board { font-size: 1.5em; }
 .tv .lc-head .bo { justify-self: center; font-size: .85em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -96,12 +96,12 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 
 /* Als Nächstes an den Boards: Tafel „Nächstes Spiel“ (normale Ansicht; TV-Größen darunter) */
 .nx-section { margin-bottom: var(--space-xl); }
-.lc.nt { border-top-color: var(--color-next); display: flex; flex-direction: column; }
-.nt-tag { background: var(--color-next); color: var(--color-paper); font: 700 var(--text-sm)/1.3 var(--font-display); font-variation-settings: "opsz" 12; text-align: left; padding: var(--space-2xs) var(--space-sm); }
+.lc.nt { border-color: var(--color-next); display: flex; flex-direction: column; }
+.nt-tag { background: var(--color-next); color: var(--color-paper); font: 700 var(--text-sm)/1.3 var(--font-body); text-align: left; padding: var(--space-2xs) var(--space-sm); }
 .nt-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--space-3xs); padding: var(--space-md); text-align: left; min-width: 0; background: var(--color-paper); }
-.nt-name { font: var(--display-weight) var(--text-2xl)/1.05 var(--font-display); font-variation-settings: "wdth" 75, "opsz" 96; letter-spacing: var(--tracking-display); color: var(--color-ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .06em; }
-.nt-vs { font: italic 400 var(--text-sm)/1.2 var(--font-body); color: var(--color-muted); }
-.nt-foot { text-align: left; font: 700 var(--text-sm)/1.3 var(--font-display); color: var(--color-next); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
+.nt-name { font: var(--display-weight) var(--text-2xl)/1.05 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .06em; }
+.nt-vs { font: 400 var(--text-sm)/1.2 var(--font-body); color: var(--color-muted); }
+.nt-foot { text-align: left; font: 700 var(--text-sm)/1.3 var(--font-body); color: var(--color-next); padding: var(--space-xs) var(--space-sm); border-top: var(--rule-hair) solid var(--color-rule); }
 /* TV: Tafel „Nächstes Spiel“ */
 .tv .lc.nt { border-top-width: .18em; }
 .tv .nt-tag { font-size: 1.1em; padding: .25em .7em; }
