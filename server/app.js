@@ -98,6 +98,7 @@ function createApp(db) {
   app.put('/api/games/:id/marker', admin, wrap((req) => svc.setMarker(id(req), req.body.player_id)));
   app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
+  app.post('/api/games/:id/abort', anyUser, wrap((req) => svc.abortGame(id(req))));
   app.delete('/api/games/:id/visits/last', anyUser, wrap((req) => svc.undoVisit(id(req), { expect: req.query.expect, expectClient: req.query.expect_client })));
 
   // ---------- Live-Bereich (öffentlich, nur lesend) ----------

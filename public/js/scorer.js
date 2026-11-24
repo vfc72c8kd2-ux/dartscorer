@@ -15,6 +15,7 @@ let gameId = null;    // geöffnetes Spiel
 let match = null;     // lokaler Stand (Server + offene Eingaben), siehe Outbox.view
 let input = '';       // aktuelle Eingabe
 let wakeLock = null;
+let aborting = null; // Spiel-ID, die dieses Gerät gerade abbricht
 let sseOnline = false;
 let firstList = true; // beim ersten Laden laufendes Spiel des Boards direkt öffnen
 let board = loadBoard();
@@ -49,6 +50,11 @@ const es = liveStream({
     } else if (!gameId) softRenderList();
   },
   boards: () => { if (!gameId) softRenderList(); },
+  // Spiel wurde gelöscht (z. B. auf einem anderen Gerät abgebrochen)
+  removed: ({ id }) => {
+    if (gameId && id === gameId && aborting !== id) { Outbox.discard(id); toast('Diese Partie wurde abgebrochen.'); location.hash = ''; }
+    else if (!gameId) softRenderList();
+  },
 });
 es.onerror = () => { sseOnline = false; updateSync(); };
 es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); };
@@ -410,6 +416,7 @@ function renderMatch() {
   root.replaceChildren(
     topBar(title,
       match.marker_name && h('span.marker-top', `✎ ${match.marker_name}`),
+      h('button.small.danger', { onclick: abortGame }, '✕ Abbrechen'),
       h('button.small', { onclick: () => { location.hash = ''; } }, 'Spiele')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),
@@ -580,6 +587,28 @@ function askDarts(min, remaining) {
     dialog.onclose = () => resolve(null);
     dialog.showModal();
   });
+}
+
+/** Partie abbrechen: freies Spiel wird gelöscht, Wettbewerbsspiel wieder offen (alle Würfe weg, Board frei). */
+async function abortGame() {
+  const id = gameId;
+  const friendly = !match.fixture_id;
+  const msg = friendly
+    ? 'Partie wirklich abbrechen?\n\nDas freie Spiel wird gelöscht, alle Würfe gehen verloren.'
+    : 'Partie wirklich abbrechen?\n\nAlle Würfe werden gelöscht und das Board wird frei. Das Spiel kommt zurück zu den offenen Spielen und kann später neu gestartet werden.';
+  if (!confirm(msg)) return;
+  aborting = id;
+  try {
+    await api('POST', `/api/games/${id}/abort`);
+  } catch (e) {
+    aborting = null;
+    toast(e.status ? e.message : 'Keine Verbindung – Abbrechen geht nur mit Verbindung zum Server.');
+    return;
+  }
+  Outbox.discard(id);
+  toast(friendly ? 'Partie abgebrochen und gelöscht.' : 'Partie abgebrochen – das Spiel ist wieder offen.', true);
+  aborting = null;
+  if (gameId === id) location.hash = '';
 }
 
 function undo() {

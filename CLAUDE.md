@@ -80,6 +80,9 @@ wie hier gearbeitet wird.
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „⇄ Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
+- **Partie abbrechen** (Tablet, „✕ Abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
+  freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
+  Nur online; offene Outbox-Eingaben des Spiels werden verworfen.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
 - **Checkout-Wege** (Double Out) aus fester Tabelle nach dartcoach.de/dart-checkout (`CHECKOUT_TABLE` in `shared/darts.js`,
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).

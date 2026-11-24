@@ -116,6 +116,15 @@ const Outbox = (() => {
     flush();
   }
 
+  /** Spiel abgebrochen: noch nicht gesendete Eingaben verwerfen und den Eintrag entfernen. */
+  function discard(matchId) {
+    const e = store[matchId];
+    if (!e) return;
+    e.ops = e.ops.filter((o) => o === inflight);
+    if (!e.ops.length) delete store[matchId];
+    save();
+  }
+
   function pendingCount() {
     return Object.values(store).reduce((n, e) => n + e.ops.length, 0);
   }
@@ -212,7 +221,7 @@ const Outbox = (() => {
   setTimeout(flush, 0);
 
   return {
-    view, entry, setServer, addVisit, undo, flagBull, flush, pendingCount,
+    view, entry, setServer, addVisit, undo, flagBull, discard, flush, pendingCount,
     get status() { return status; },
     retryNow() { retryDelay = 1000; flush(); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

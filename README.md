@@ -169,6 +169,10 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    - **Auf anderen Boards** – eingeklappt; ein laufendes Spiel kann nicht von einem zweiten Tablet übernommen werden.
 5. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
+6. **Partie abbrechen:** Im Spiel oben rechts **„✕ Abbrechen“** (mit Sicherheitsabfrage, nur mit Verbindung zum Server).
+   Ein **freies Spiel** wird gelöscht. Ein **Turnier-/Ligaspiel** verliert alle Würfe, das Board wird frei und das Spiel
+   ist wieder offen – es kann später neu gestartet werden. Beendete Spiele lassen sich nicht abbrechen
+   (dafür „Letzte Aufnahme korrigieren“).
 
 ## Turnierformate
 

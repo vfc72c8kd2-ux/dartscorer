@@ -713,3 +713,33 @@ test('Freilos-Vergabe: Gruppensieger zuerst, unter ihnen Gegenlegs, dann Average
   const pairs = [2, 4].map((fx) => out.filter((s) => s.fx === fx).map((s) => info.get(s.entrantId).group));
   for (const [a, b] of pairs) assert.notStrictEqual(a, b);
 });
+
+test('Partie abbrechen: freies Spiel gelöscht, Turnierspiel wieder offen', () => {
+  const { svc, player } = setup();
+  const board = svc.saveBoard({ name: 'Board 1' }).id;
+  // Freies Spiel wird gelöscht
+  const f = svc.createFriendly({ a: [player('A')], b: [player('B')] });
+  svc.setBoard(f.id, board);
+  svc.addVisit(f.id, { score: 60 });
+  assert.deepStrictEqual(svc.abortGame(f.id), { deleted: true });
+  assert.throws(() => svc.getGame(f.id), /nicht gefunden|Spiel/);
+  // Turnierspiel: Würfe weg, Board frei, wieder offen, kann neu gestartet werden
+  const ids = ['C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const comp = svc.startCompetition(c.id);
+  const gid = comp.fixtures.find((x) => x.stage === 'ko' && x.round === 1).games[0].id;
+  svc.setBoard(gid, board);
+  svc.addVisit(gid, { score: 100 });
+  svc.addVisit(gid, { score: 45 });
+  assert.strictEqual(svc.getGame(gid).status, 'live');
+  const g = svc.abortGame(gid);
+  assert.strictEqual(g.status, 'pending');
+  assert.strictEqual(g.visits.length, 0);
+  assert.strictEqual(g.board_id, null);
+  assert.strictEqual(g.started_at, null);
+  assert.strictEqual(svc.getCompetition(c.id).fixtures.find((x) => x.games[0].id === gid).status, 'pending');
+  win(svc, gid, 1);
+  // Beendete Spiele lassen sich nicht abbrechen
+  assert.throws(() => svc.abortGame(gid), /bereits beendet/);
+});

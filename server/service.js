@@ -1223,6 +1223,31 @@ function createService(db, emitter) {
       .sort((a, b) => b.average - a.average || b.won - a.won || a.name.localeCompare(b.name, 'de'));
   }
 
+  /**
+   * Partie am Tablet abbrechen.
+   * Freies Spiel: wird gelöscht. Wettbewerbsspiel: alle Aufnahmen weg, Board frei,
+   * Spiel ist wieder offen und kann später neu gestartet werden.
+   */
+  function abortGame(id) {
+    const g = getGame(id);
+    if (g.status === 'finished') throw userError('Das Spiel ist bereits beendet. Zum Korrigieren „Letzte Aufnahme korrigieren“ nutzen.');
+    if (!g.fixture_id) {
+      q('DELETE FROM games WHERE id=?').run(id);
+      events.emit('game', id);
+      events.emit('boards');
+      return { deleted: true };
+    }
+    const result = tx(db, () => {
+      q('DELETE FROM visits WHERE game_id=?').run(id);
+      q('UPDATE games SET board_id=NULL WHERE id=?').run(id);
+      syncGame(id);
+      return getGame(id);
+    });
+    emitGame(id);
+    events.emit('boards');
+    return result;
+  }
+
   function deleteGame(id) {
     const g = q('SELECT * FROM games WHERE id=?').get(id);
     if (!g) throw notFound('Spiel');
@@ -1237,7 +1262,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, deleteGame,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, deleteGame,
   };
 }
 
