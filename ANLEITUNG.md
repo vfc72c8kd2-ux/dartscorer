@@ -1,0 +1,225 @@
+# Dart Manager – Anleitung für das Vereinsheim
+
+Schritt für Schritt: Raspberry Pi einrichten, Fernseher, Tablets, Verwaltung und der erste Testabend.
+Annahme: **Ein Raspberry Pi** hängt am Fernseher und ist gleichzeitig der Server (Datenbank, Verwaltung, Live).
+
+---
+
+## Inhalt
+
+1. [Mitbringen](#1-mitbringen)
+2. [Raspberry Pi einrichten](#2-raspberry-pi-einrichten-ca-15-minuten)
+3. [Fernseher automatisch starten](#3-fernseher-automatisch-starten)
+4. [Verwaltung einrichten](#4-verwaltung-einrichten-am-handy-oder-laptop)
+5. [Tablets einrichten](#5-tablets-einrichten-je-tablet-ca-3-minuten)
+6. [Fernseher bedienen](#6-fernseher-bedienen-nur-mit-der-maus)
+7. [Turnier spielen](#7-turnier-spielen)
+8. [Bedienung am Tablet](#8-bedienung-am-tablet)
+9. [Testabend: Darauf achten](#9-testabend-darauf-achten)
+10. [Wenn etwas hakt](#10-wenn-etwas-hakt)
+11. [Alltag: Update, Sicherung, Neustart](#11-alltag-update-sicherung-neustart)
+
+---
+
+## 1. Mitbringen
+
+- **USB-Tastatur** – nur für die Einrichtung, danach reicht die Maus
+- **LAN-Kabel** vom Pi zum Router (der Router braucht für die Installation Internet)
+- Zugangsdaten zum **Router** (für eine feste Adresse des Pi – kann auch später gemacht werden)
+- Tablets geladen, eigenes Handy
+
+---
+
+## 2. Raspberry Pi einrichten (ca. 15 Minuten)
+
+1. Pi an **Fernseher**, **Maus**, **Tastatur** und **LAN-Kabel** anschließen, einschalten.
+   Der Pi braucht **Raspberry Pi OS mit Desktop** – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.
+2. **Terminal öffnen:** oben links auf das Himbeer-Menü → **Zubehör → Terminal**.
+3. Die Befehle **einzeln** eintippen und jeweils mit **Enter** bestätigen:
+
+   ```bash
+   sudo apt update && sudo apt install -y git
+   ```
+
+   ```bash
+   git clone https://github.com/vfc72c8kd2-ux/dartscorer.git
+   ```
+
+   ```bash
+   cd dartscorer
+   ```
+
+   ```bash
+   git checkout claude/pensive-tesla-93hmoc
+   ```
+
+   ```bash
+   sudo ./deploy/install-pi.sh
+   ```
+
+4. Am Ende stehen die Adressen, zum Beispiel:
+
+   ```
+   Verwaltung:  http://192.168.178.25/
+   Scorer:      http://192.168.178.25/scorer
+   ```
+
+   👉 **Diese Adresse abfotografieren** – sie wird für Handy und Tablets gebraucht.
+   (Im Folgenden steht `<Pi-Adresse>` dafür, z. B. `192.168.178.25`.)
+
+> **Software ist schon auf dem Pi?** Dann statt Schritt 3 nur:
+> `cd dartscorer` und danach `./deploy/update.sh`
+
+**Empfehlung (kann später):** Im Router dem Pi eine **feste IP-Adresse** geben („DHCP-Reservierung“ oder
+„Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.
+
+---
+
+## 3. Fernseher automatisch starten
+
+Im selben Terminal (wichtig: **ohne** `sudo`):
+
+```bash
+./deploy/kiosk-pi.sh
+```
+
+Danach neu starten:
+
+```bash
+sudo reboot
+```
+
+Nach dem Neustart zeigt der Fernseher von selbst **„Was soll der Fernseher zeigen?“** im Vollbild.
+Die Tastatur kann jetzt abgezogen werden.
+
+Das Skript sorgt außerdem dafür, dass sich der Bildschirm nicht abschaltet und der Pi sich automatisch anmeldet.
+Nach einem Stromausfall startet alles von selbst wieder.
+
+> **Server läuft auf einem anderen Pi?** Dann am Fernseher-Pi stattdessen:
+> `./deploy/kiosk-pi.sh --url http://<Server-Adresse>/tv`
+
+---
+
+## 4. Verwaltung einrichten (am Handy oder Laptop)
+
+Das Gerät muss im **Vereins-WLAN** sein.
+
+1. Im Browser `http://<Pi-Adresse>/` öffnen.
+2. **Admin-Konto anlegen** (Benutzername + Passwort gut merken).
+3. **Boards** → „+ Board anlegen“ → Board 1, Board 2, Board 3 …
+4. **Benutzer** → Konto mit Rolle **Schreiber** anlegen, z. B. Name `tablet`.
+   Ein gemeinsames Konto reicht für alle Tablets.
+5. **Spieler** → alle Spieler anlegen, die mitspielen.
+6. Optional: **Boards → Fernseher** → Link für Ligaspiele bei 3K Live eintragen
+   (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).
+
+---
+
+## 5. Tablets einrichten (je Tablet ca. 3 Minuten)
+
+Gilt für **Android-Tablets mit Chrome**.
+
+1. In Chrome in die Adresszeile `chrome://flags` eingeben.
+2. Oben nach **„Insecure origins treated as secure“** suchen.
+3. In das Feld die Pi-Adresse eintragen, z. B. `http://192.168.178.25` (**ohne** `/scorer`).
+4. Rechts auf **Enabled** stellen → unten **Relaunch** tippen.
+5. `http://<Pi-Adresse>/scorer` öffnen → mit dem Schreiber-Konto anmelden → **Board wählen**.
+6. Chrome-Menü (⋮) → **„App installieren“** (oder „Zum Startbildschirm hinzufügen“) → **Installieren**.
+7. Ab jetzt den Scorer über das Symbol **„Dart Scorer“** (blau-weiße Dartscheibe) starten – läuft im Vollbild.
+8. In den **Tablet-Einstellungen** die Bildschirm-Abschaltung auf **„nie“** (bzw. die längste Zeit) stellen.
+
+> Klappt Schritt 1–4 nicht: Die App **„Fully Kiosk Browser“** aus dem Play Store installieren und
+> `http://<Pi-Adresse>/scorer` als Startseite eintragen.
+
+---
+
+## 6. Fernseher bedienen (nur mit der Maus)
+
+- **Turnier-Live** – unsere Live-Ansicht: laufende Spiele und „NÄCHSTES SPIEL“ an den Boards.
+- **Ligaspiel (3K Live)** – die eingetragene 3K-Seite. Unten links mit **−** / **+** vergrößern
+  (Standard 225 % = zwei Boards füllen den Fernseher).
+- **☰ Auswahl** unten links → zurück zur Auswahl.
+- Den Mauszeiger einfach liegen lassen – er verschwindet nach ein paar Sekunden.
+
+---
+
+## 7. Turnier spielen
+
+1. Verwaltung → **Turniere & Ligen** → neues Turnier, z. B. **Gruppenphase + K.-o.**
+   (Startpunktzahl, Best of, Ausbullen nach Wunsch).
+2. **Teilnehmer** auswählen → **Auslosen & Spielplan erstellen**.
+   Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
+3. Am Fernseher **„Turnier-Live“** anklicken.
+4. Die Tablets zeigen **von selbst das nächste Spiel** ihres Boards – mit Schreiber.
+   **Start** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
+5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
+
+**Ergebnis von Hand** (z. B. jemand muss weg): Verwaltung → Turnier → beim Spiel **„✍ Ergebnis eintragen“**.
+
+**Statistiken** für alle: `http://<Pi-Adresse>/turnier` (auch ohne Anmeldung, z. B. am Handy).
+
+---
+
+## 8. Bedienung am Tablet
+
+| Was | Wie |
+|---|---|
+| Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
+| Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
+| Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
+| Fehler korrigieren | **↶ Undo** nimmt die letzte Aufnahme zurück |
+| Anwurf tauschen | vor dem ersten Wurf: **⇄ Anwurf tauschen** oder auf den anderen Spieler tippen |
+| Jeden Pfeil einzeln | oben **Σ Gesamt** antippen → wird zu **🎯 Einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
+| Partie abbrechen | oben **✕ Abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
+| Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
+
+Fällt das **WLAN kurz aus**, einfach weiterspielen: Die Eingaben werden gespeichert und automatisch
+nachgeschickt (oben rechts steht dann „Offline · n wartend“).
+
+---
+
+## 9. Testabend: Darauf achten
+
+Bitte notieren (am besten mit Foto), was auffällt:
+
+- [ ] **Schreiber:** Schreibt immer jemand aus der eigenen Gruppe? Ist niemand doppelt eingeteilt?
+- [ ] **Fernseher:** Alles gut lesbar? Wird ein Name abgeschnitten (z. B. das „g“)?
+- [ ] **Nächstes Spiel:** Zeigen Tablet und Fernseher dasselbe?
+- [ ] **Eingabe „🎯 Einzeln“** einmal ausprobieren – verständlich?
+- [ ] **WLAN-Test:** Am Tablet kurz WLAN aus, zwei Aufnahmen eingeben, WLAN wieder an → kommen sie an?
+- [ ] **Dauer:** Wann gestartet, wann fertig? Wie lange pro Spiel?
+- [ ] **Neustart-Test** (am Ende): Pi kurz vom Strom → startet der Fernseher von selbst wieder? Sind alle Daten noch da?
+
+---
+
+## 10. Wenn etwas hakt
+
+| Problem | Lösung |
+|---|---|
+| Fernseher zeigt nur den Desktop | Tastatur anstecken, Terminal öffnen, `~/.local/bin/dartscorer-tv &` eingeben. Öffnet sich die Seite, ist nur der Autostart das Problem → Foto schicken |
+| Vollbild am Fernseher beenden | Tastatur: **Alt + F4** |
+| Tablet/Handy findet den Pi nicht | Gleiches WLAN? Adresse richtig (Foto)? Am Pi im Terminal `hostname -I` zeigt die aktuelle Adresse |
+| „Seite nicht erreichbar“ überall | Am Pi: `systemctl status dartscorer` – steht dort nicht „active (running)“: `sudo systemctl restart dartscorer` |
+| Tablet zeigt „Offline“ | WLAN prüfen; Eingaben gehen nicht verloren, sie werden nachgeschickt |
+| Fehlermeldung im Terminal | Foto machen und schicken |
+| Fernseher-Autostart wieder entfernen | `./deploy/kiosk-pi.sh --remove` |
+
+---
+
+## 11. Alltag: Update, Sicherung, Neustart
+
+Alle Befehle im Terminal des Pi, im Ordner `dartscorer` (vorher `cd dartscorer`).
+
+| Aufgabe | Befehl |
+|---|---|
+| **Neue Version holen** (sichert vorher die Daten) | `./deploy/update.sh` |
+| Sicherung sofort | `sudo dartscorer-backup` |
+| Läuft der Server? | `systemctl status dartscorer` |
+| Server neu starten | `sudo systemctl restart dartscorer` |
+| Pi neu starten | `sudo reboot` |
+
+- Die Daten liegen in `/var/lib/dartscorer/dartscorer.db`.
+- **Sicherungen** entstehen stündlich (nur bei Änderungen) in `/var/lib/dartscorer/backups`; die letzten 60 bleiben.
+- Der Server startet nach Stromausfall oder Neustart **von selbst**.
+
+Weitere Einzelheiten stehen in der `README.md`.
