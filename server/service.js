@@ -1232,6 +1232,26 @@ function createService(db, emitter) {
       .sort((a, b) => b.average - a.average || b.won - a.won || a.name.localeCompare(b.name, 'de'));
   }
 
+  // =====================================================================
+  // Einstellungen (Fernseher)
+  // =====================================================================
+  /** Fernseher: Link für Ligaspiele bei 3K Live (oder einer anderen externen Live-Seite). */
+  function tvSettings() {
+    const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
+    return { extern_url: get('tv_extern_url'), extern_label: get('tv_extern_label') || 'Ligaspiel (3K Live)' };
+  }
+
+  function saveTvSettings(data) {
+    const url = String(data.extern_url || '').trim();
+    if (url && !/^https?:\/\/[^\s]+$/i.test(url)) throw userError('Bitte einen vollständigen Link eintragen, der mit https:// beginnt.');
+    const label = String(data.extern_label || '').trim().slice(0, 40);
+    const put = q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
+    put.run('tv_extern_url', url);
+    put.run('tv_extern_label', label);
+    events.emit('tv');
+    return tvSettings();
+  }
+
   /**
    * Ergebnis von Hand eintragen (Turnierleitung), z. B. wenn ein Spieler weg muss.
    * legs1/legs2 = gewonnene Legs je Seite; eine Seite muss die nötigen Legs haben.
@@ -1311,7 +1331,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, deleteGame,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, deleteGame, tvSettings, saveTvSettings,
   };
 }
 

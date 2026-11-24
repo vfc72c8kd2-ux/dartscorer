@@ -108,6 +108,8 @@ function createApp(db) {
   app.get('/api/live/next', wrap(() => svc.liveNext()));
 
   // ---------- Statistiken (öffentlich, nur lesend) ----------
+  app.get('/api/public/tv', wrap(() => svc.tvSettings()));
+  app.put('/api/settings/tv', admin, wrap((req) => svc.saveTvSettings(req.body || {})));
   app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
   app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));
@@ -121,7 +123,9 @@ function createApp(db) {
     const onGame = (gameId) => { try { send('game', publicGame(svc.getGame(gameId))); } catch { send('removed', { id: gameId }); } };
     const onComp = (compId) => send('competition', { id: compId });
     const onBoards = () => send('boards', {});
+    const onTv = () => send('tv', {});
     events.on('game', onGame);
+    events.on('tv', onTv);
     events.on('competition', onComp);
     events.on('boards', onBoards);
     const ping = setInterval(() => res.write(': ping\n\n'), 25000);
@@ -130,6 +134,7 @@ function createApp(db) {
       events.off('game', onGame);
       events.off('competition', onComp);
       events.off('boards', onBoards);
+      events.off('tv', onTv);
     });
   });
 
@@ -153,6 +158,7 @@ function createApp(db) {
   app.get(['/', '/index.html'], auth.requirePage('admin'), page('index.html'));
   app.get(['/scorer', '/scorer.html'], auth.requirePage('admin', 'scorer'), page('scorer.html'));
   app.get(['/live', '/live.html'], page('live.html'));
+  app.get(['/tv', '/tv.html'], page('tv.html'));
   app.get(['/turnier', '/turnier.html'], page('turnier.html'));
   app.get(['/login', '/login.html'], page('login.html'));
   app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));

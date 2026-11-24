@@ -112,6 +112,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
+- **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
+  „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
+  bildschirmfüllend per iframe (3K erlaubt Einbetten). „☰ Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
+  Die 3K-Daten-Schnittstelle (live-backend.3k-darts.com) wird **nicht** abgefragt – automatisch „unser nächstes Spiel“
+  bräuchte das (bei 3K nachfragen/erlauben lassen). Mauszeiger im TV-Modus nur bei Stillstand ausgeblendet.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, **2 nebeneinander in der Größe der 2×2-Kacheln, senkrecht mittig** (Wunsch), 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,

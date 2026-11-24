@@ -239,8 +239,29 @@ async function deleteTeam(t) {
 // =====================================================================
 // Boards & Spielaufruf
 // =====================================================================
+/** Fernseher: Link für Ligaspiele (3K Live), erscheint auf der Fernseher-Startseite /tv. */
+function tvCard(tv) {
+  const url = h('input', { type: 'url', placeholder: 'https://live.3k-darts.com/…', value: tv.extern_url || '' });
+  const label = h('input', { type: 'text', maxlength: 40, placeholder: 'Ligaspiel (3K Live)', value: tv.extern_url ? tv.extern_label : '' });
+  const save = async () => {
+    try {
+      await api('PUT', '/api/settings/tv', { extern_url: url.value, extern_label: label.value });
+      toast('Gespeichert – der Fernseher übernimmt den Link sofort', true);
+    } catch (e) { toast(e.message); }
+  };
+  return h('div.card',
+    h('div.row.spread', h('h2', { style: 'margin:0' }, 'Fernseher'), h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen ↗')),
+    h('p.muted', 'Am Fernseher ', h('strong', '/tv'), ' öffnen: Dort wählt man mit der Maus zwischen unserer Turnier-Live-Ansicht und den ',
+      'Ligaspielen. Für Ligaspiele hier den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
+      '(live.3k-darts.com → euren Verein/eure Liga auswählen → Adresse aus der Adresszeile kopieren).'),
+    h('div.grid', { style: 'grid-template-columns:2fr 1fr;gap:.6rem;align-items:end' },
+      h('label', 'Link für Ligaspiele', url),
+      h('label', 'Name auf dem Knopf', label)),
+    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
+}
+
 async function viewBoards() {
-  const [boards, games, players] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players')]);
+  const [boards, games, players, tv] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players'), api('GET', '/api/public/tv')]);
   const open = games.filter((g) => g.status !== 'live');
   const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => g.sides.flat().map((p) => p.id)));
   return h('div.stack',
@@ -252,6 +273,7 @@ async function viewBoards() {
         h('button.small', { onclick: () => boardDialog(b) }, `${b.name} bearbeiten`),
         h('button.small.danger', { onclick: () => deleteBoard(b) }, '×')))))
       : h('div.card.empty', 'Noch keine Boards angelegt.'),
+    tvCard(tv),
     h('div.card',
       h('h2', 'Spielaufruf'),
       open.length ? h('div.table-wrap', h('table',

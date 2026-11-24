@@ -205,8 +205,13 @@ if (TV) {
   let t = null;
   window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => renderTV(lastTvChanged), 150); });
   setInterval(() => { const c = document.querySelector('.tv-clock'); if (c) c.textContent = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }); }, 15000);
-  // Klick/Tipp → Vollbild
-  document.addEventListener('click', () => {
+  // Mauszeiger nur ausblenden, wenn die Maus eine Weile still ist (Fernseher wird mit der Maus bedient)
+  let idle = null;
+  const wake = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3000); };
+  document.addEventListener('mousemove', wake);
+  wake();
+  // Klick/Tipp → Vollbild (nicht, wenn die Ansicht in der Fernseher-Startseite /tv eingebettet ist)
+  if (window.top === window) document.addEventListener('click', () => {
     const el = document.documentElement;
     if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
   });

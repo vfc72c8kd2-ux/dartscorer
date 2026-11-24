@@ -49,7 +49,8 @@ main { max-width: 1600px; padding-top: 1rem; }
 
 /* ---------------- TV-Modus (/live?tv) ----------------
    Alle Maße der Kachel in em; die Schriftgröße setzt live.js je nach Kachelgröße. */
-body.tv { overflow: hidden; cursor: none; height: 100vh; }
+body.tv { overflow: hidden; height: 100vh; }
+body.tv.idle, body.tv.idle * { cursor: none; }
 body.tv .topbar { display: none; }
 body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv-head { height: 6vh; box-sizing: border-box; display: flex; align-items: center; gap: 2vw; padding: 0 1.5vw; background: var(--panel); border-bottom: 1px solid var(--line); font-size: 2.6vh; }
