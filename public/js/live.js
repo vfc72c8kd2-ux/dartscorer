@@ -162,6 +162,13 @@ function renderTV(changedId) {
   const grid = h('div.tv-grid', {
     style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: ${tiles.length === 2 ? `${Math.floor(best.th)}px; align-content: center` : `repeat(${best.rows}, minmax(0, 1fr))`}; gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --last: ${Math.round(last)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
   }, tiles.map((t) => t.el()));
+  // Drei Kacheln (2 × 2): die dritte steht mittig in der zweiten Reihe (Wunsch), gleich groß wie die anderen
+  if (tiles.length === 3 && best.cols === 2) {
+    const third = grid.children[2];
+    third.style.gridColumn = '1 / -1';
+    third.style.justifySelf = 'center';
+    third.style.width = `${Math.floor(best.tw)}px`;
+  }
   root.replaceChildren(head, grid);
   // Sicherheitsnetz: Passt eine Kachel nicht (z. B. mit Ausbullen-Streifen oder Checkout-Weg),
   // wird nur in dieser Kachel die Restzahl verkleinert, bis nichts mehr abgeschnitten ist.
