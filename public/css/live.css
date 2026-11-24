@@ -79,8 +79,8 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-side.b .lc-score .last { text-align: right; }
 /* Weißer Punkt „Anwurf“ innen neben dem Rest, wie in der normalen Live-Ansicht */
 .tv .lc-score .dot { width: calc(var(--rest) * .2); height: calc(var(--rest) * .2); }
-.tv .lc-side.a .lc-score .dot { justify-self: start; }
-.tv .lc-side.b .lc-score .dot { justify-self: end; }
+.tv .lc-side.a .lc-score .dot { justify-self: start; margin-left: calc(var(--rest) * .15); }
+.tv .lc-side.b .lc-score .dot { justify-self: end; margin-right: calc(var(--rest) * .15); }
 .tv .lc-co { font-size: 1em; min-height: 1.3em; margin-top: .15em; }
 .tv .lc-check { font-size: var(--check); }
 .tv .lc-foot { font-size: .75em; padding: .35em .3em; }

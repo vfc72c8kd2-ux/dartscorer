@@ -135,26 +135,30 @@ function renderTV(changedId) {
     root.replaceChildren(head, h('div.tv-empty', 'Gerade läuft kein Spiel'));
     return;
   }
-  // Raster wählen, bei dem die Kacheln am größten werden (Kachel ideal ca. 2 : 1, die Spieler stehen nebeneinander)
+  // Raster wählen, bei dem die Restzahl am größten wird (die Spieler stehen nebeneinander, Kachel ideal ca. 2 : 1)
   const W = window.innerWidth;
   const H = window.innerHeight - Math.round(window.innerHeight * 0.06);
-  const gap = Math.round(window.innerHeight * 0.012);
+  const gap = Math.round(window.innerHeight * 0.03); // deutlicher Abstand zwischen den Begegnungen
+  // Schriftgröße je Kachel (alle Maße in em darauf bezogen) und Rest so groß wie möglich:
+  // drei Ziffern müssen in eine Kachelhälfte passen, und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik
+  // bleibt die restliche Höhe. Daneben (außen) steht die letzte Aufnahme in gut einem Drittel der Größe, innen der
+  // Punkt „Anwurf“; beide Seitenspalten sind gleich breit, damit der Rest genau mittig unter dem Namen steht.
+  const measure = (tw, th) => {
+    const unit = Math.max(8, Math.min(tw / 30, th / 22));
+    const half = tw / 2 - unit * 1.8;
+    return { unit, half, rest: Math.max(24, Math.min(unit * 9, half / 3.5, th - unit * 12)) };
+  };
+  // Von vielen Spalten zu wenigen; eine andere Aufteilung nur, wenn der Rest deutlich (3 %) größer wird
+  // (so bleiben z. B. 3 Spiele als 2 × 2 statt drei schmaler Streifen übereinander)
   let best = null;
-  for (let cols = 1; cols <= tiles.length; cols++) {
+  for (let cols = tiles.length; cols >= 1; cols--) {
     const rows = Math.ceil(tiles.length / cols);
     const tw = (W - gap * (cols + 1)) / cols;
     const th = (H - gap * (rows + 1)) / rows;
-    const size = Math.min(tw / 2, th);
-    if (!best || size > best.size) best = { cols, rows, tw, th, size };
+    const m = measure(tw, th);
+    if (!best || m.rest > best.rest * 1.03) best = { cols, rows, tw, th, ...m };
   }
-  // Schriftgröße je Kachel (alle Maße in em darauf bezogen)
-  const unit = Math.max(8, Math.min(best.tw / 30, best.th / 22));
-  // Rest so groß wie möglich: drei Ziffern müssen in eine Kachelhälfte passen,
-  // und unter Kopf, Schreiber, Name, Checkout-Weg und Statistik bleibt die restliche Höhe
-  // Daneben (außen) steht die letzte Aufnahme in gut einem Drittel der Größe, innen der Punkt „am Wurf“;
-  // beide Seitenspalten sind gleich breit, damit der Rest genau mittig unter dem Namen steht
-  const half = best.tw / 2 - unit * 1.8;
-  const rest = Math.max(24, Math.min(unit * 9, half / 3.5, best.th - unit * 12));
+  const { unit, half, rest } = best;
   const last = Math.max(12, rest * 0.34);
   const check = Math.max(18, Math.min(rest * 0.6, half / 4.2));
   // Namen auf den „Nächstes Spiel“-Kacheln: so groß, wie Breite und Höhe es erlauben

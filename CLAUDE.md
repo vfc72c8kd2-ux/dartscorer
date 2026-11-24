@@ -103,6 +103,8 @@ wie hier gearbeitet wird.
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
   Rest **mittig unter dem Namen** (gleich breite Seitenspalten).
+  Deutlicher Abstand zwischen den Kacheln (3 % der Bildschirmhöhe); Raster = größte Restzahl, bei Gleichstand (< 3 %)
+  mehr Spalten. Weißer Punkt mit Abstand zum Rest.
   Passt eine Kachel nicht (Checkout-Weg, Ausbullen-Streifen), wird nur dort der Rest verkleinert. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
