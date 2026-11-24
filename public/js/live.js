@@ -156,6 +156,7 @@ function renderTV(changedId) {
     const tw = (W - gap * (cols + 1)) / cols;
     const th = (H - gap * (rows + 1)) / rows;
     const m = measure(tw, th);
+    if (tiles.length === 2 && cols !== 2) continue; // zwei Spiele immer nebeneinander (Wunsch)
     if (!best || m.rest > best.rest * 1.03) best = { cols, rows, tw, th, ...m };
   }
   const { unit, half, rest } = best;
