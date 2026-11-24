@@ -77,7 +77,8 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 
 **Einrichtung:**
 
-1. Mit dem *Raspberry Pi Imager* „Raspberry Pi OS Lite (64-bit)“ auf die SD-Karte schreiben.
+1. Mit dem *Raspberry Pi Imager* „Raspberry Pi OS Lite (64-bit)“ auf die SD-Karte schreiben – oder, wenn derselbe Pi
+   auch am Fernseher hängt, **„Raspberry Pi OS (64-bit)“ mit Desktop**.
    In den Einstellungen des Imagers Benutzer/Passwort festlegen und **SSH aktivieren**.
 2. Pi per LAN-Kabel an den Router, einschalten, vom PC aus verbinden: `ssh <benutzer>@raspberrypi.local`
 3. Installieren:
@@ -129,6 +130,20 @@ sudo rm -f /var/lib/dartscorer/dartscorer.db-wal /var/lib/dartscorer/dartscorer.
 sudo chown <benutzer>: /var/lib/dartscorer/dartscorer.db
 sudo systemctl start dartscorer
 ```
+
+### Fernseher-Pi: Startseite automatisch beim Einschalten
+
+Der Pi am Fernseher (Raspberry Pi OS **mit Desktop**) öffnet nach dem Einschalten von selbst die Fernseher-Startseite
+im Vollbild – ohne Tastatur, nur mit der Maus zu bedienen. Einmalig im Repository-Ordner (ohne `sudo`):
+
+```bash
+./deploy/kiosk-pi.sh
+```
+
+Läuft der Server auf einem anderen Pi: `./deploy/kiosk-pi.sh --url http://192.168.1.10/tv`.
+Das Skript installiert bei Bedarf Chromium, schaltet die Bildschirm-Abschaltung aus, stellt die automatische Anmeldung
+am Desktop ein und legt den Autostart an. Beim Start wartet es, bis der Server antwortet (wichtig nach Stromausfall).
+Vollbild beenden nur mit Tastatur (**Alt+F4**); Autostart entfernen: `./deploy/kiosk-pi.sh --remove`.
 
 ### Scorer als App auf dem Tablet (Vollbild)
 

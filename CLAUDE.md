@@ -37,7 +37,7 @@ wie hier gearbeitet wird.
 | `server/auth.js` | Benutzer, Rollen, Sitzungen, CSRF (`X-DM: 1` bei ändernden Anfragen) |
 | `server/app.js` | API-Routen und Seiten |
 | `public/js/admin.js` | Verwaltung · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
-| `deploy/` | Raspberry-Pi-Installation, Update, Sicherung |
+| `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk, XDG-Autostart) |
 
 **Datenmodell:** `competitions` → `entrants` (Spieler / Doppelpaar / Mannschaft) → `fixtures` (Begegnung) → `games`
 (Einzel/Doppel; Mannschaftsbegegnung = mehrere Spiele) → `visits` (Aufnahmen). Offene Plätze in Folgerunden über
