@@ -601,7 +601,9 @@ test('Bestleistungen und Spieldetails', () => {
   assert.strictEqual(d.legs.length, 2);
   assert.strictEqual(d.legs[0].finish, 141);
   assert.strictEqual(d.legs[1].bullFinish, true);
-  assert.strictEqual(d.state.players[annaSide].count171, 4);
+  // Jede Aufnahme zählt nur einmal: 180, 180 bei „180“; 177, 174 bei „171+“; 141, 150 bei „140+“
+  const ap = d.state.players[annaSide];
+  assert.deepStrictEqual([ap.count180, ap.count171, ap.count140], [2, 2, 2]);
   assert.ok(!('visits' in d) || !d.visits.some((v) => 'client_id' in v));
   const g2 = svc.createFriendly({ a: [player('X')], b: [player('Y')] });
   svc.addVisit(g2.id, { score: 171 }); svc.addVisit(g2.id, { score: 0 }); svc.addVisit(g2.id, { score: 160 }); svc.addVisit(g2.id, { score: 0 });
@@ -629,7 +631,7 @@ test('Spielerstatistik (Rangliste)', () => {
   const anna = stats[0];
   assert.strictEqual(anna.name, 'Anna', 'Anna führt nach Average');
   assert.strictEqual(anna.average, 167);
-  assert.deepStrictEqual([anna.games, anna.won, anna.count180, anna.count171, anna.highFinish, anna.bestLeg, anna.checkouts], [2, 2, 4, 4, 141, 9, 2]);
+  assert.deepStrictEqual([anna.games, anna.won, anna.count180, anna.count171, anna.count140, anna.highFinish, anna.bestLeg, anna.checkouts], [2, 2, 4, 0, 2, 141, 9, 2]);
   assert.strictEqual(anna.first9, 167);
   assert.ok(stats.find((s) => s.name === 'Bernd').average === 60);
   assert.strictEqual(svc.playerStats(comp.id, 'ko').length, 0, 'Liga hat keine K.-o.-Spiele');

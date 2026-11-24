@@ -71,14 +71,6 @@ function refreshNext() {
   }, 300);
 }
 
-/** „Als Nächstes an den Boards“: Board, Spieler, Schreiber. */
-function nextItem(n) {
-  return h('div.nx',
-    h('div.nx-board', n.board_name, n.after && h('span.nx-after', 'danach')),
-    h('div.nx-names', n.names[0], h('span.nx-vs', ' – '), n.names[1]),
-    h('div.nx-meta', n.marker_name && h('span.nx-marker', '✎ ', n.marker_name), h('span.nx-label', [n.competition_name, n.is_team && `${n.team1_name} – ${n.team2_name}`, n.label !== 'Freies Spiel' && n.label].filter(Boolean).join(' · '))));
-}
-
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 const boardSort = (a, b) => (a.board_name || '~').localeCompare(b.board_name || '~', 'de', { numeric: true }) || a.id - b.id;
 
@@ -107,7 +99,9 @@ function render(changedId) {
 
   root.replaceChildren(
     h('div.live-tools', h('h1', { style: 'margin:0' }, 'Live'), h('span.count', games.length === 1 ? '1 Spiel läuft' : `${games.length} Spiele laufen`)),
-    nextUp.length ? h('section.nx-section', h('h2', 'Als Nächstes an den Boards'), h('div.nx-list', nextUp.map(nextItem))) : '',
+    // Als Nächstes an den Boards: eigene Kästen im selben Raster wie die laufenden Spiele (wie im TV-Modus)
+    nextUp.length ? h('section.live-group.nx-section', h('h2', 'Als Nächstes an den Boards'),
+      h('div.live-grid', [...nextUp].sort(boardSort).map(nextCard))) : '',
     games.length
       ? h('div', [...groups.values()].map((grp) => h('section.live-group',
         h('h2', grp.title, grp.sub && h('span', grp.sub), grp.extra && h('span.sub', grp.extra)),
@@ -191,7 +185,7 @@ function renderTV(changedId) {
   }
 }
 
-/** TV: Kachel „Nächstes Spiel“ – so groß wie ein laufendes Spiel. */
+/** Kachel „Nächstes Spiel“ (Live und TV) – im TV so groß wie ein laufendes Spiel. */
 function nextCard(n) {
   return h('div.lc.nt',
     h('div.lc-head',

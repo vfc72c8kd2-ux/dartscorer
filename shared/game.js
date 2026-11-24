@@ -55,8 +55,9 @@ function computeState(match, visits) {
     st.points += points;
     st.darts += v.darts;
     if (leg.darts[slot] <= 9) { st.first9Points += points; st.first9Darts += v.darts; }
-    if (points >= 171) st.count171++;
+    // Jede Aufnahme zählt in genau einem Bereich: 180 · 171–179 · 140–170 · 100–139
     if (points === 180) st.count180++;
+    else if (points >= 171) st.count171++;
     else if (points >= 140) st.count140++;
     else if (points >= 100) st.count100++;
     if (Darts.isCheckoutPossible(before, doubleOut)) st.checkoutAttempts++;

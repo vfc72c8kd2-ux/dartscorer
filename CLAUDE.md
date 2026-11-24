@@ -100,7 +100,7 @@ wie hier gearbeitet wird.
 **Live-Ansicht**
 - Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
-  normale Live-Seite: Streifen oben; **TV-Modus: eigene Kacheln „NÄCHSTES SPIEL“ (orange) im selben Raster und genauso groß
+  normale Live-Seite: **Kästen „NÄCHSTES SPIEL“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „NÄCHSTES SPIEL“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
 - Nach einem Checkout 5 Sekunden „CHECK“ auf der Kachel, dann das neue Leg.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
@@ -120,6 +120,8 @@ wie hier gearbeitet wird.
   Gleiche Werte eines Spielers werden mit Anzahl zusammengefasst.
 - Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
   (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
+- **Aufnahme-Bereiche überschneidungsfrei** (jede Aufnahme zählt einmal): 180 · 171+ = 171–179 · 140+ = 140–170 ·
+  100+ = 100–139 (`shared/game.js` und `playerStats`). Der Bestleistungs-Highscore (≥ 171) bleibt unverändert.
 - Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.

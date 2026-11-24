@@ -22,7 +22,7 @@ main { max-width: 1600px; padding-top: 1rem; }
 .lc-side.turn { border-color: var(--accent); }
 .lc-name { text-align: center; font-weight: 700; font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lc-name.dbl { font-size: .85rem; line-height: 1.25; white-space: normal; }
-.lc-name.dbl > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lc-name.dbl > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.4; padding-bottom: .05em; }
 .lc-name .thr { text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 3px; }
 .lc-name .oth { color: var(--muted); font-weight: 600; }
 .lc-score { display: grid; grid-template-columns: 2.1rem minmax(0, 1fr) 2.1rem; align-items: center; margin-top: .1rem; }
@@ -68,7 +68,10 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-bull { font-size: .9em; padding: .3em .7em; }
 .tv .lc-body { flex: 1; min-height: 0; }
 .tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .4em .5em; border-width: .14em; }
-.tv .lc-name { font-size: 1.35em; }
+/* Namen, Rest und Checkout-Zeile dürfen nicht in der Höhe schrumpfen (sonst wird z. B. das „g“ abgeschnitten);
+   wird es eng, verkleinert live.js stattdessen die Restzahl */
+.tv .lc-side > * { flex: none; }
+.tv .lc-name { font-size: 1.35em; line-height: 1.45; padding-bottom: .12em; }
 .tv .lc-name.dbl { font-size: 1.05em; }
 /* Rest genau mittig unter dem Namen: beide Seitenspalten gleich breit */
 .tv .lc-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: .3em; margin-top: .1em; }
@@ -87,23 +90,19 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-foot b { font-size: 1.45em; }
 .tv .lc-foot .legs b { font-size: 1.9em; }
 
-/* Als Nächstes an den Boards */
-.nx-section { margin-bottom: 1.2rem; }
-.nx-section h2 { font-size: 1.05rem; margin: 0 0 .5rem; }
-.nx-list { display: grid; gap: .5rem; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); }
-.nx { background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--warn); border-radius: 8px; padding: .5rem .7rem; min-width: 0; }
-.nx-board { font-weight: 800; color: var(--warn); display: flex; align-items: center; gap: .5rem; }
-.nx-after { font-size: .72em; font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 0 .45em; }
-.nx-names { font-weight: 800; font-size: 1.1em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.nx-vs { color: var(--muted); font-weight: 600; }
-.nx-meta { display: flex; gap: .6rem; font-size: .82em; color: var(--muted); white-space: nowrap; overflow: hidden; }
-.nx-marker { color: #bfdbfe; font-weight: 700; }
-.nx-label { overflow: hidden; text-overflow: ellipsis; }
+/* Als Nächstes an den Boards: Kästen „Nächstes Spiel“ (normale Ansicht; TV-Größen darunter) */
+.nx-section { margin-bottom: 1.4rem; }
+.lc.nt { border: 2px solid var(--warn); display: flex; flex-direction: column; }
+.nt-tag { background: var(--warn); color: #1a1200; font-weight: 900; letter-spacing: .12em; text-align: center; font-size: .8rem; padding: .2rem; }
+.nt-body { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .05rem; padding: .5rem .8rem; text-align: center; min-width: 0; }
+.nt-name { font-size: 1.35rem; font-weight: 900; line-height: 1.25; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-bottom: .05em; }
+.nt-vs { font-size: .8rem; color: var(--muted); font-weight: 600; }
+.nt-foot { text-align: center; font-weight: 800; color: var(--warn); font-size: .85rem; padding: .3rem; background: var(--panel-2); }
 /* TV: Kachel „Nächstes Spiel“ */
 .tv .lc.nt { border: .12em solid var(--warn); }
-.tv .nt-tag { background: var(--warn); color: #1a1200; font-weight: 900; letter-spacing: .12em; text-align: center; font-size: 1.05em; padding: .25em; }
-.tv .nt-body { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .1em; padding: .3em .8em; text-align: center; }
-.tv .nt-name { font-size: var(--next-name); font-weight: 900; line-height: 1.1; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tv .nt-vs { font-size: 1.1em; color: var(--muted); font-weight: 600; }
+.tv .nt-tag { font-size: 1.05em; padding: .25em; }
+.tv .nt-body { min-height: 0; gap: .1em; padding: .3em .8em; }
+.tv .nt-name { font-size: var(--next-name); line-height: 1.2; }
+.tv .nt-vs { font-size: 1.1em; }
 .tv .nt-marker { font-size: 1.35em; padding: .3em .7em; }
-.tv .nt-foot { text-align: center; font-weight: 800; color: var(--warn); font-size: 1.1em; padding: .35em; background: var(--panel-2); }
+.tv .nt-foot { font-size: 1.1em; padding: .35em; }

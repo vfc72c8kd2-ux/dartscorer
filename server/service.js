@@ -1197,8 +1197,9 @@ function createService(db, emitter) {
         // First 9: die ersten drei eigenen Aufnahmen des Spielers im Leg
         const own = s.length > 1 ? Math.floor(k / 2) : k;
         if (own < 3) { st.f9Points += pts; st.f9Darts += v.darts; }
-        if (pts >= 171) st.count171++;
+        // Jede Aufnahme zählt in genau einem Bereich: 180 · 171–179 · 140–170 · 100–139
         if (pts === 180) st.count180++;
+        else if (pts >= 171) st.count171++;
         else if (pts >= 140) st.count140++;
         else if (pts >= 100) st.count100++;
         if (Darts.isCheckoutPossible(before, !!g.double_out)) st.attempts++;
