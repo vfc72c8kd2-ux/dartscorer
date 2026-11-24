@@ -97,6 +97,7 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 7. Am Fernseher `http://192.168.1.10/live?tv` öffnen (**TV-Modus**, einmal auf den Bildschirm klicken = Vollbild).
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele übereinander, 3–4 als 2 × 2, 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „NÄCHSTES SPIEL – Bitte an Board …“.
+   Ein weißes Schild **„ANWURF“** neben dem Namen zeigt, wer das laufende Leg begonnen hat; der grüne Rahmen, wer am Wurf ist.
    Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen
    zweiten Raspberry Pi am Fernseher.
 
@@ -127,7 +128,7 @@ sudo systemctl start dartscorer
 
 ### Scorer als App auf dem Tablet (Vollbild)
 
-Der Scorer bringt ein App-Symbol (Dartscheibe) mit und öffnet sich als App ohne Adressleiste im Vollbild.
+Der Scorer bringt ein App-Symbol (Dartscheibe in den Vereinsfarben Blau/Weiß) mit und öffnet sich als App ohne Adressleiste im Vollbild.
 
 **Android (Chrome):** Chrome erlaubt das Installieren nur bei sicheren Verbindungen. Im Vereins-WLAN (`http://…`)
 deshalb einmalig je Tablet freischalten:

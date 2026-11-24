@@ -1,11 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" fill="#0f1216"/>
+  <rect width="512" height="512" fill="#4088c0"/>
   <g transform="translate(256 256)">
-    <circle r="168" fill="#171b21" stroke="#2b323c" stroke-width="8"/>
-    <circle r="140" fill="none" stroke="#2fbf71" stroke-width="22"/>
-    <circle r="96" fill="#1f252d"/>
-    <circle r="78" fill="none" stroke="#e5484d" stroke-width="18"/>
-    <circle r="40" fill="#2fbf71"/>
-    <circle r="18" fill="#e5484d"/>
+    <circle r="172" fill="#ffffff"/>
+    <circle r="146" fill="#4088c0"/>
+    <circle r="120" fill="#ffffff"/>
+    <circle r="92" fill="#4088c0"/>
+    <circle r="64" fill="#ffffff"/>
+    <circle r="36" fill="#4088c0"/>
+    <circle r="16" fill="#ffffff"/>
   </g>
 </svg>

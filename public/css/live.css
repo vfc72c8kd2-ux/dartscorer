@@ -70,6 +70,10 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 .tv .lc-side { display: flex; flex-direction: column; justify-content: center; padding: .4em .5em; border-width: .14em; }
 .tv .lc-name { font-size: 1.35em; }
 .tv .lc-name.dbl { font-size: 1.05em; }
+.tv .lc-namerow { display: flex; justify-content: center; align-items: center; gap: .5em; min-width: 0; }
+.tv .lc-namerow .lc-name { min-width: 0; }
+/* Anwurf im laufenden Leg: weißes Schild neben dem Namen */
+.tv .lc-anwurf { flex: none; background: #fff; color: #0f1216; font-size: .8em; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; padding: .12em .5em; border-radius: .3em; }
 .tv .lc-score { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: .3em; margin-top: .1em; }
 .tv .lc-score .rest { font-size: var(--rest); line-height: 1; text-align: center; }
 /* Letzte Aufnahme als Zahl neben dem Rest (außen), feste Breite für 3 Ziffern */

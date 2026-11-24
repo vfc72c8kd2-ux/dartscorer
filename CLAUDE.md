@@ -100,6 +100,7 @@ wie hier gearbeitet wird.
   (Kachel ideal 2:1 → 1 groß, 2 übereinander, 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
+  Weißes Schild „ANWURF“ neben dem Namen dessen, der das laufende Leg begonnen hat (grüner Rahmen = am Wurf).
   Passt eine Kachel nicht (Checkout-Weg, Ausbullen-Streifen), wird nur dort der Rest verkleinert. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
@@ -114,6 +115,9 @@ wie hier gearbeitet wird.
   Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „● Live“ öffnet `/live` in neuem Tab.
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
+
+**Vereinsfarben:** Blau `#4088c0` und Weiß – bisher nur im App-Symbol des Scorers (`public/icons/`, Manifest
+`public/scorer.webmanifest`, Installation unter Android über `chrome://flags`, siehe README).
 
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 

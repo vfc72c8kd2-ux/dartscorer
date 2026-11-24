@@ -239,8 +239,10 @@ function card(g, flash) {
     const lastEl = h('span.last' + (last && last.bust ? '.bust' : ''), last ? last.score : '');
     const dot = turn ? h('span.dot', { title: 'am Wurf' }) : h('span');
     const rest = h('span.rest', { class: restClass(p.remaining, g.double_out) }, p.remaining);
+    const name = h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn));
     return h('div.lc-side' + (i ? '.b' : '.a') + (turn ? '.turn' : ''),
-      h('div.lc-name' + (g.sides[i].length > 1 ? '.dbl' : ''), sideName(g, i, p.thrower, turn)),
+      // TV: wer das laufende Leg begonnen hat (in der normalen Ansicht zeigt der Punkt, wer am Wurf ist)
+      TV && st.legStarter === i ? h('div.lc-namerow', name, h('span.lc-anwurf', 'Anwurf')) : name,
       h('div.lc-score', i === 0 ? [lastEl, rest, dot] : [dot, rest, lastEl]),
       h('div.lc-co', turn && p.suggestion ? p.suggestion.join(' ') : ''),
     );
