@@ -550,9 +550,13 @@ function createService(db, emitter) {
    * eines Spielers, der noch eigene Gruppenspiele offen hat).
    */
   function replanBusyMarkers(exceptGameId) {
-    for (const o of q(`SELECT id, marker_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId)) {
-      if (!o.marker_id || busyPlayers(o.id).has(o.marker_id)) assignMarker(o.id);
-      else assignMarker(o.id, { upgradeOnly: true });
+    // „Bald dran“: liegt schon auf einem Board oder wird gerade an einem freien Board vorgeschlagen.
+    // Nur dort zählt, wer gerade spielt oder schreibt; spätere Spiele behalten ihren geplanten Schreiber.
+    const soon = new Set([...boardNext().values()].map((g) => g.id));
+    for (const o of q(`SELECT id, marker_id, board_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId)) {
+      const imminent = soon.has(o.id) || o.board_id != null;
+      if (!o.marker_id || (imminent && busyPlayers(o.id).has(o.marker_id))) assignMarker(o.id, { imminent });
+      else assignMarker(o.id, { upgradeOnly: true, imminent });
     }
   }
 
@@ -633,13 +637,15 @@ function createService(db, emitter) {
   }
 
   /** Schreiber neu bestimmen (außer von Hand gesetzt). */
-  function assignMarker(gameId, { upgradeOnly = false } = {}) {
+  function assignMarker(gameId, { upgradeOnly = false, imminent = true } = {}) {
     const g = q('SELECT * FROM games WHERE id=?').get(gameId);
     if (!g || !g.fixture_id || g.marker_locked || g.status === 'finished' || !g.a1 || !g.b1) return;
     const f = getFx(g.fixture_id);
     const c = getComp(f.competition_id);
     const own = new Set([g.a1, g.a2, g.b1, g.b2].filter(Boolean));
-    const busy = busyPlayers(gameId);
+    // Gruppenspiele, die noch nicht dran sind: Schreiber aus der eigenen Gruppe planen, auch wenn er gerade
+    // spielt oder schreibt – geprüft wird das erst, wenn das Spiel aufs Board kommt (ensureMarker).
+    const busy = imminent || f.stage !== 'group' ? busyPlayers(gameId) : new Set();
     const counts = markerCounts(c.id, gameId);
     let pick = null;
     for (const tier of markerTiers(g, f, c)) {

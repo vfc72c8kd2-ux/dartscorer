@@ -509,9 +509,12 @@ test('Schreiber: Spieler eines gerade aufs Board geholten Spiels schreiben nicht
   const g2 = games.find((g) => g.id !== g1.id && !playing.has(g.a1) && !playing.has(g.b1));
   const started = svc.addVisit(svc.setBoard(g2.id, b2).id, { score: 60 });
   assert.ok(!playing.has(started.marker_id), 'Schreiber von Spiel 2 spielt nicht gerade auf Board 1');
-  // Alle anderen offenen Spiele: kein geplanter Schreiber ist gerade beschäftigt
+  // Spiele, die jetzt an einem Board dran sind: Schreiber ist gerade nicht beschäftigt
   const busy = new Set([g1.a1, g1.b1, started.a1, started.b1, started.marker_id, svc.getGame(g1.id).marker_id]);
-  for (const g of svc.listGames({ status: 'pending' }).filter((x) => !x.board_id)) assert.ok(!busy.has(g.marker_id), `${g.label}: ${g.marker_name}`);
+  for (const n of svc.liveNext()) { const g = svc.getGame(n.game_id); if (g.id !== g1.id) assert.ok(!busy.has(g.marker_id), `${g.label}: ${g.marker_name}`); }
+  // Spätere Gruppenspiele: Schreiber aus der eigenen Gruppe geplant (ob er frei ist, zählt erst beim Holen)
+  const groupOf = new Map(svc.getCompetition(c.id).entrants.map((e) => [e.player1_id, e.group_no]));
+  for (const g of svc.listGames({ status: 'pending' }).filter((x) => !x.board_id)) assert.strictEqual(groupOf.get(g.marker_id), groupOf.get(g.a1), `${g.label}: ${g.marker_name}`);
 });
 
 test('Nächste Begegnung je Board (Tablet und Live gleich)', () => {
@@ -637,8 +640,9 @@ test('Spielerstatistik (Rangliste)', () => {
   assert.strictEqual(svc.playerStats(comp.id, 'ko').length, 0, 'Liga hat keine K.-o.-Spiele');
 });
 
-test('Schreiber: werden Spieler der eigenen Gruppe frei, ersetzen sie einen gruppenfremden Schreiber', () => {
+test('Schreiber: spätere Gruppenspiele behalten einen Schreiber der eigenen Gruppe', () => {
   const { svc, player } = setup();
+  const board = svc.saveBoard({ name: 'Board 1' }).id;
   const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
   const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
   svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
@@ -646,18 +650,19 @@ test('Schreiber: werden Spieler der eigenen Gruppe frei, ersetzen sie einen grup
   const groupOf = new Map(comp.entrants.map((e) => [e.player1_id, e.group_no]));
   const a = comp.fixtures.filter((f) => f.stage === 'group' && f.group_no === 1);
   const r1 = a.filter((f) => f.round === 1).map((f) => f.games[0]);
-  // Ganze Gruppe A spielt → offene Spiele der Gruppe A bekommen gruppenfremde Schreiber
+  // Ganze Gruppe A spielt gleichzeitig (z. B. von Hand gestartet)
   svc.addVisit(r1[0].id, { score: 60 });
   svc.addVisit(r1[1].id, { score: 60 });
-  const free = [r1[0].a1, r1[0].b1];
-  const pend = a.filter((f) => f.round > 1).map((f) => svc.getGame(f.games[0].id))
-    .find((g) => free.some((p) => ![g.a1, g.b1].includes(p)));
-  assert.strictEqual(groupOf.get(pend.marker_id), 2, 'vorerst Schreiber aus Gruppe B');
-  // Erstes Spiel ist fertig → zwei Spieler der Gruppe A sind frei und übernehmen
+  // Spätere Spiele der Gruppe A: geplanter Schreiber bleibt aus Gruppe A
+  const later = a.filter((f) => f.round > 1).map((f) => svc.getGame(f.games[0].id));
+  for (const g of later) assert.strictEqual(groupOf.get(g.marker_id), 1, `${g.label}: ${g.marker_name}`);
+  // Wird ein solches Spiel geholt, während alle aus Gruppe A beschäftigt sind, schreibt ausnahmsweise jemand anders
+  const g = svc.setBoard(later[0].id, board);
+  assert.strictEqual(groupOf.get(g.marker_id), 2, 'nur wenn niemand aus der eigenen Gruppe frei ist');
+  // Erstes Spiel ist fertig → Spieler der Gruppe A sind frei und übernehmen
   win(svc, r1[0].id, 0);
-  const after = svc.getGame(pend.id);
+  const after = svc.getGame(later[0].id);
   assert.strictEqual(groupOf.get(after.marker_id), 1, 'jetzt Schreiber aus der eigenen Gruppe');
-  assert.ok(free.includes(after.marker_id));
 });
 
 test('K.-o. nach Gruppen: Freilose an Gruppensieger, unter ihnen wenigste Gegenlegs, dann Average', () => {

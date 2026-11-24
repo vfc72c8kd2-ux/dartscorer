@@ -69,6 +69,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch nicht im Spiel, das auf einem freien Board
   als nächstes dran ist (aufs Board geholt, noch kein Wurf). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.
   Endet ein Spiel, werden geplante Schreiber „nach oben“ korrigiert (z. B. gruppenfremd → eigene Gruppe), sonst bleiben sie stabil.
+  **Spätere Gruppenspiele** (nicht auf einem Board, nicht gerade vorgeschlagen) planen den Schreiber **immer aus der eigenen
+  Gruppe**, auch wenn er gerade spielt/schreibt; „frei“ wird erst geprüft, wenn das Spiel dran ist (`imminent` in
+  `assignMarker`/`replanBusyMarkers`). Vorher standen dort während laufender Spiele oft gruppenfremde Schreiber (Nutzer-Test).
 - Anzeige deutlich (blau): eigene Zeile auf der Live-Kachel, großer Kasten auf der „Nächstes Spiel“-Anzeige, Etikett in der Spieleliste.
 - Gruppe: freier Spieler **derselben Gruppe**, fair (wer am wenigsten geschrieben hat); sonst ein anderer freier Teilnehmer.
 - K.-o. Runde 1: freie Spieler. Ab Runde 2: **Verlierer der Vorrunde in der Reihenfolge ihres Ausscheidens**, jeder höchstens ein Spiel; der Rest hat frei.
