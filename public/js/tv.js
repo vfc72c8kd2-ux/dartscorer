@@ -30,8 +30,22 @@ function choose(view) {
 function route() {
   const view = location.hash.slice(1);
   if (view === 'turnier') return show('/live?tv');
-  if (view === 'liga' && settings.extern_url) return show(settings.extern_url);
+  if (view === 'liga' && settings.extern_url) return show(settings.extern_url, { zoomable: true });
   menu();
+}
+
+// Vergrößerung der externen Seite (3K Live): wird auf diesem Gerät gespeichert
+const ZOOM_KEY = 'dm_tv_zoom';
+// 225 %: zwei 3K-Kacheln (2 Boards bei Ligaspielen) füllen einen Full-HD-Fernseher nebeneinander
+const ZOOMS = [1, 1.25, 1.5, 1.75, 2, 2.1, 2.2, 2.25, 2.3, 2.4, 2.5, 2.75, 3];
+const ZOOM_DEFAULT = 2.25;
+let zoom = (() => { try { const z = Number(localStorage.getItem(ZOOM_KEY)); return ZOOMS.includes(z) ? z : ZOOM_DEFAULT; } catch { return ZOOM_DEFAULT; } })();
+function applyZoom(frame, label) {
+  // Die Seite wird für einen kleineren Bildschirm aufgebaut und dann vergrößert (wie Zoomen im Browser)
+  frame.style.width = `${100 / zoom}vw`;
+  frame.style.height = `${100 / zoom}vh`;
+  frame.style.transform = `scale(${zoom})`;
+  label.textContent = `${Math.round(zoom * 100)} %`;
 }
 
 function menu() {
@@ -51,10 +65,21 @@ function menu() {
     h('p.muted.tv-hint', 'Zurück zu dieser Auswahl: Knopf „☰ Auswahl“ unten links.')));
 }
 
-function show(src) {
+function show(src, { zoomable = false } = {}) {
   const frame = h('iframe.tv-frame', { src, allow: 'fullscreen; autoplay', referrerpolicy: 'no-referrer' });
   const back = h('button.tv-back', { title: 'Zurück zur Auswahl', onclick: () => { location.hash = ''; } }, '☰ Auswahl');
-  root.replaceChildren(frame, back);
+  if (!zoomable) { root.replaceChildren(frame, back); return; }
+  const label = h('span.tv-zoom-val');
+  const step = (d) => {
+    zoom = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + d))];
+    try { localStorage.setItem(ZOOM_KEY, String(zoom)); } catch { /* egal */ }
+    applyZoom(frame, label);
+  };
+  const bar = h('div.tv-bar', back,
+    h('button.tv-back', { title: 'Kleiner', onclick: () => step(-1) }, '−'), label,
+    h('button.tv-back', { title: 'Größer', onclick: () => step(1) }, '+'));
+  applyZoom(frame, label);
+  root.replaceChildren(frame, bar);
 }
 
 window.addEventListener('hashchange', route);

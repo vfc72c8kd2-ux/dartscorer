@@ -97,7 +97,8 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
 7. Am Fernseher `http://192.168.1.10/tv` öffnen (**Fernseher-Startseite**, mit der Maus bedienbar): großer Knopf
    **„Turnier-Live“** (unser TV-Modus) oder **„Ligaspiel (3K Live)“**. Der Link für die Ligaspiele wird in der Verwaltung
    unter **Boards → Fernseher** eingetragen (z. B. die Vereins- oder Ligaseite bei live.3k-darts.com). Die gewählte Ansicht
-   füllt den Bildschirm; **„☰ Auswahl“** unten links führt zurück. Der TV-Modus allein geht weiterhin über `/live?tv`.
+   füllt den Bildschirm; **„☰ Auswahl“** unten links führt zurück. Die 3K-Seite lässt sich dort mit **− / +** vergrößern
+   (Standard 225 %: zwei Boards füllen einen Full-HD-Fernseher; der Wert bleibt auf dem Gerät gespeichert). Der TV-Modus allein geht weiterhin über `/live?tv`.
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2, 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „NÄCHSTES SPIEL – Bitte an Board …“.
    Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigt der grüne Rahmen.

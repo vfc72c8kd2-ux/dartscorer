@@ -114,7 +114,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
-  bildschirmfüllend per iframe (3K erlaubt Einbetten). „☰ Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
+  bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage
+  `dm_tv_zoom`, Standard 225 % = zwei 3K-Kacheln nebeneinander auf 1920×1080; Liga hat immer 2 Boards). „☰ Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
   Die 3K-Daten-Schnittstelle (live-backend.3k-darts.com) wird **nicht** abgefragt – automatisch „unser nächstes Spiel“
   bräuchte das (bei 3K nachfragen/erlauben lassen). Mauszeiger im TV-Modus nur bei Stillstand ausgeblendet.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
