@@ -128,7 +128,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   Die 3K-Daten-Schnittstelle (live-backend.3k-darts.com) wird **nicht** abgefragt – automatisch „unser nächstes Spiel“
   bräuchte das (bei 3K nachfragen/erlauben lassen). Mauszeiger im TV-Modus nur bei Stillstand ausgeblendet.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
-  (Kachel ideal 2:1 → 1 groß, **2 nebeneinander in der Größe der 2×2-Kacheln, senkrecht mittig** (Wunsch), 3–4 als 2×2, bei **3 Kacheln die dritte mittig** in der zweiten Reihe (Wunsch), 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
+  (Kachel ideal 2:1 → 1 groß, **2 nebeneinander in der Größe der 2×2-Kacheln, senkrecht mittig** (Wunsch), 3–4 als 2×2, bei **ungerader Anzahl (3, 5 …) die letzte Kachel mittig** in ihrer Reihe (Wunsch), 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
   Rest **mittig unter dem Namen** (gleich breite Seitenspalten).

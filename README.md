@@ -100,7 +100,7 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
    unter **Boards → Fernseher** eingetragen (z. B. die Vereins- oder Ligaseite bei live.3k-darts.com). Die gewählte Ansicht
    füllt den Bildschirm; **„Auswahl“** unten links führt zurück. Die 3K-Seite lässt sich dort mit **− / +** vergrößern
    (Standard 225 %: zwei Boards füllen einen Full-HD-Fernseher; der Wert bleibt auf dem Gerät gespeichert). Der TV-Modus allein geht weiterhin über `/live?tv`.
-   Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2 (bei drei steht die dritte mittig), 6 als 2 × 3 …
+   Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2 (bei ungerader Anzahl steht die letzte Kachel mittig), 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „Nächstes Spiel“ mit „Bitte an Board …“.
    Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigt der grüne Rahmen.
    Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen
