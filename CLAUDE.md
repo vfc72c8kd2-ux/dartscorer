@@ -37,6 +37,7 @@ wie hier gearbeitet wird.
 | `server/auth.js` | Benutzer, Rollen, Sitzungen, CSRF (`X-DM: 1` bei ändernden Anfragen) |
 | `server/app.js` | API-Routen und Seiten |
 | `public/js/admin.js` | Verwaltung · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
+| `ANLEITUNG.md` | Anleitung fürs Vereinsheim; `public/anleitung.html` ist daraus erzeugt (Python `markdown`) – bei Änderungen beide pflegen, erreichbar unter `/anleitung.html` |
 | `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk, XDG-Autostart) |
 
 **Datenmodell:** `competitions` → `entrants` (Spieler / Doppelpaar / Mannschaft) → `fixtures` (Begegnung) → `games`

@@ -2,6 +2,7 @@
 
 Schritt für Schritt: Raspberry Pi einrichten, Fernseher, Tablets, Verwaltung und der erste Testabend.
 Annahme: **Ein Raspberry Pi** hängt am Fernseher und ist gleichzeitig der Server (Datenbank, Verwaltung, Live).
+Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anleitung.html`
 
 ---
 
