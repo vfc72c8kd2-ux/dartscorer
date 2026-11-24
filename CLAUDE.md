@@ -61,6 +61,10 @@ wie hier gearbeitet wird.
 - Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
   in K.-o.-Runden ungerade Spielanzahl nötig.
 
+**Ergebnis von Hand** (Admin, nur Wettbewerbsspiele; `setResult`/`clearResult`, `PUT/DELETE /api/games/:id/result`):
+Spalten `games.manual_legs1/2`; `computeState` übernimmt sie (finished, winner, legsWon, `state.manual`), Aufnahmen bleiben
+für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo am Tablet dann gesperrt.
+
 **Schreiber** (jedes Wettbewerbsspiel hat einen festen Schreiber aus den Teilnehmern)
 - „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch nicht im Spiel, das auf einem freien Board
   als nächstes dran ist (aufs Board geholt, noch kein Wurf). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.

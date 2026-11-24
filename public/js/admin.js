@@ -631,6 +631,7 @@ function fixtureRow(f, { c, boards }) {
       g && g.status === 'finished' && g.board_name && h('span', g.board_name),
       g && g.marker_name && h('span', { title: 'Schreiber' }, `✎ ${g.marker_name}`),
       canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten ▶'),
+      g && resultButton(g, { style: canPlay ? '' : 'margin-left:auto' }),
       isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
     h('div.match',
       h('div', { class: w1 ? 'win' : f.name1 ? '' : 'tbd' }, label(1), show && h('span.avg', ` Ø ${avgOf(f.points1, f.darts1)}`)),
@@ -638,7 +639,55 @@ function fixtureRow(f, { c, boards }) {
       h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, show && h('span.avg', `Ø ${avgOf(f.points2, f.darts2)} `), label(2)),
     ),
     isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
+    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, '✍ Ergebnis von Hand eingetragen'),
   );
+}
+
+/** Knopf „Ergebnis eintragen“ (Admin), z. B. wenn ein Spieler weg muss. */
+function resultButton(g, { style = '', after } = {}) {
+  if (!g.fixture_id || !g.a1 || !g.b1) return '';
+  const manual = g.manual_legs1 != null;
+  if (g.status === 'finished' && !manual) return '';
+  return h('button.small', { style, onclick: () => resultDialog(g, after) }, manual ? '✍ Ergebnis ändern' : '✍ Ergebnis eintragen');
+}
+
+function resultDialog(g, after) {
+  const manual = g.manual_legs1 != null;
+  const need = g.legs_to_win;
+  const live = g.status === 'live';
+  const legs = [manual ? g.manual_legs1 : live ? g.legs1 : '', manual ? g.manual_legs2 : live ? g.legs2 : ''];
+  const inputs = [0, 1].map((i) => h('input', { type: 'number', min: 0, max: need, inputmode: 'numeric', value: legs[i], style: 'width:5rem;text-align:center;font-size:1.4rem;font-weight:800' }));
+  const done = () => { closeDialog(); if (after) after(); else render(); };
+  const save = async () => {
+    try {
+      await api('PUT', `/api/games/${g.id}/result`, { legs1: inputs[0].value, legs2: inputs[1].value });
+      toast('Ergebnis eingetragen', true);
+      done();
+    } catch (e) { toast(e.message); }
+  };
+  const remove = async () => {
+    if (!confirm('Eingetragenes Ergebnis wirklich löschen? Das Spiel gilt dann wieder als offen bzw. läuft mit den geworfenen Aufnahmen weiter.')) return;
+    try { await api('DELETE', `/api/games/${g.id}/result`); toast('Ergebnis gelöscht', true); done(); } catch (e) { toast(e.message); }
+  };
+  openDialog(h('div.stack',
+    h('h2', { style: 'margin:0' }, manual ? 'Ergebnis ändern' : 'Ergebnis eintragen'),
+    h('p.muted', { style: 'margin:0' }, `Für Spiele, die nicht zu Ende gespielt werden (z. B. ein Spieler muss weg). Best of ${2 * need - 1}: der Sieger hat ${need} Leg${need > 1 ? 's' : ''}.`
+      + (live ? ` Aktueller Stand: ${g.legs1}:${g.legs2}.` : '') + ' Bereits geworfene Aufnahmen bleiben für die Statistik erhalten.'),
+    h('div.row', { style: 'justify-content:center;align-items:center;gap:1rem;flex-wrap:nowrap' },
+      h('div', { style: 'text-align:right;font-weight:700;flex:1' }, g.names[0]), inputs[0], h('b', ':'), inputs[1],
+      h('div', { style: 'font-weight:700;flex:1' }, g.names[1])),
+    h('div.row', { style: 'justify-content:center;gap:.5rem;flex-wrap:wrap' },
+      [0, 1].map((side) => h('button.small', { type: 'button', onclick: () => {
+        // Sieger bekommt die nötigen Legs, der andere behält seine bisher gewonnenen
+        inputs[side].value = need;
+        inputs[1 - side].value = live ? (side ? g.legs1 : g.legs2) : 0;
+      } }, `${g.names[side]} gewinnt`))),
+    h('div.row.spread', { style: 'margin-top:.5rem' },
+      manual ? h('button.danger', { type: 'button', onclick: remove }, 'Ergebnis löschen') : h('span'),
+      h('div.row', { style: 'gap:.5rem' },
+        h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
+        h('button.primary', { type: 'button', onclick: save }, 'Speichern'))),
+  ));
 }
 
 const avgOf = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
@@ -691,7 +740,8 @@ async function fixtureDialog(fxId, compId) {
     h('td', g.marker_name ? `✎ ${g.marker_name}` : h('span.muted', '–')),
     h('td', g.status === 'finished' ? (g.board_name || '') : boardSelect(g, boards)),
     h('td.r', g.status !== 'live' && g.status !== 'finished'
-      && h('button.small', { onclick: () => openDialog(lineupForm(g, teams, () => fixtureDialog(fxId, compId), () => fixtureDialog(fxId, compId)), true) }, 'Aufstellung')),
+      && h('button.small', { onclick: () => openDialog(lineupForm(g, teams, () => fixtureDialog(fxId, compId), () => fixtureDialog(fxId, compId)), true) }, 'Aufstellung'),
+      resultButton(g, { style: 'margin-left:.3rem', after: () => fixtureDialog(fxId, compId) })),
   ));
   openDialog(h('div',
     h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`), h('button.small', { onclick: closeDialog }, 'Schließen')),

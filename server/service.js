@@ -1045,6 +1045,8 @@ function createService(db, emitter) {
     }
     const result = tx(db, () => {
       getGame(id);
+      const cur = q('SELECT manual_legs1 FROM games WHERE id=?').get(id);
+      if (cur && cur.manual_legs1 != null) throw userError('Das Ergebnis wurde von der Turnierleitung eingetragen – Änderungen nur in der Verwaltung.');
       const last = q('SELECT id FROM visits WHERE game_id=? ORDER BY id DESC LIMIT 1').get(id);
       if (!last) throw userError('Keine Aufnahme zum Rückgängigmachen.');
       if (expect != null && expect !== '' && last.id !== Number(expect)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
@@ -1225,6 +1227,46 @@ function createService(db, emitter) {
   }
 
   /**
+   * Ergebnis von Hand eintragen (Turnierleitung), z. B. wenn ein Spieler weg muss.
+   * legs1/legs2 = gewonnene Legs je Seite; eine Seite muss die nötigen Legs haben.
+   * Bereits geworfene Aufnahmen bleiben für die Statistik erhalten.
+   */
+  function setResult(id, { legs1, legs2 } = {}) {
+    const g = getGame(id);
+    if (!g.fixture_id) throw userError('Ergebnisse lassen sich nur bei Turnier- und Ligaspielen eintragen.');
+    if (!g.a1 || !g.b1) throw userError('Die Spieler dieses Spiels stehen noch nicht fest.');
+    const l1 = Number(legs1);
+    const l2 = Number(legs2);
+    const need = g.legs_to_win;
+    if (![l1, l2].every((n) => Number.isInteger(n) && n >= 0)) throw userError('Bitte die Legs als ganze Zahlen eintragen.');
+    if (!((l1 === need && l2 < need) || (l2 === need && l1 < need))) {
+      throw userError(`Ungültiges Ergebnis: Eine Seite braucht genau ${need} Leg${need > 1 ? 's' : ''} (Best of ${2 * need - 1}).`);
+    }
+    const result = tx(db, () => {
+      q('UPDATE games SET manual_legs1=?, manual_legs2=? WHERE id=?').run(l1, l2, id);
+      syncGame(id);
+      return getGame(id);
+    });
+    emitGame(id);
+    events.emit('boards');
+    return result;
+  }
+
+  /** Von Hand eingetragenes Ergebnis wieder entfernen (Stand ergibt sich dann wieder aus den Aufnahmen). */
+  function clearResult(id) {
+    const g = getGame(id);
+    if (g.manual_legs1 == null) throw userError('Für dieses Spiel wurde kein Ergebnis von Hand eingetragen.');
+    const result = tx(db, () => {
+      q('UPDATE games SET manual_legs1=NULL, manual_legs2=NULL WHERE id=?').run(id);
+      syncGame(id);
+      return getGame(id);
+    });
+    emitGame(id);
+    events.emit('boards');
+    return result;
+  }
+
+  /**
    * Partie am Tablet abbrechen.
    * Freies Spiel: wird gelöscht. Wettbewerbsspiel: alle Aufnahmen weg, Board frei,
    * Spiel ist wieder offen und kann später neu gestartet werden.
@@ -1263,7 +1305,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, deleteGame,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, deleteGame,
   };
 }
 

@@ -187,6 +187,9 @@ function openDb(file) {
   if (!visitCols.includes('bull_finish')) db.exec('ALTER TABLE visits ADD COLUMN bull_finish INTEGER NOT NULL DEFAULT 0');
   if (!compCols.includes('ko_late_legs')) db.exec('ALTER TABLE competitions ADD COLUMN ko_late_legs INTEGER');
   if (!gameCols.includes('starter')) db.exec('ALTER TABLE games ADD COLUMN starter INTEGER NOT NULL DEFAULT 0');
+  // Von Hand eingetragenes Ergebnis (Legs je Seite), z. B. wenn ein Spieler weg muss
+  if (!gameCols.includes('manual_legs1')) db.exec('ALTER TABLE games ADD COLUMN manual_legs1 INTEGER');
+  if (!gameCols.includes('manual_legs2')) db.exec('ALTER TABLE games ADD COLUMN manual_legs2 INTEGER');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;

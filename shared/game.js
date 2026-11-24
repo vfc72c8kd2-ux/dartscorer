@@ -80,6 +80,15 @@ function computeState(match, visits) {
   const bullAfter = Number(match.bull_after) || 0;
   const bullOff = winner === null && bullAfter > 0 && leg.darts[0] >= bullAfter && leg.darts[1] >= bullAfter;
 
+  // Ergebnis von der Turnierleitung eingetragen (z. B. Spieler musste weg): zählt statt der Aufnahmen.
+  // Geworfene Aufnahmen bleiben für die Statistik (Average usw.) erhalten.
+  const manual = match.manual_legs1 != null && match.manual_legs2 != null;
+  if (manual) {
+    legsWon[0] = Number(match.manual_legs1);
+    legsWon[1] = Number(match.manual_legs2);
+    winner = legsWon[0] > legsWon[1] ? 0 : 1;
+  }
+
   const players = stats.map((s, i) => ({
     remaining: leg.remaining[i],
     legsWon: legsWon[i],
@@ -104,7 +113,8 @@ function computeState(match, visits) {
 
   return {
     finished: winner !== null,
-    bullOff,
+    manual,
+    bullOff: bullOff && !manual,
     bullAfter,
     winner,
     currentLeg: leg.number,

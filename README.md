@@ -207,6 +207,11 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 - Sieger (und bei der Trostrunde auch Verlierer) rücken automatisch weiter. Die K.-o.-Runde wird befüllt,
   sobald alle Gruppenspiele beendet sind.
 - Korrekturen (Undo) sind möglich, solange die Folgebegegnung noch nicht begonnen hat.
+- **Ergebnis von Hand eintragen** (Admin): Muss ein Spieler weg oder fällt ein Spiel aus, beim Spiel
+  **„✍ Ergebnis eintragen“** antippen und die Legs eintragen (Knöpfe „… gewinnt“ füllen das aus; bei Mannschaften im
+  Spielbericht). Der Sieger kommt weiter wie bei einem gespielten Spiel; bereits geworfene Aufnahmen bleiben für die
+  Statistik erhalten. Am Tablet erscheint das Spiel als beendet. „Ergebnis ändern“ → „Ergebnis löschen“ nimmt es zurück
+  (solange die Folgebegegnung noch nicht begonnen hat).
 - **Doppel:** Die Partner werfen abwechselnd; im nächsten Leg beginnt der andere Partner. Scorer und Live-Ansicht
   zeigen, wer gerade dran ist.
 - **Mannschaft:** Jede Begegnung besteht aus mehreren Einzel/Doppel-Spielen. Die Aufstellung wird pro Spiel

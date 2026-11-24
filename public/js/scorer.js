@@ -51,7 +51,8 @@ const es = liveStream({
       const e = Outbox.entry(gameId);
       const known = e && e.server.visits.length ? e.server.visits[e.server.visits.length - 1].id : 0;
       const lastId = g.state.lastVisit ? g.state.lastVisit.id : 0;
-      if (e && !e.ops.length && (lastId !== known || g.board_id !== e.server.board_id)) reloadGame();
+      // neu laden bei neuer Aufnahme, anderem Board oder anderem Status (z. B. Ergebnis von der Turnierleitung eingetragen)
+      if (e && !e.ops.length && (lastId !== known || g.board_id !== e.server.board_id || g.status !== e.server.status)) reloadGame();
     } else if (!gameId) softRenderList();
   },
   boards: () => { if (!gameId) softRenderList(); },
@@ -718,12 +719,13 @@ function renderFinished() {
       h('div.muted', 'Spiel beendet'),
       match.pending > 0 && h('div', { style: 'color:var(--warn);margin-top:.4rem' }, `${match.pending} Eingabe(n) werden noch übertragen …`),
       h('div.winner', `🏆 ${match.names[st.winner]}`),
+      st.manual && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, `✍ Ergebnis ${st.players[0].legsWon}:${st.players[1].legsWon} von der Turnierleitung eingetragen`),
       match.is_team && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, fixtureTitle(match)),
       h('table',
         h('thead', h('tr', h('th', match.names[0]), h('th'), h('th', match.names[1]))),
         h('tbody', rows.map(([l, f]) => h('tr', h('td.num', f(st.players[0])), h('td.muted', l), h('td.num', f(st.players[1])))))),
       h('div.row', { style: 'justify-content:center' },
-        h('button', { onclick: undo }, '↶ Letzte Aufnahme korrigieren'),
+        !st.manual && h('button', { onclick: undo }, '↶ Letzte Aufnahme korrigieren'),
         h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel')),
     ),
   );

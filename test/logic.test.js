@@ -777,3 +777,51 @@ test('Eingabe Pfeil für Pfeil: Summe, Checkout und Bust', () => {
   m = svc.addVisit(g.id, { score: 121, darts: 3 });
   assert.strictEqual(m.state.finished, true);
 });
+
+test('Ergebnis von Hand eintragen (Spieler muss weg)', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C', 'D'].map(player);
+  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', start_score: 301, legs_to_win: 2, ko_legs_to_win: 2 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const [sf1, sf2] = comp.fixtures.filter((f) => f.round === 1);
+  const gid = sf1.games[0].id;
+  // Es wurde schon geworfen: 1:1 nach Legs, dann muss Seite 2 weg → 2:1 für Seite 1
+  const legWin = (side) => {
+    const before = svc.getGame(gid).state.players[side].legsWon;
+    let m = svc.getGame(gid);
+    while (m.state.players[side].legsWon === before) {
+      const rem = m.state.players[m.state.turn].remaining;
+      m = svc.addVisit(gid, { score: m.state.turn === side ? (rem > 170 ? Math.min(180, rem - 40) : rem) : 0 });
+    }
+  };
+  legWin(0);
+  legWin(1);
+  svc.addVisit(gid, { score: 100 });
+  assert.throws(() => svc.setResult(gid, { legs1: 2, legs2: 2 }), /Ungültiges Ergebnis/);
+  assert.throws(() => svc.setResult(gid, { legs1: 1, legs2: 0 }), /Ungültiges Ergebnis/);
+  let g = svc.setResult(gid, { legs1: 2, legs2: 1 });
+  assert.strictEqual(g.status, 'finished');
+  assert.deepStrictEqual([g.legs1, g.legs2, g.winner_side], [2, 1, 0]);
+  assert.strictEqual(g.state.finished, true);
+  assert.strictEqual(g.state.manual, true);
+  assert.ok(g.darts1 > 0, 'Geworfene Aufnahmen bleiben für die Statistik');
+  // Sieger steht im Finale
+  comp = svc.getCompetition(c.id);
+  const fin = comp.fixtures.find((f) => f.round === 2);
+  assert.strictEqual(fin.entrant1_id, sf1.entrant1_id);
+  // Am Tablet: weder weiterwerfen noch Aufnahmen zurücknehmen
+  assert.throws(() => svc.addVisit(gid, { score: 60 }), /beendet/);
+  assert.throws(() => svc.undoVisit(gid), /Turnierleitung/);
+  // Ergebnis zurücknehmen → Spiel läuft wieder mit dem geworfenen Stand
+  g = svc.clearResult(gid);
+  assert.strictEqual(g.status, 'live');
+  assert.deepStrictEqual([g.legs1, g.legs2], [1, 1]);
+  assert.strictEqual(svc.getCompetition(c.id).fixtures.find((f) => f.round === 2).entrant1_id, null);
+  // Kampflos (noch kein Wurf) im anderen Halbfinale
+  g = svc.setResult(sf2.games[0].id, { legs1: 0, legs2: 2 });
+  assert.strictEqual(g.winner_side, 1);
+  // Freie Spiele: kein Eintragen
+  const f = svc.createFriendly({ a: [player('X')], b: [player('Y')] });
+  assert.throws(() => svc.setResult(f.id, { legs1: 3, legs2: 0 }), /Turnier- und Ligaspielen/);
+});
