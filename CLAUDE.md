@@ -99,7 +99,7 @@ wie hier gearbeitet wird.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
-  (Kachel ideal 2:1 → 1 groß, **2 nebeneinander** (Wunsch), 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
+  (Kachel ideal 2:1 → 1 groß, **2 nebeneinander in der Größe der 2×2-Kacheln, senkrecht mittig** (Wunsch), 3–4 als 2×2, 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
   Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
   Rest **mittig unter dem Namen** (gleich breite Seitenspalten).

@@ -95,7 +95,7 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
    als App installieren (siehe unten). **Bildschirm-Abschaltung in den Tablet-Einstellungen auf „nie“ stellen**
    (das automatische Wachhalten funktioniert im lokalen Netz ohne HTTPS nicht).
 7. Am Fernseher `http://192.168.1.10/live?tv` öffnen (**TV-Modus**, einmal auf den Bildschirm klicken = Vollbild).
-   Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander, 3–4 als 2 × 2, 6 als 2 × 3 …
+   Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2, 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „NÄCHSTES SPIEL – Bitte an Board …“.
    Der Rest steht mittig unter dem Namen; wer am Wurf ist, zeigt der grüne Rahmen.
    Schriftgrößen passen sich automatisch an. Geht auch über einen Fire-TV-Stick (Browser „Silk“) oder einen

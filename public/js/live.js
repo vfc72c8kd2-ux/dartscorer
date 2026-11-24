@@ -152,11 +152,12 @@ function renderTV(changedId) {
   // (so bleiben z. B. 3 Spiele als 2 × 2 statt drei schmaler Streifen übereinander)
   let best = null;
   for (let cols = tiles.length; cols >= 1; cols--) {
-    const rows = Math.ceil(tiles.length / cols);
+    // Zwei Spiele: nebeneinander, Kacheln so groß wie bei vier Spielen (2 × 2), senkrecht mittig (Wunsch)
+    const rows = tiles.length === 2 ? 2 : Math.ceil(tiles.length / cols);
     const tw = (W - gap * (cols + 1)) / cols;
     const th = (H - gap * (rows + 1)) / rows;
     const m = measure(tw, th);
-    if (tiles.length === 2 && cols !== 2) continue; // zwei Spiele immer nebeneinander (Wunsch)
+    if (tiles.length === 2 && cols !== 2) continue;
     if (!best || m.rest > best.rest * 1.03) best = { cols, rows, tw, th, ...m };
   }
   const { unit, half, rest } = best;
@@ -165,7 +166,7 @@ function renderTV(changedId) {
   // Namen auf den „Nächstes Spiel“-Kacheln: so groß, wie Breite und Höhe es erlauben
   const nextName = Math.max(14, Math.min(unit * 3.4, best.tw / 15, (best.th - unit * 9) / 3.4));
   const grid = h('div.tv-grid', {
-    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: repeat(${best.rows}, minmax(0, 1fr)); gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --last: ${Math.round(last)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
+    style: `grid-template-columns: repeat(${best.cols}, minmax(0, 1fr)); grid-template-rows: ${tiles.length === 2 ? `${Math.floor(best.th)}px; align-content: center` : `repeat(${best.rows}, minmax(0, 1fr))`}; gap: ${gap}px; padding: ${gap}px; font-size: ${unit}px; --rest: ${Math.round(rest)}px; --last: ${Math.round(last)}px; --check: ${Math.round(check)}px; --next-name: ${Math.round(nextName)}px; height: ${H}px`,
   }, tiles.map((t) => t.el()));
   root.replaceChildren(head, grid);
   // Sicherheitsnetz: Passt eine Kachel nicht (z. B. mit Ausbullen-Streifen oder Checkout-Weg),
