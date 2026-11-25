@@ -35,9 +35,12 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
 ## 2. Raspberry Pi einrichten (ca. 15 Minuten)
 
 1. Pi an **Fernseher**, **Maus**, **Tastatur** und **LAN-Kabel** anschließen, einschalten.
-    Der Pi braucht **Raspberry Pi OS mit Desktop** – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.
+    Der Pi braucht **Raspberry Pi OS** – mit oder ohne Desktop. Ohne Desktop zeigt der Fernseher nur Text und am Ende
+    eine Zeile wie `pi@raspberrypi:~ $`. Das reicht, der Rest wird in Abschnitt 3 automatisch eingerichtet.
+    Ältere Modelle (Pi 2/3, 32-Bit) funktionieren auch.
 
 2. **Terminal öffnen:** oben links auf das Himbeer-Menü → **Zubehör → Terminal**.
+    Ohne Desktop ist das Terminal schon da (die Zeile `pi@raspberrypi:~ $`), dort direkt eintippen.
     (Oder per SSH vom Laptop, siehe „Variante: per SSH“ unten – dann braucht der Pi keine Tastatur.)
 
 3. Die Befehle **einzeln** eintippen und jeweils mit **Enter** bestätigen:
@@ -134,6 +137,8 @@ Nach dem Neustart zeigt der Fernseher von selbst **„Was soll der Fernseher zei
 Die Tastatur kann jetzt abgezogen werden.
 
 Das Skript sorgt außerdem dafür, dass sich der Bildschirm nicht abschaltet und der Pi sich automatisch anmeldet.
+Hat der Pi **keinen Desktop** (nur Text am Fernseher), installiert das Skript das Nötigste für den Browser selbst
+(dauert beim ersten Mal einige Minuten) und startet den Browser direkt nach der Anmeldung im Vollbild.
 Nach einem Stromausfall startet alles von selbst wieder.
 
 > **Server läuft auf einem anderen Pi?** Dann am Fernseher-Pi stattdessen:
@@ -248,6 +253,7 @@ Bitte notieren (am besten mit Foto), was auffällt:
 | Problem | Lösung |
 |---|---|
 | Fernseher zeigt nur den Desktop | Tastatur anstecken, Terminal öffnen, `~/.local/bin/dartscorer-tv &` eingeben. Öffnet sich die Seite, ist nur der Autostart das Problem → Foto schicken |
+| Fernseher zeigt nur Text (`pi@raspberrypi:~ $`) | Tastatur anstecken, `startx` eingeben. Kommt eine Fehlermeldung → Foto schicken. Öffnet sich die Seite, `./deploy/kiosk-pi.sh` noch einmal ausführen und `sudo reboot` |
 | Vollbild am Fernseher beenden | Tastatur: **Alt + F4** |
 | Tablet/Handy findet den Pi nicht | Gleiches WLAN? Adresse richtig (Foto)? Am Pi im Terminal `hostname -I` zeigt die aktuelle Adresse |
 | „Seite nicht erreichbar“ überall | Am Pi: `systemctl status dartscorer` – steht dort nicht „active (running)“: `sudo systemctl restart dartscorer` |

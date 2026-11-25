@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 #
 # Dart Manager – Fernseher-Pi: Beim Hochfahren automatisch die Fernseher-Startseite (/tv) im Vollbild öffnen.
-# Voraussetzung: Raspberry Pi OS **mit Desktop** (der Pi am Fernseher), Anmeldung ohne Passwort (Standard im Imager).
+# Läuft mit Raspberry Pi OS **mit Desktop** und auch **ohne Desktop** (Lite bzw. Start in die Textkonsole):
+# Ohne Desktop wird nur das Nötigste für die Grafik installiert (X-Server), und nach der automatischen
+# Anmeldung auf der Konsole startet der Browser direkt im Vollbild.
 #
 # Aufruf (im geklonten Repository, als normaler Benutzer – NICHT mit sudo):
 #   ./deploy/kiosk-pi.sh                              # Server läuft auf demselben Pi → http://localhost/tv
@@ -14,7 +16,9 @@
 # Was passiert:
 #   1. Chromium wird installiert, falls nötig
 #   2. Bildschirmschoner / Abschalten des Bildschirms wird ausgeschaltet
-#   3. Autostart-Eintrag: wartet, bis der Server antwortet, dann Chromium im Kiosk-Modus (ganzer Bildschirm)
+#   3. Autostart: wartet, bis der Server antwortet, dann Chromium im Kiosk-Modus (ganzer Bildschirm)
+#      mit Desktop: ~/.config/autostart/dartscorer-tv.desktop
+#      ohne Desktop: ~/.xinitrc und ein Block in ~/.bash_profile bzw. ~/.profile (startx auf tty1)
 #
 # Beenden des Vollbilds (nur mit Tastatur): Alt+F4. Neu starten: Pi neu starten oder ~/.local/bin/dartscorer-tv
 #
@@ -45,15 +49,37 @@ fi
 AUTOSTART_DIR="$HOME/.config/autostart"
 DESKTOP_FILE="$AUTOSTART_DIR/dartscorer-tv.desktop"
 LAUNCHER="$HOME/.local/bin/dartscorer-tv"
+XINITRC="$HOME/.xinitrc"
+# Anmeldeskript der Konsole: ~/.bash_profile, falls vorhanden (dann liest bash ~/.profile nicht mehr), sonst ~/.profile
+PROFILE_FILE="$HOME/.profile"; [[ -f "$HOME/.bash_profile" ]] && PROFILE_FILE="$HOME/.bash_profile"
+PROFILE_BEGIN="# >>> dartscorer-tv (angelegt von deploy/kiosk-pi.sh) >>>"
+PROFILE_END="# <<< dartscorer-tv <<<"
+# Desktop vorhanden? (Raspberry Pi OS mit Desktop bringt Sitzungen und den Anmeldemanager lightdm mit)
+has_desktop() {
+  compgen -G "/usr/share/xsessions/*.desktop" >/dev/null || compgen -G "/usr/share/wayland-sessions/*.desktop" >/dev/null \
+    || command -v lightdm >/dev/null 2>&1
+}
+remove_console_kiosk() {
+  local f
+  for f in "$HOME/.bash_profile" "$HOME/.profile"; do
+    if [[ -f "$f" ]] && grep -qF "$PROFILE_BEGIN" "$f"; then sed -i '/^# >>> dartscorer-tv/,/^# <<< dartscorer-tv <<</d' "$f"; fi
+  done
+  if [[ -f "$XINITRC" ]] && grep -q "dartscorer" "$XINITRC"; then
+    rm -f "$XINITRC"
+    if [[ -f "$XINITRC.vor-dartscorer-tv" ]]; then mv "$XINITRC.vor-dartscorer-tv" "$XINITRC"; fi
+  fi
+  return 0
+}
 
 step() { echo; echo "==> $*"; }
 
 # ---------------------------------------------------------------------------
 # Andere Autostarts (z. B. ein älterer Kiosk-Browser) finden, abschalten, zurückholen
 # ---------------------------------------------------------------------------
-BROWSER_RE='chromium|chrome|firefox|epiphany|midori|kiosk|https?://'
+BROWSER_RE='chromium|chrome|firefox|epiphany|midori|kiosk|https?://|startx|xinit '
 BACKUP_DIR="$HOME/.config/autostart-vor-dartscorer"
-USER_SESSION_FILES=("$HOME/.config/lxsession/LXDE-pi/autostart" "$HOME/.config/labwc/autostart" "$HOME/.config/wayfire.ini")
+USER_SESSION_FILES=("$HOME/.config/lxsession/LXDE-pi/autostart" "$HOME/.config/labwc/autostart" "$HOME/.config/wayfire.ini"
+  "$HOME/.bash_profile" "$HOME/.profile" "$HOME/.bashrc" "$HOME/.xinitrc")
 SYSTEM_SESSION_FILES=(/etc/xdg/lxsession/LXDE-pi/autostart /etc/xdg/labwc/autostart /etc/rc.local)
 FOUND=0
 
@@ -155,6 +181,7 @@ if [[ "$MODE" == restore ]]; then step "Abgeschaltete Autostarts zurückholen"; 
 
 if [[ $REMOVE -eq 1 ]]; then
   rm -f "$DESKTOP_FILE" "$LAUNCHER"
+  remove_console_kiosk
   echo "Autostart der Fernseher-Seite entfernt."
   exit 0
 fi
@@ -163,6 +190,20 @@ fi
 step "Vorhandene Autostarts prüfen"
 check_autostarts
 OTHER=$FOUND
+
+# ---------------------------------------------------------------------------
+if has_desktop; then
+  DESKTOP=1; echo; echo "Desktop gefunden: Autostart über den Desktop."
+else
+  DESKTOP=0; echo; echo "Kein Desktop gefunden (Start in die Textkonsole): Der Browser startet direkt nach der Anmeldung."
+  step "Grafik für den Browser installieren (X-Server, ohne Desktop)"
+  if ! command -v startx >/dev/null 2>&1 || ! command -v xset >/dev/null 2>&1; then
+    sudo apt-get update -qq
+    sudo apt-get install -y -qq --no-install-recommends xserver-xorg xinit x11-xserver-utils >/dev/null
+  fi
+  command -v startx >/dev/null 2>&1 || { echo "X-Server konnte nicht installiert werden." >&2; exit 1; }
+  echo "X-Server ist vorhanden."
+fi
 
 # ---------------------------------------------------------------------------
 step "Chromium prüfen"
@@ -201,13 +242,37 @@ done
 # Meldung „Chromium wurde nicht korrekt beendet“ nach Stromausfall unterdrücken
 PREFS="\$HOME/.config/chromium/Default/Preferences"
 [[ -f "\$PREFS" ]] && sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' "\$PREFS"
-exec "$BROWSER" --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \\
+exec "$BROWSER" "\$@" --kiosk --noerrdialogs --disable-infobars --no-first-run --disable-session-crashed-bubble \\
   --disable-features=Translate --check-for-update-interval=31536000 --password-store=basic \\
   --autoplay-policy=no-user-gesture-required "\$URL"
 EOF
 chmod +x "$LAUNCHER"
 
 # ---------------------------------------------------------------------------
+if [[ $DESKTOP -eq 0 ]]; then
+  step "Autostart ohne Desktop einrichten ($XINITRC, $PROFILE_FILE)"
+  remove_console_kiosk
+  # Vorhandene fremde ~/.xinitrc sichern
+  if [[ -f "$XINITRC" ]]; then mv "$XINITRC" "$XINITRC.vor-dartscorer-tv"; fi
+  cat > "$XINITRC" <<XEOF
+#!/bin/sh
+# Fernseher des Dart Managers (angelegt von deploy/kiosk-pi.sh, dartscorer)
+xset s off; xset s noblank; xset -dpms
+# Ohne Fenstermanager: Fenstergröße = Bildschirmgröße
+SIZE=\$(xrandr 2>/dev/null | awk '/\*/ {print \$1; exit}' | tr x ,)
+exec "$LAUNCHER" \${SIZE:+--window-size=\$SIZE} --window-position=0,0
+XEOF
+  touch "$PROFILE_FILE"
+  {
+    echo "$PROFILE_BEGIN"
+    echo "# Nur am Bildschirm (tty1), nicht bei SSH: Grafik und Browser starten"
+    echo 'if [ -z "$DISPLAY" ] && [ "$(tty)" = "/dev/tty1" ]; then startx >/dev/null 2>&1; fi  # dartscorer-tv'
+    echo "$PROFILE_END"
+  } >> "$PROFILE_FILE"
+  # Automatische Anmeldung auf der Konsole (B2)
+  if command -v raspi-config >/dev/null 2>&1; then sudo raspi-config nonint do_boot_behaviour B2 || true; fi
+  echo "Eingerichtet: Nach dem Einschalten meldet sich der Pi an und öffnet den Browser im Vollbild."
+else
 step "Autostart einrichten ($DESKTOP_FILE)"
 cat > "$DESKTOP_FILE" <<EOF
 [Desktop Entry]
@@ -222,13 +287,14 @@ EOF
 if command -v raspi-config >/dev/null 2>&1; then
   sudo raspi-config nonint do_boot_behaviour B4 || true   # B4 = Desktop, automatisch angemeldet
 fi
+fi
 
 echo
 echo "=================================================================="
 echo " Fertig. Nach dem nächsten Neustart öffnet der Pi automatisch:"
 echo "   $URL"
 echo
-echo " Jetzt testen ohne Neustart:   $LAUNCHER &"
+if [[ $DESKTOP -eq 1 ]]; then echo " Jetzt testen ohne Neustart:   $LAUNCHER &"; else echo " Jetzt testen:                 sudo reboot"; fi
 echo " Neu starten:                  sudo reboot"
 echo " Vollbild beenden (Tastatur):  Alt+F4"
 echo " Autostart entfernen:          ./deploy/kiosk-pi.sh --remove"

@@ -140,6 +140,9 @@ im Vollbild – ohne Tastatur, nur mit der Maus zu bedienen. Einmalig im Reposit
 ```
 
 Läuft der Server auf einem anderen Pi: `./deploy/kiosk-pi.sh --url http://192.168.1.10/tv`.
+Ohne Desktop (Raspberry Pi OS Lite oder Start in die Textkonsole) installiert es zusätzlich einen schlanken X-Server
+(`xserver-xorg xinit x11-xserver-utils`, ohne Desktop) und startet den Browser über `~/.xinitrc` und einen markierten
+Block in `~/.bash_profile` bzw. `~/.profile` (nur auf tty1, nicht bei SSH); `--remove` entfernt beides wieder.
 Das Skript installiert bei Bedarf Chromium, schaltet die Bildschirm-Abschaltung aus, stellt die automatische Anmeldung
 am Desktop ein und legt den Autostart an. Beim Start wartet es, bis der Server antwortet (wichtig nach Stromausfall).
 Vollbild beenden nur mit Tastatur (**Alt+F4**); Autostart entfernen: `./deploy/kiosk-pi.sh --remove`.

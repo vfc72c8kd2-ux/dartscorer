@@ -67,10 +67,13 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: <code>http://&lt;Pi-Adress
 <ol>
 <li>
 <p>Pi an <strong>Fernseher</strong>, <strong>Maus</strong>, <strong>Tastatur</strong> und <strong>LAN-Kabel</strong> anschließen, einschalten.
-    Der Pi braucht <strong>Raspberry Pi OS mit Desktop</strong> – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.</p>
+    Der Pi braucht <strong>Raspberry Pi OS</strong> – mit oder ohne Desktop. Ohne Desktop zeigt der Fernseher nur Text und am Ende
+    eine Zeile wie <code>pi@raspberrypi:~ $</code>. Das reicht, der Rest wird in Abschnitt 3 automatisch eingerichtet.
+    Ältere Modelle (Pi 2/3, 32-Bit) funktionieren auch.</p>
 </li>
 <li>
 <p><strong>Terminal öffnen:</strong> oben links auf das Himbeer-Menü → <strong>Zubehör → Terminal</strong>.
+    Ohne Desktop ist das Terminal schon da (die Zeile <code>pi@raspberrypi:~ $</code>), dort direkt eintippen.
     (Oder per SSH vom Laptop, siehe „Variante: per SSH“ unten – dann braucht der Pi keine Tastatur.)</p>
 </li>
 <li>
@@ -143,6 +146,8 @@ Einträge mit „Systemdatei“ kann das Skript nicht selbst ändern – dort st
 <p>Nach dem Neustart zeigt der Fernseher von selbst <strong>„Was soll der Fernseher zeigen?“</strong> im Vollbild.
 Die Tastatur kann jetzt abgezogen werden.</p>
 <p>Das Skript sorgt außerdem dafür, dass sich der Bildschirm nicht abschaltet und der Pi sich automatisch anmeldet.
+Hat der Pi <strong>keinen Desktop</strong> (nur Text am Fernseher), installiert das Skript das Nötigste für den Browser selbst
+(dauert beim ersten Mal einige Minuten) und startet den Browser direkt nach der Anmeldung im Vollbild.
 Nach einem Stromausfall startet alles von selbst wieder.</p>
 <blockquote>
 <p><strong>Server läuft auf einem anderen Pi?</strong> Dann am Fernseher-Pi stattdessen:
@@ -297,6 +302,10 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <tr>
 <td>Fernseher zeigt nur den Desktop</td>
 <td>Tastatur anstecken, Terminal öffnen, <code>~/.local/bin/dartscorer-tv &amp;</code> eingeben. Öffnet sich die Seite, ist nur der Autostart das Problem → Foto schicken</td>
+</tr>
+<tr>
+<td>Fernseher zeigt nur Text (<code>pi@raspberrypi:~ $</code>)</td>
+<td>Tastatur anstecken, <code>startx</code> eingeben. Kommt eine Fehlermeldung → Foto schicken. Öffnet sich die Seite, <code>./deploy/kiosk-pi.sh</code> noch einmal ausführen und <code>sudo reboot</code></td>
 </tr>
 <tr>
 <td>Vollbild am Fernseher beenden</td>
