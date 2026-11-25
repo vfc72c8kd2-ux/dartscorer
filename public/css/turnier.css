@@ -61,7 +61,7 @@ body:not(.admin) { --accent: var(--color-accent); }
 .kb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kb-avg { color: var(--color-muted); font: 500 var(--text-xs)/1 var(--font-body); font-variant-numeric: lining-nums tabular-nums; }
 .kb-score { align-self: stretch; display: grid; place-items: center; font: var(--display-weight) var(--text-lg)/1 var(--font-display); border-left: var(--rule-hair) solid var(--color-rule); }
-.kb-row.win .kb-score { background: var(--color-ink); color: var(--color-paper); }
+.kb-row.win .kb-score:not(:empty) { background: var(--color-ink); color: var(--color-paper); }
 
 /* Bestleistungen */
 .rec h2 { font-size: var(--text-section); }

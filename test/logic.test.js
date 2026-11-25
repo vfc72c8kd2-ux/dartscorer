@@ -941,3 +941,20 @@ test('Spieler zieht zurück: K.-o. – auch das nächste Spiel gewinnt der Gegne
   assert.ok(sf.games[0].walkover);
   assert.ok(svc.listBoards().every(() => true));
 });
+
+test('Freilos gegen Freilos: Begegnung der nächsten Runde ist sofort ein spielbares Spiel', () => {
+  const { svc, player } = setup();
+  [1, 2].forEach((i) => svc.saveBoard({ name: 'Board ' + i }));
+  const ids = ['A', 'B', 'C', 'D', 'E'].map(player);
+  const c = svc.saveCompetition({ name: 'K', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const comp = svc.startCompetition(c.id);
+  const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+  const byes = r1.filter((f) => f.status === 'bye').map((f) => f.winner_entrant_id);
+  const r2 = comp.fixtures.find((f) => f.round === 2 && byes.includes(f.entrant1_id) && byes.includes(f.entrant2_id));
+  assert.ok(r2, 'zwei Freilos-Gewinner treffen aufeinander');
+  assert.strictEqual(r2.status, 'pending');
+  assert.strictEqual(r2.games.length, 1);
+  assert.ok(svc.listGames({ status: 'pending' }).some((g) => g.id === r2.games[0].id), 'steht in der Spieleliste');
+  assert.ok(svc.liveNext().some((n) => n.game_id === r2.games[0].id), 'wird an einem Board vorgeschlagen');
+});
