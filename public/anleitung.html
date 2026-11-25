@@ -93,6 +93,18 @@ Danach holt <code>./deploy/update.sh</code> immer den neuesten Stand.</p>
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.</p>
 <hr />
 <h2 id="3-fernseher-automatisch-starten">3. Fernseher automatisch starten</h2>
+<blockquote>
+<p><strong>Am Fernseher-Pi läuft schon ein anderer Autostart</strong> (z. B. eine Webseite, die bisher beim Einschalten aufgeht)?
+Dann zuerst nachsehen, was es gibt (ändert nichts):</p>
+<p><code>bash
+./deploy/kiosk-pi.sh --check</code></p>
+<p>Steht dort ein Eintrag mit „abschaltbar“, diesen abschalten. Er wird dabei gesichert, nicht gelöscht:</p>
+<p><code>bash
+./deploy/kiosk-pi.sh --disable-other</code></p>
+<p>Danach wie unten weitermachen. Wer den alten Autostart später zurück möchte:
+<code>./deploy/kiosk-pi.sh --remove</code> und <code>./deploy/kiosk-pi.sh --restore-other</code>, dann <code>sudo reboot</code>.
+Einträge mit „Systemdatei“ kann das Skript nicht selbst ändern – dort steht, was man eingeben muss (sonst Foto schicken).</p>
+</blockquote>
 <p>Im selben Terminal (wichtig: <strong>ohne</strong> <code>sudo</code>):</p>
 <pre><code class="language-bash">./deploy/kiosk-pi.sh
 </code></pre>
@@ -263,6 +275,14 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <tr>
 <td>Fernseher-Autostart wieder entfernen</td>
 <td><code>./deploy/kiosk-pi.sh --remove</code></td>
+</tr>
+<tr>
+<td>Fernseher öffnet zwei Fenster oder eine alte Seite</td>
+<td><code>./deploy/kiosk-pi.sh --check</code>, dann <code>./deploy/kiosk-pi.sh --disable-other</code> und <code>sudo reboot</code></td>
+</tr>
+<tr>
+<td>Alten Autostart zurückholen</td>
+<td><code>./deploy/kiosk-pi.sh --remove</code>, <code>./deploy/kiosk-pi.sh --restore-other</code>, <code>sudo reboot</code></td>
 </tr>
 </tbody>
 </table>

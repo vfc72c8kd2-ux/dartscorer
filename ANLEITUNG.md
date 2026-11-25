@@ -75,6 +75,23 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
 
 ## 3. Fernseher automatisch starten
 
+> **Am Fernseher-Pi läuft schon ein anderer Autostart** (z. B. eine Webseite, die bisher beim Einschalten aufgeht)?
+> Dann zuerst nachsehen, was es gibt (ändert nichts):
+>
+> ```bash
+> ./deploy/kiosk-pi.sh --check
+> ```
+>
+> Steht dort ein Eintrag mit „abschaltbar“, diesen abschalten. Er wird dabei gesichert, nicht gelöscht:
+>
+> ```bash
+> ./deploy/kiosk-pi.sh --disable-other
+> ```
+>
+> Danach wie unten weitermachen. Wer den alten Autostart später zurück möchte:
+> `./deploy/kiosk-pi.sh --remove` und `./deploy/kiosk-pi.sh --restore-other`, dann `sudo reboot`.
+> Einträge mit „Systemdatei“ kann das Skript nicht selbst ändern – dort steht, was man eingeben muss (sonst Foto schicken).
+
 Im selben Terminal (wichtig: **ohne** `sudo`):
 
 ```bash
@@ -203,6 +220,8 @@ Bitte notieren (am besten mit Foto), was auffällt:
 | Tablet zeigt „Offline“ | WLAN prüfen; Eingaben gehen nicht verloren, sie werden nachgeschickt |
 | Fehlermeldung im Terminal | Foto machen und schicken |
 | Fernseher-Autostart wieder entfernen | `./deploy/kiosk-pi.sh --remove` |
+| Fernseher öffnet zwei Fenster oder eine alte Seite | `./deploy/kiosk-pi.sh --check`, dann `./deploy/kiosk-pi.sh --disable-other` und `sudo reboot` |
+| Alten Autostart zurückholen | `./deploy/kiosk-pi.sh --remove`, `./deploy/kiosk-pi.sh --restore-other`, `sudo reboot` |
 
 ---
 

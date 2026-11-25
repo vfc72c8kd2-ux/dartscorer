@@ -143,6 +143,7 @@ Läuft der Server auf einem anderen Pi: `./deploy/kiosk-pi.sh --url http://192.1
 Das Skript installiert bei Bedarf Chromium, schaltet die Bildschirm-Abschaltung aus, stellt die automatische Anmeldung
 am Desktop ein und legt den Autostart an. Beim Start wartet es, bis der Server antwortet (wichtig nach Stromausfall).
 Vollbild beenden nur mit Tastatur (**Alt+F4**); Autostart entfernen: `./deploy/kiosk-pi.sh --remove`.
+Schon ein anderer Autostart vorhanden (z. B. eine alte Kiosk-Seite)? Das Skript warnt bei der Einrichtung. `./deploy/kiosk-pi.sh --check` zeigt alle Browser-Autostarts (ändert nichts), `--disable-other` schaltet die eigenen Benutzer-Autostarts ab (Sicherung in `~/.config/autostart-vor-dartscorer` bzw. `<Datei>.vor-dartscorer`), `--restore-other` holt sie zurück. Systemweite Einträge (`/etc/...`) werden nur angezeigt.
 
 ### Scorer als App auf dem Tablet (Vollbild)
 
