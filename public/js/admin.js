@@ -16,8 +16,14 @@ const routes = [
 ];
 userMenu(document.getElementById('user'));
 
+let lastPath = null;
 async function render() {
   const path = location.hash.replace(/^#\/?/, '');
+  // Gleiche Seite neu aufbauen (z. B. nach dem Speichern): aufgeklappte Spielelisten und Scrollposition behalten
+  const samePage = path === lastPath;
+  lastPath = path;
+  const y = window.scrollY;
+  const openDetails = samePage ? [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key) : [];
   document.querySelectorAll('#nav a').forEach((a) => {
     a.classList.toggle('active', a.dataset.route === path.split('/')[0]);
   });
@@ -27,6 +33,10 @@ async function render() {
       currentView = () => fn(...m.slice(1));
       try {
         app.replaceChildren(await fn(...m.slice(1)));
+        if (samePage) {
+          openDetails.forEach((k) => { const d = app.querySelector(`details[data-key="${k}"]`); if (d) d.open = true; });
+          window.scrollTo(0, y);
+        }
       } catch (e) {
         app.replaceChildren(h('div.empty', e.message));
       }
