@@ -56,7 +56,8 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: <code>http://&lt;Pi-Adress
 <hr />
 <h2 id="1-mitbringen">1. Mitbringen</h2>
 <ul>
-<li><strong>USB-Tastatur</strong> – nur für die Einrichtung, danach reicht die Maus</li>
+<li><strong>USB-Tastatur</strong> – nur für die Einrichtung, danach reicht die Maus.
+  Oder stattdessen ein <strong>Laptop im selben Netz</strong>, wenn der Pi per <strong>SSH</strong> erreichbar ist (siehe „Variante: per SSH“ in Abschnitt 2)</li>
 <li><strong>LAN-Kabel</strong> vom Pi zum Router (der Router braucht für die Installation Internet)</li>
 <li>Zugangsdaten zum <strong>Router</strong> (für eine feste Adresse des Pi – kann auch später gemacht werden)</li>
 <li>Tablets geladen, eigenes Handy</li>
@@ -64,31 +65,59 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: <code>http://&lt;Pi-Adress
 <hr />
 <h2 id="2-raspberry-pi-einrichten-ca-15-minuten">2. Raspberry Pi einrichten (ca. 15 Minuten)</h2>
 <ol>
-<li>Pi an <strong>Fernseher</strong>, <strong>Maus</strong>, <strong>Tastatur</strong> und <strong>LAN-Kabel</strong> anschließen, einschalten.
-   Der Pi braucht <strong>Raspberry Pi OS mit Desktop</strong> – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.</li>
-<li><strong>Terminal öffnen:</strong> oben links auf das Himbeer-Menü → <strong>Zubehör → Terminal</strong>.</li>
-<li>Die Befehle <strong>einzeln</strong> eintippen und jeweils mit <strong>Enter</strong> bestätigen:</li>
-</ol>
-<p><code>bash
-   sudo apt update &amp;&amp; sudo apt install -y git</code></p>
-<p><code>bash
-   git clone https://github.com/vfc72c8kd2-ux/dartscorer.git</code></p>
-<p><code>bash
-   cd dartscorer</code></p>
-<p><code>bash
-   sudo ./deploy/install-pi.sh</code></p>
-<ol start="4">
-<li>Am Ende stehen die Adressen, zum Beispiel:</li>
-</ol>
-<p><code>Verwaltung:  http://192.168.178.25/
-   Scorer:      http://192.168.178.25/scorer</code></p>
+<li>
+<p>Pi an <strong>Fernseher</strong>, <strong>Maus</strong>, <strong>Tastatur</strong> und <strong>LAN-Kabel</strong> anschließen, einschalten.
+    Der Pi braucht <strong>Raspberry Pi OS mit Desktop</strong> – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.</p>
+</li>
+<li>
+<p><strong>Terminal öffnen:</strong> oben links auf das Himbeer-Menü → <strong>Zubehör → Terminal</strong>.
+    (Oder per SSH vom Laptop, siehe „Variante: per SSH“ unten – dann braucht der Pi keine Tastatur.)</p>
+</li>
+<li>
+<p>Die Befehle <strong>einzeln</strong> eintippen und jeweils mit <strong>Enter</strong> bestätigen:</p>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>apt<span class="w"> </span>update<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>sudo<span class="w"> </span>apt<span class="w"> </span>install<span class="w"> </span>-y<span class="w"> </span>git
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/vfc72c8kd2-ux/dartscorer.git
+</code></pre></div>
+<div class="highlight"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>dartscorer
+</code></pre></div>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>./deploy/install-pi.sh
+</code></pre></div>
+</li>
+<li>
+<p>Am Ende stehen die Adressen, zum Beispiel:</p>
+<div class="highlight"><pre><span></span><code>Verwaltung:  http://192.168.178.25/
+Scorer:      http://192.168.178.25/scorer
+</code></pre></div>
 <p><strong>Diese Adresse abfotografieren</strong> – sie wird für Handy und Tablets gebraucht.
-   (Im Folgenden steht <code>&lt;Pi-Adresse&gt;</code> dafür, z. B. <code>192.168.178.25</code>.)</p>
+(Im Folgenden steht <code>&lt;Pi-Adresse&gt;</code> dafür, z. B. <code>192.168.178.25</code>.)</p>
+</li>
+</ol>
 <blockquote>
 <p><strong>Software ist schon auf dem Pi?</strong> Dann statt Schritt 3 nur <code>cd dartscorer</code> und danach <code>./deploy/update.sh</code>.
 Wurde sie früher vom Entwicklungszweig installiert, vorher <strong>einmalig</strong> <code>git checkout main</code> eingeben.
 Danach holt <code>./deploy/update.sh</code> immer den neuesten Stand.</p>
 </blockquote>
+<h3 id="variante-per-ssh-vom-laptop-ohne-tastatur-am-pi">Variante: per SSH vom Laptop (ohne Tastatur am Pi)</h3>
+<p>Geht, wenn SSH auf dem Pi schon eingeschaltet ist (zum Beispiel, weil der Pi früher schon so eingerichtet wurde).</p>
+<ol>
+<li>Laptop ins selbe Netz wie den Pi (Vereins-WLAN oder Kabel am Router).</li>
+<li>Adresse des Pi herausfinden: in der Geräteliste des Routers nachsehen. Oft geht statt der Adresse auch <code>raspberrypi.local</code>.</li>
+<li>Am Laptop ein Terminal öffnen. <strong>Windows:</strong> Start, dann „PowerShell“ eintippen. <strong>Mac:</strong> Programme, Dienstprogramme, „Terminal“.</li>
+<li>
+<p>Anmelden (<code>pi</code> durch den Benutzernamen des Pi ersetzen, die Adresse durch die des Pi):</p>
+<div class="highlight"><pre><span></span><code>ssh<span class="w"> </span>pi@192.168.178.25
+</code></pre></div>
+<p>Beim ersten Mal die Frage mit <code>yes</code> beantworten, dann das Passwort des Pi eingeben.
+Beim Tippen des Passworts ist nichts zu sehen, das ist normal.</p>
+</li>
+<li>
+<p>Jetzt dieselben Befehle wie oben in Schritt 3 eingeben, danach weiter mit Abschnitt 3 „Fernseher automatisch starten“.</p>
+</li>
+</ol>
+<p><strong>Wichtig:</strong> Mit dem <strong>Benutzer anmelden, der am Fernseher den Desktop hat</strong> (meist der, der beim Einrichten des Pi
+angelegt wurde). Sonst startet der Fernseher-Autostart nicht. Bei <code>sudo reboot</code> bricht die Verbindung ab, das ist richtig so.
+Nach etwa einer Minute kann man sich mit demselben <code>ssh</code>-Befehl wieder anmelden. Abmelden: <code>exit</code>.</p>
 <p><strong>Empfehlung (kann später):</strong> Im Router dem Pi eine <strong>feste IP-Adresse</strong> geben („DHCP-Reservierung“ oder
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.</p>
 <hr />
@@ -96,21 +125,21 @@ Danach holt <code>./deploy/update.sh</code> immer den neuesten Stand.</p>
 <blockquote>
 <p><strong>Am Fernseher-Pi läuft schon ein anderer Autostart</strong> (z. B. eine Webseite, die bisher beim Einschalten aufgeht)?
 Dann zuerst nachsehen, was es gibt (ändert nichts):</p>
-<p><code>bash
-./deploy/kiosk-pi.sh --check</code></p>
+<div class="highlight"><pre><span></span><code>./deploy/kiosk-pi.sh<span class="w"> </span>--check
+</code></pre></div>
 <p>Steht dort ein Eintrag mit „abschaltbar“, diesen abschalten. Er wird dabei gesichert, nicht gelöscht:</p>
-<p><code>bash
-./deploy/kiosk-pi.sh --disable-other</code></p>
+<div class="highlight"><pre><span></span><code>./deploy/kiosk-pi.sh<span class="w"> </span>--disable-other
+</code></pre></div>
 <p>Danach wie unten weitermachen. Wer den alten Autostart später zurück möchte:
 <code>./deploy/kiosk-pi.sh --remove</code> und <code>./deploy/kiosk-pi.sh --restore-other</code>, dann <code>sudo reboot</code>.
 Einträge mit „Systemdatei“ kann das Skript nicht selbst ändern – dort steht, was man eingeben muss (sonst Foto schicken).</p>
 </blockquote>
 <p>Im selben Terminal (wichtig: <strong>ohne</strong> <code>sudo</code>):</p>
-<pre><code class="language-bash">./deploy/kiosk-pi.sh
-</code></pre>
+<div class="highlight"><pre><span></span><code>./deploy/kiosk-pi.sh
+</code></pre></div>
 <p>Danach neu starten:</p>
-<pre><code class="language-bash">sudo reboot
-</code></pre>
+<div class="highlight"><pre><span></span><code>sudo<span class="w"> </span>reboot
+</code></pre></div>
 <p>Nach dem Neustart zeigt der Fernseher von selbst <strong>„Was soll der Fernseher zeigen?“</strong> im Vollbild.
 Die Tastatur kann jetzt abgezogen werden.</p>
 <p>Das Skript sorgt außerdem dafür, dass sich der Bildschirm nicht abschaltet und der Pi sich automatisch anmeldet.
@@ -126,11 +155,15 @@ Nach einem Stromausfall startet alles von selbst wieder.</p>
 <li>Im Browser <code>http://&lt;Pi-Adresse&gt;/</code> öffnen.</li>
 <li><strong>Admin-Konto anlegen</strong> (Benutzername + Passwort gut merken).</li>
 <li><strong>Boards</strong> → „+ Board anlegen“ → Board 1, Board 2, Board 3 …</li>
-<li><strong>Benutzer</strong> → Konto mit Rolle <strong>Schreiber</strong> anlegen, z. B. Name <code>tablet</code>.
-   Ein gemeinsames Konto reicht für alle Tablets.</li>
-<li><strong>Spieler</strong> → alle Spieler anlegen, die mitspielen.</li>
+<li>
+<p><strong>Benutzer</strong> → Konto mit Rolle <strong>Schreiber</strong> anlegen, z. B. Name <code>tablet</code>.
+    Ein gemeinsames Konto reicht für alle Tablets.</p>
+</li>
+<li>
+<p><strong>Spieler</strong> → alle Spieler anlegen, die mitspielen.</p>
+</li>
 <li>Optional: <strong>Boards → Fernseher</strong> → Link für Ligaspiele bei 3K Live eintragen
-   (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).</li>
+    (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).</li>
 </ol>
 <hr />
 <h2 id="5-tablets-einrichten-je-tablet-ca-3-minuten">5. Tablets einrichten (je Tablet ca. 3 Minuten)</h2>
@@ -161,14 +194,24 @@ Nach einem Stromausfall startet alles von selbst wieder.</p>
 <hr />
 <h2 id="7-turnier-spielen">7. Turnier spielen</h2>
 <ol>
-<li>Verwaltung → <strong>Turniere &amp; Ligen</strong> → neues Turnier, z. B. <strong>Gruppenphase + K.-o.</strong>
-   (Startpunktzahl, Best of, Ausbullen nach Wunsch).</li>
-<li><strong>Teilnehmer</strong> auswählen → <strong>Auslosen &amp; Spielplan erstellen</strong>.
-   Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).</li>
-<li>Am Fernseher <strong>„Turnier-Live“</strong> anklicken.</li>
-<li>Die Tablets zeigen <strong>von selbst das nächste Spiel</strong> ihres Boards – mit Schreiber.
-   <strong>Spiel starten</strong> tippen und loslegen. Beim Spiel steht immer, <strong>wer schreibt</strong> (blau).</li>
-<li>Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.</li>
+<li>
+<p>Verwaltung → <strong>Turniere &amp; Ligen</strong> → neues Turnier, z. B. <strong>Gruppenphase + K.-o.</strong>
+    (Startpunktzahl, Best of, Ausbullen nach Wunsch).</p>
+</li>
+<li>
+<p><strong>Teilnehmer</strong> auswählen → <strong>Auslosen &amp; Spielplan erstellen</strong>.
+    Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).</p>
+</li>
+<li>
+<p>Am Fernseher <strong>„Turnier-Live“</strong> anklicken.</p>
+</li>
+<li>
+<p>Die Tablets zeigen <strong>von selbst das nächste Spiel</strong> ihres Boards – mit Schreiber.
+    <strong>Spiel starten</strong> tippen und loslegen. Beim Spiel steht immer, <strong>wer schreibt</strong> (blau).</p>
+</li>
+<li>
+<p>Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.</p>
+</li>
 </ol>
 <p><strong>Ergebnis von Hand</strong> (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel <strong>„Ergebnis eintragen“</strong>.</p>
 <p><strong>Jemand muss früher nach Hause:</strong> Verwaltung → Turnier → oben <strong>„Rückzug“</strong> → beim Namen <strong>„Zieht zurück“</strong>.

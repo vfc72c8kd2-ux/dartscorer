@@ -24,7 +24,8 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
 
 ## 1. Mitbringen
 
-- **USB-Tastatur** – nur für die Einrichtung, danach reicht die Maus
+- **USB-Tastatur** – nur für die Einrichtung, danach reicht die Maus.
+  Oder stattdessen ein **Laptop im selben Netz**, wenn der Pi per **SSH** erreichbar ist (siehe „Variante: per SSH“ in Abschnitt 2)
 - **LAN-Kabel** vom Pi zum Router (der Router braucht für die Installation Internet)
 - Zugangsdaten zum **Router** (für eine feste Adresse des Pi – kann auch später gemacht werden)
 - Tablets geladen, eigenes Handy
@@ -34,39 +35,64 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
 ## 2. Raspberry Pi einrichten (ca. 15 Minuten)
 
 1. Pi an **Fernseher**, **Maus**, **Tastatur** und **LAN-Kabel** anschließen, einschalten.
-   Der Pi braucht **Raspberry Pi OS mit Desktop** – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.
+    Der Pi braucht **Raspberry Pi OS mit Desktop** – wenn am Fernseher eine Oberfläche mit Menü erscheint, passt das.
+
 2. **Terminal öffnen:** oben links auf das Himbeer-Menü → **Zubehör → Terminal**.
+    (Oder per SSH vom Laptop, siehe „Variante: per SSH“ unten – dann braucht der Pi keine Tastatur.)
+
 3. Die Befehle **einzeln** eintippen und jeweils mit **Enter** bestätigen:
 
-   ```bash
-   sudo apt update && sudo apt install -y git
-   ```
+    ```bash
+    sudo apt update && sudo apt install -y git
+    ```
 
-   ```bash
-   git clone https://github.com/vfc72c8kd2-ux/dartscorer.git
-   ```
+    ```bash
+    git clone https://github.com/vfc72c8kd2-ux/dartscorer.git
+    ```
 
-   ```bash
-   cd dartscorer
-   ```
+    ```bash
+    cd dartscorer
+    ```
 
-   ```bash
-   sudo ./deploy/install-pi.sh
-   ```
+    ```bash
+    sudo ./deploy/install-pi.sh
+    ```
 
 4. Am Ende stehen die Adressen, zum Beispiel:
 
-   ```
-   Verwaltung:  http://192.168.178.25/
-   Scorer:      http://192.168.178.25/scorer
-   ```
+    ```
+    Verwaltung:  http://192.168.178.25/
+    Scorer:      http://192.168.178.25/scorer
+    ```
 
-   **Diese Adresse abfotografieren** – sie wird für Handy und Tablets gebraucht.
-   (Im Folgenden steht `<Pi-Adresse>` dafür, z. B. `192.168.178.25`.)
+    **Diese Adresse abfotografieren** – sie wird für Handy und Tablets gebraucht.
+    (Im Folgenden steht `<Pi-Adresse>` dafür, z. B. `192.168.178.25`.)
 
 > **Software ist schon auf dem Pi?** Dann statt Schritt 3 nur `cd dartscorer` und danach `./deploy/update.sh`.
 > Wurde sie früher vom Entwicklungszweig installiert, vorher **einmalig** `git checkout main` eingeben.
 > Danach holt `./deploy/update.sh` immer den neuesten Stand.
+
+### Variante: per SSH vom Laptop (ohne Tastatur am Pi)
+
+Geht, wenn SSH auf dem Pi schon eingeschaltet ist (zum Beispiel, weil der Pi früher schon so eingerichtet wurde).
+
+1. Laptop ins selbe Netz wie den Pi (Vereins-WLAN oder Kabel am Router).
+2. Adresse des Pi herausfinden: in der Geräteliste des Routers nachsehen. Oft geht statt der Adresse auch `raspberrypi.local`.
+3. Am Laptop ein Terminal öffnen. **Windows:** Start, dann „PowerShell“ eintippen. **Mac:** Programme, Dienstprogramme, „Terminal“.
+4. Anmelden (`pi` durch den Benutzernamen des Pi ersetzen, die Adresse durch die des Pi):
+
+    ```bash
+    ssh pi@192.168.178.25
+    ```
+
+    Beim ersten Mal die Frage mit `yes` beantworten, dann das Passwort des Pi eingeben.
+    Beim Tippen des Passworts ist nichts zu sehen, das ist normal.
+
+5. Jetzt dieselben Befehle wie oben in Schritt 3 eingeben, danach weiter mit Abschnitt 3 „Fernseher automatisch starten“.
+
+**Wichtig:** Mit dem **Benutzer anmelden, der am Fernseher den Desktop hat** (meist der, der beim Einrichten des Pi
+angelegt wurde). Sonst startet der Fernseher-Autostart nicht. Bei `sudo reboot` bricht die Verbindung ab, das ist richtig so.
+Nach etwa einer Minute kann man sich mit demselben `ssh`-Befehl wieder anmelden. Abmelden: `exit`.
 
 **Empfehlung (kann später):** Im Router dem Pi eine **feste IP-Adresse** geben („DHCP-Reservierung“ oder
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.
@@ -123,10 +149,11 @@ Das Gerät muss im **Vereins-WLAN** sein.
 2. **Admin-Konto anlegen** (Benutzername + Passwort gut merken).
 3. **Boards** → „+ Board anlegen“ → Board 1, Board 2, Board 3 …
 4. **Benutzer** → Konto mit Rolle **Schreiber** anlegen, z. B. Name `tablet`.
-   Ein gemeinsames Konto reicht für alle Tablets.
+    Ein gemeinsames Konto reicht für alle Tablets.
+
 5. **Spieler** → alle Spieler anlegen, die mitspielen.
 6. Optional: **Boards → Fernseher** → Link für Ligaspiele bei 3K Live eintragen
-   (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).
+    (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).
 
 ---
 
@@ -161,12 +188,15 @@ Gilt für **Android-Tablets mit Chrome**.
 ## 7. Turnier spielen
 
 1. Verwaltung → **Turniere & Ligen** → neues Turnier, z. B. **Gruppenphase + K.-o.**
-   (Startpunktzahl, Best of, Ausbullen nach Wunsch).
+    (Startpunktzahl, Best of, Ausbullen nach Wunsch).
+
 2. **Teilnehmer** auswählen → **Auslosen & Spielplan erstellen**.
-   Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
+    Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
+
 3. Am Fernseher **„Turnier-Live“** anklicken.
 4. Die Tablets zeigen **von selbst das nächste Spiel** ihres Boards – mit Schreiber.
-   **Spiel starten** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
+    **Spiel starten** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
+
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
