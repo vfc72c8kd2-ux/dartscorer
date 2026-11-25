@@ -86,7 +86,6 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
    sudo apt update && sudo apt install -y git
    git clone https://github.com/vfc72c8kd2-ux/dartscorer.git
    cd dartscorer
-   git checkout claude/pensive-tesla-93hmoc
    sudo ./deploy/install-pi.sh
    ```
    Optional `--hostname dartpi` (dann zusätzlich `http://dartpi.local`) oder `--port 3000`.

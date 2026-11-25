@@ -51,10 +51,6 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
    ```
 
    ```bash
-   git checkout claude/pensive-tesla-93hmoc
-   ```
-
-   ```bash
    sudo ./deploy/install-pi.sh
    ```
 
@@ -65,11 +61,12 @@ Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anlei
    Scorer:      http://192.168.178.25/scorer
    ```
 
-   👉 **Diese Adresse abfotografieren** – sie wird für Handy und Tablets gebraucht.
+   **Diese Adresse abfotografieren** – sie wird für Handy und Tablets gebraucht.
    (Im Folgenden steht `<Pi-Adresse>` dafür, z. B. `192.168.178.25`.)
 
-> **Software ist schon auf dem Pi?** Dann statt Schritt 3 nur:
-> `cd dartscorer` und danach `./deploy/update.sh`
+> **Software ist schon auf dem Pi?** Dann statt Schritt 3 nur `cd dartscorer` und danach `./deploy/update.sh`.
+> Wurde sie früher vom Entwicklungszweig installiert, vorher **einmalig** `git checkout main` eingeben.
+> Danach holt `./deploy/update.sh` immer den neuesten Stand.
 
 **Empfehlung (kann später):** Im Router dem Pi eine **feste IP-Adresse** geben („DHCP-Reservierung“ oder
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.
@@ -152,7 +149,7 @@ Gilt für **Android-Tablets mit Chrome**.
    Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
 3. Am Fernseher **„Turnier-Live“** anklicken.
 4. Die Tablets zeigen **von selbst das nächste Spiel** ihres Boards – mit Schreiber.
-   **Start** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
+   **Spiel starten** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
 **Ergebnis von Hand** (z. B. jemand muss weg): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
@@ -173,10 +170,11 @@ Gilt für **Android-Tablets mit Chrome**.
 | Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
 | Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
 | Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
+| Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
 
 Fällt das **WLAN kurz aus**, einfach weiterspielen: Die Eingaben werden gespeichert und automatisch
-nachgeschickt (oben rechts steht dann „Offline · n wartend“).
+nachgeschickt (oben links steht dann „Offline, n wartend“).
 
 ---
 
