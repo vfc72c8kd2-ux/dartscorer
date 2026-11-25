@@ -830,3 +830,44 @@ test('Ergebnis von Hand eintragen (Spieler muss weg)', () => {
   const f = svc.createFriendly({ a: [player('X')], b: [player('Y')] });
   assert.throws(() => svc.setResult(f.id, { legs1: 3, legs2: 0 }), /Turnier- und Ligaspielen/);
 });
+
+test('Schreiber: wer in einem nächsten Spiel an einem Board steht, schreibt kein anderes nächstes Spiel', () => {
+  // Ganze Turniere durchspielen (auch mit wartenden Spielen hinter laufenden) und nach jedem Schritt prüfen
+  for (let run = 0; run < 12; run++) {
+    const { svc, player } = setup();
+    const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }).id);
+    const ids = Array.from({ length: 11 }, (_, i) => player('P' + i));
+    const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 3, qualifiers: 2, ...S301 });
+    svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+    svc.startCompetition(c.id, { shuffle: true });
+    let r = run + 1; const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+    const check = (step) => {
+      const live = svc.listGames({ status: 'live' });
+      const soon = svc.liveNext().map((n) => svc.getGame(n.game_id));
+      for (const g of soon) {
+        if (!g.marker_id) continue;
+        for (const o of [...live, ...soon].filter((x) => x.id !== g.id)) {
+          const people = [o.a1, o.a2, o.b1, o.b2, o.marker_id];
+          assert.ok(!people.includes(g.marker_id), `Lauf ${run}, Schritt ${step}: ${g.label} – Schreiber ${g.marker_name} steht auch in ${o.label} (${o.names.join(' – ')}, Schreiber ${o.marker_name})`);
+        }
+      }
+    };
+    for (let step = 0; step < 200; step++) {
+      check(step);
+      const live = svc.listGames({ status: 'live' });
+      const next = svc.liveNext();
+      const startable = next.filter((n) => !n.after);
+      // Zufällig: Spiel beenden, nächstes Spiel starten oder ein Spiel hinter ein laufendes legen
+      const x = rnd();
+      if (live.length && (x < 0.45 || !startable.length)) win(svc, live[Math.floor(rnd() * live.length)].id, rnd() < 0.5 ? 0 : 1);
+      else if (startable.length && x < 0.9) { const n = startable[0]; svc.setBoard(n.game_id, n.board_id); svc.addVisit(n.game_id, { score: 60 }); }
+      else {
+        const busyBoard = boards.find((b) => live.some((g) => g.board_id === b) && !svc.listGames({ status: 'pending' }).some((g) => g.board_id === b));
+        const free = svc.listGames({ status: 'pending' }).find((g) => !g.board_id && !next.some((n) => n.game_id === g.id));
+        if (busyBoard && free) svc.setBoard(free.id, busyBoard, { force: true });
+        else if (live.length) win(svc, live[0].id, 0);
+      }
+      if (svc.getCompetition(c.id).status === 'finished') break;
+    }
+  }
+});

@@ -257,8 +257,9 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
 
 - **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat (außer bei den K.-o.-Verlierern, dort gilt die Reihenfolge des Ausscheidens).
-- **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel und steht nicht im Spiel, das auf einem freien Board
-  als nächstes dran ist. Beginnt ein Spiel, werden geplante Schreiber
+- **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel und steht auch in **keinem Spiel, das an einem Board
+  als nächstes dran ist** – egal ob es dort wartet (hinter einem laufenden Spiel) oder vorgeschlagen ist. Wer gleich
+  selbst spielen muss, schreibt also nie ein anderes Spiel, das ebenfalls gleich beginnt. Beginnt ein Spiel, werden geplante Schreiber
   offener Spiele, die jetzt beschäftigt sind, sofort neu eingeteilt; beim Start eines Spiels wird noch einmal geprüft.
 - **Besserer Schreiber frei:** Endet ein Spiel, werden geplante Schreiber offener Spiele geprüft. Ist jetzt ein
   passenderer frei (z. B. ein Spieler der eigenen Gruppe statt eines gruppenfremden), übernimmt er – so muss niemand

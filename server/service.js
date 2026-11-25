@@ -190,12 +190,14 @@ function createService(db, emitter) {
     const sort = intIn(data.sort, 0, 9999, 0);
     if (id) q('UPDATE boards SET name=?, sort=? WHERE id=?').run(name, sort, id);
     else id = Number(q('INSERT INTO boards (name, sort) VALUES (?,?)').run(name, sort).lastInsertRowid);
+    replanBusyMarkers(0);
     events.emit('boards');
     return q('SELECT * FROM boards WHERE id=?').get(id);
   }
 
   function deleteBoard(id) {
     q('DELETE FROM boards WHERE id=?').run(id);
+    replanBusyMarkers(0);
     events.emit('boards');
   }
 
@@ -424,6 +426,8 @@ function createService(db, emitter) {
       }
       q(`UPDATE competitions SET status='running' WHERE id=?`).run(id);
       for (const f of fixtureRows('WHERE f.competition_id=? ORDER BY f.id', id)) refreshReadiness(f.id);
+      // Erst jetzt stehen alle Spiele fest: Schreiber der nächsten Spiele an den Boards noch einmal prüfen
+      replanBusyMarkers(0);
     });
     events.emit('competition', id);
     return getCompetition(id);
@@ -533,8 +537,15 @@ function createService(db, emitter) {
    * Beschäftigt: Spieler und Schreiber laufender Spiele – und des Spiels, das auf einem freien
    * Board als nächstes dran ist (aufs Board geholt, aber noch kein Wurf eingetragen).
    */
-  function busyPlayers(exceptGameId) {
+  function busyPlayers(exceptGameId, soonIds = []) {
     const busy = new Set();
+    // Wer in einem anderen Spiel steht, das an einem Board als nächstes dran ist (wartend oder vorgeschlagen),
+    // darf nicht schreiben – sonst müsste er gleichzeitig spielen und schreiben.
+    for (const id of soonIds) {
+      if (id === exceptGameId) continue;
+      const g = q('SELECT a1, a2, b1, b2, marker_id FROM games WHERE id=?').get(id);
+      if (g) for (const p of [g.a1, g.a2, g.b1, g.b2, g.marker_id]) if (p) busy.add(p);
+    }
     for (const g of q(`SELECT a1, a2, b1, b2, marker_id FROM games g WHERE g.id<>? AND (g.status='live'
         OR (g.status='pending' AND g.board_id IS NOT NULL
             AND NOT EXISTS (SELECT 1 FROM games x WHERE x.board_id=g.board_id AND x.status='live')
@@ -552,11 +563,17 @@ function createService(db, emitter) {
   function replanBusyMarkers(exceptGameId) {
     // „Bald dran“: liegt schon auf einem Board oder wird gerade an einem freien Board vorgeschlagen.
     // Nur dort zählt, wer gerade spielt oder schreibt; spätere Spiele behalten ihren geplanten Schreiber.
-    const soon = new Set([...boardNext().values()].map((g) => g.id));
-    for (const o of q(`SELECT id, marker_id, board_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId)) {
+    const soonIds = [...boardNext().values()].map((g) => g.id);
+    const soon = new Set(soonIds);
+    const rows = q(`SELECT id, board_id FROM games WHERE status='pending' AND marker_locked=0 AND fixture_id IS NOT NULL AND id<>?`).all(exceptGameId);
+    // Bald dranne Spiele zuerst, in Board-Reihenfolge: Wer zuerst dran ist, behält seinen Schreiber
+    const rank = (o) => (soon.has(o.id) ? soonIds.indexOf(o.id) : o.board_id != null ? soonIds.length : soonIds.length + 1);
+    rows.sort((x, y) => rank(x) - rank(y) || x.id - y.id);
+    for (const o of rows) {
       const imminent = soon.has(o.id) || o.board_id != null;
-      if (!o.marker_id || (imminent && busyPlayers(o.id).has(o.marker_id))) assignMarker(o.id, { imminent });
-      else assignMarker(o.id, { upgradeOnly: true, imminent });
+      const marker = q('SELECT marker_id FROM games WHERE id=?').get(o.id).marker_id;
+      if (!marker || (imminent && busyPlayers(o.id, soonIds).has(marker))) assignMarker(o.id, { imminent, soonIds });
+      else assignMarker(o.id, { upgradeOnly: true, imminent, soonIds });
     }
   }
 
@@ -637,7 +654,7 @@ function createService(db, emitter) {
   }
 
   /** Schreiber neu bestimmen (außer von Hand gesetzt). */
-  function assignMarker(gameId, { upgradeOnly = false, imminent = true } = {}) {
+  function assignMarker(gameId, { upgradeOnly = false, imminent = true, soonIds = null } = {}) {
     const g = q('SELECT * FROM games WHERE id=?').get(gameId);
     if (!g || !g.fixture_id || g.marker_locked || g.status === 'finished' || !g.a1 || !g.b1) return;
     const f = getFx(g.fixture_id);
@@ -645,7 +662,7 @@ function createService(db, emitter) {
     const own = new Set([g.a1, g.a2, g.b1, g.b2].filter(Boolean));
     // Gruppenspiele, die noch nicht dran sind: Schreiber aus der eigenen Gruppe planen, auch wenn er gerade
     // spielt oder schreibt – geprüft wird das erst, wenn das Spiel aufs Board kommt (ensureMarker).
-    const busy = imminent || f.stage !== 'group' ? busyPlayers(gameId) : new Set();
+    const busy = imminent || f.stage !== 'group' ? busyPlayers(gameId, imminent ? (soonIds || soonGameIds()) : []) : new Set();
     const counts = markerCounts(c.id, gameId);
     let pick = null;
     for (const tier of markerTiers(g, f, c)) {
@@ -664,11 +681,15 @@ function createService(db, emitter) {
     }
   }
 
+  /** Spiele, die an einem Board als nächstes dran sind (wartend oder vorgeschlagen). */
+  function soonGameIds() { return [...boardNext().values()].map((g) => g.id); }
+
   /** Vor dem Start: Ist der Schreiber noch frei? Sonst neu einteilen. */
   function ensureMarker(gameId) {
     const g = q('SELECT * FROM games WHERE id=?').get(gameId);
     if (!g || g.marker_locked || g.status === 'live' || g.status === 'finished') return;
-    if (!g.marker_id || busyPlayers(gameId).has(g.marker_id)) assignMarker(gameId);
+    const soonIds = soonGameIds();
+    if (!g.marker_id || busyPlayers(gameId, soonIds).has(g.marker_id)) assignMarker(gameId, { soonIds });
   }
 
   /** Nach einem K.-o.-Ergebnis: noch nicht begonnene Spiele der Folgerunde neu einteilen. */
@@ -1001,10 +1022,9 @@ function createService(db, emitter) {
        WHERE id=?`).run(status, st.players[0].legsWon, st.players[1].legsWon, st.finished ? st.winner : null,
       tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, visits.length, st.finished ? 1 : 0, id);
     if (g.fixture_id) syncFixture(g.fixture_id);
-    // Spiel beginnt: geplante Schreiber offener Spiele prüfen, die jetzt beschäftigt sind
-    if (status === 'live' && g.status !== 'live') replanBusyMarkers(id);
-    // Spiel beendet: Spieler sind wieder frei – vielleicht passen sie jetzt besser als Schreiber
-    if (status === 'finished' && g.status !== 'finished') replanBusyMarkers(id);
+    // Spiel beginnt, endet oder wird zurückgesetzt: Die nächsten Spiele an den Boards ändern sich –
+    // geplante Schreiber prüfen (beschäftigt? jetzt jemand Passenderes frei?)
+    if (status !== g.status) replanBusyMarkers(id);
   }
 
   function emitGame(id) {

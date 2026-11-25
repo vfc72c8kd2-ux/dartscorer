@@ -75,8 +75,10 @@ Spalten `games.manual_legs1/2`; `computeState` übernimmt sie (finished, winner,
 für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo am Tablet dann gesperrt.
 
 **Schreiber** (jedes Wettbewerbsspiel hat einen festen Schreiber aus den Teilnehmern)
-- „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch nicht im Spiel, das auf einem freien Board
-  als nächstes dran ist (aufs Board geholt, noch kein Wurf). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.
+- „Frei“ = spielt oder schreibt gerade kein laufendes Spiel und steht auch in **keinem anderen Spiel, das an einem Board
+  als nächstes dran ist** (aufs Board geholt, wartend hinter einem laufenden Spiel oder vorgeschlagen; `busyPlayers(id, soonIds)`
+  mit `soonGameIds()` = `boardNext()`). Nutzer-Wunsch: Schreiber eines wartenden/nächsten Spiels spielte selbst im nächsten Spiel.
+  Neu geprüft bei jedem Statuswechsel eines Spiels, nach dem Turnierstart und bei Board-Änderungen (`replanBusyMarkers`). Beim Holen/Start werden beschäftigte geplante Schreiber neu eingeteilt.
   Endet ein Spiel, werden geplante Schreiber „nach oben“ korrigiert (z. B. gruppenfremd → eigene Gruppe), sonst bleiben sie stabil.
   **Spätere Gruppenspiele** (nicht auf einem Board, nicht gerade vorgeschlagen) planen den Schreiber **immer aus der eigenen
   Gruppe**, auch wenn er gerade spielt/schreibt; „frei“ wird erst geprüft, wenn das Spiel dran ist (`imminent` in
