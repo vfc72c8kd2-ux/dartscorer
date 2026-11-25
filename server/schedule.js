@@ -129,7 +129,7 @@ function snakeGroups(ids, groups) {
  */
 function standings(entrants, fixtures) {
   const rows = new Map(entrants.map((e) => [e.id, {
-    entrantId: e.id, name: e.name, played: 0, won: 0, drawn: 0, lost: 0,
+    entrantId: e.id, name: e.name, withdrawn: e.withdrawn === 1, played: 0, won: 0, drawn: 0, lost: 0,
     scoreFor: 0, scoreAgainst: 0, legsFor: 0, legsAgainst: 0, points: 0, pts: 0, darts: 0,
   }]));
   for (const f of fixtures) {
@@ -147,15 +147,53 @@ function standings(entrants, fixtures) {
       w.won++; w.points += 2; l.lost++;
     }
   }
-  return [...rows.values()]
+  const list = [...rows.values()]
     .map(({ pts, darts, ...r }) => ({
       ...r,
       scoreDiff: r.scoreFor - r.scoreAgainst,
       legDiff: r.legsFor - r.legsAgainst,
       average: darts ? Math.round((pts / darts) * 300) / 100 : 0,
-    }))
-    .sort((x, y) => y.points - x.points || y.scoreDiff - x.scoreDiff || y.legDiff - x.legDiff
-      || y.legsFor - x.legsFor || y.average - x.average || x.name.localeCompare(y.name));
+    }));
+  // Reihenfolge: zurückgezogen ganz hinten; Punkte; Spiel-/Leg-Differenz; direkter Vergleich; Average
+  const tie = (x, y) => x.withdrawn === y.withdrawn && x.points === y.points && x.scoreDiff === y.scoreDiff && x.legDiff === y.legDiff;
+  list.sort((x, y) => x.withdrawn - y.withdrawn || y.points - x.points || y.scoreDiff - x.scoreDiff || y.legDiff - x.legDiff);
+  const out = [];
+  for (let i = 0; i < list.length;) {
+    let j = i + 1;
+    while (j < list.length && tie(list[i], list[j])) j++;
+    const block = list.slice(i, j);
+    if (block.length > 1) {
+      const h2h = headToHead(block.map((r) => r.entrantId), fixtures);
+      block.forEach((r) => { r.h2h = h2h.get(r.entrantId); });
+      block.sort((x, y) => y.h2h.points - x.h2h.points || y.h2h.scoreDiff - x.h2h.scoreDiff || y.h2h.legDiff - x.h2h.legDiff
+        || y.average - x.average || y.legsFor - x.legsFor || x.name.localeCompare(y.name));
+      // Markieren, wenn der direkte Vergleich (nicht erst der Average) entschieden hat
+      for (let k = 0; k + 1 < block.length; k++) {
+        const a = block[k].h2h;
+        const b = block[k + 1].h2h;
+        if (a.points !== b.points || a.scoreDiff !== b.scoreDiff || a.legDiff !== b.legDiff) block[k].byH2h = block[k + 1].byH2h = true;
+      }
+      block.forEach((r) => { delete r.h2h; });
+    }
+    out.push(...block);
+    i = j;
+  }
+  return out;
+}
+
+/** Direkter Vergleich: Mini-Tabelle nur aus den Spielen der punktgleichen Teilnehmer untereinander. */
+function headToHead(ids, fixtures) {
+  const set = new Set(ids);
+  const m = new Map(ids.map((id) => [id, { points: 0, scoreDiff: 0, legDiff: 0 }]));
+  for (const f of fixtures) {
+    if (f.status !== 'finished' || !set.has(f.entrant1_id) || !set.has(f.entrant2_id)) continue;
+    const a = m.get(f.entrant1_id);
+    const b = m.get(f.entrant2_id);
+    a.scoreDiff += f.score1 - f.score2; b.scoreDiff += f.score2 - f.score1;
+    a.legDiff += f.legs1 - f.legs2; b.legDiff += f.legs2 - f.legs1;
+    if (f.winner_entrant_id == null) { a.points++; b.points++; } else (f.winner_entrant_id === f.entrant1_id ? a : b).points += 2;
+  }
+  return m;
 }
 
 module.exports = { seedOrder, nextPow2, knockoutPairs, byesByRecord, roundRobin, snakeGroups, standings };

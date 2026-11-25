@@ -234,6 +234,15 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   Spielbericht). Der Sieger kommt weiter wie bei einem gespielten Spiel; bereits geworfene Aufnahmen bleiben für die
   Statistik erhalten. Am Tablet erscheint das Spiel als beendet. „Ergebnis ändern“ → „Ergebnis löschen“ nimmt es zurück
   (solange die Folgebegegnung noch nicht begonnen hat).
+- **Tabellen-Reihenfolge:** Punkte (Sieg 2, Unentschieden 1), dann Spiel- bzw. Leg-Differenz. Bei Punkt- und
+  Leg-Gleichstand entscheidet der **direkte Vergleich** (nur die Spiele der Gleichstehenden untereinander: Punkte, dann
+  Legs), danach der **Average**. In der Tabelle steht dann „(dV)“ mit einem kurzen Hinweis darunter.
+- **Spieler zieht zurück** (Admin, Knopf **„Rückzug“** auf der Turnierseite): Muss jemand früher gehen, gewinnt
+  der Gegner **alle noch offenen Spiele kampflos** – ein laufendes Spiel mit dem bisherigen Stand, spätere K.-o.-Spiele
+  automatisch, sobald der Gegner feststeht. Gespielte Ergebnisse bleiben. Wer während der Gruppenphase (bzw. Liga)
+  zurückzieht, steht in der Tabelle **hinten** (durchgestrichen, „zurückgezogen“) und nimmt niemandem einen K.-o.-Platz
+  weg. Als Schreiber wird er nicht mehr eingeteilt (auch Ausgeschiedene, die nach Hause gehen, kann man so austragen).
+  „Rückzug aufheben“ nimmt die kampflosen Wertungen zurück, solange die Folgespiele noch nicht begonnen haben.
 - **Doppel:** Die Partner werfen abwechselnd; im nächsten Leg beginnt der andere Partner. Scorer und Live-Ansicht
   zeigen, wer gerade dran ist.
 - **Mannschaft:** Jede Begegnung besteht aus mehreren Einzel/Doppel-Spielen. Die Aufstellung wird pro Spiel

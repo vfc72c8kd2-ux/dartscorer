@@ -499,6 +499,7 @@ async function viewCompetition(id) {
       ),
       h('div.row', { style: 'gap:.5rem' },
         cBadge(c.status),
+        c.status === 'running' && h('button.small', { onclick: () => withdrawDialog(c) }, 'Rückzug'),
         h('button.small', { onclick: () => competitionDialog(c) }, 'Bearbeiten'),
         h('button.small.danger', { onclick: () => deleteCompetition(c) }, 'Löschen')),
     ),
@@ -672,7 +673,8 @@ function fixtureRow(f, { c, boards }) {
       h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, show && h('span.avg', `Ø ${avgOf(f.points2, f.darts2)} `), label(2)),
     ),
     isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
-    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, 'Ergebnis von Hand eingetragen'),
+    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, g.walkover ? 'Kampflos gewertet (Rückzug)' : 'Ergebnis von Hand eingetragen'),
+    isTeam && f.games.some((x) => x.walkover) && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, 'Kampflos gewertet (Rückzug)'),
   );
 }
 
@@ -751,12 +753,40 @@ function standingsTable(rows, c, qualifiers = 0) {
   return h('div.table-wrap', h('table',
     h('thead', h('tr', h('th', '#'), h('th', team ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler'), h('th.r', 'Sp'), h('th.r', 'S'),
       team && h('th.r', 'U'), h('th.r', 'N'), team && h('th.r', 'Spiele'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
-    h('tbody', rows.map((r, i) => h('tr' + (qualifiers && i < qualifiers ? '.qual' : ''),
-      h('td.num', i + 1), h('td', h('strong', r.name)), h('td.r.num', r.played), h('td.r.num', r.won),
+    h('tbody', rows.map((r, i) => h('tr' + (r.withdrawn ? '.out' : qualifiers && i < qualifiers ? '.qual' : ''),
+      h('td.num', i + 1), h('td', h('strong', r.name), r.withdrawn && h('span.out-tag', 'zurückgezogen'), r.byH2h && h('span.muted', ' (dV)')), h('td.r.num', r.played), h('td.r.num', r.won),
       team && h('td.r.num', r.drawn), h('td.r.num', r.lost), team && h('td.r.num', `${r.scoreFor}:${r.scoreAgainst}`),
       h('td.r.num', `${r.legsFor}:${r.legsAgainst}`), h('td.r.num', (r.legDiff > 0 ? '+' : '') + r.legDiff),
       h('td.r.num', fmtAvg(r.average)), h('td.r.num', h('strong', r.points)),
     ))),
+  ), rows.some((r) => r.byH2h) && h('p.muted.small-note', 'dV: Bei Punkt- und Leg-Gleichstand entscheidet der direkte Vergleich, danach der Average.'));
+}
+
+/** Rückzug: Spieler (Paar, Mannschaft) verlässt das Turnier – offene Spiele gewinnt der Gegner kampflos. */
+function withdrawDialog(c) {
+  const what = c.mode === 'team' ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler';
+  const act = async (e, out) => {
+    if (out && !confirm(`${e.name} zieht zurück?\n\nAlle offenen Spiele gewinnt der Gegner kampflos, auch spätere K.-o.-Spiele. `
+      + 'Bereits gespielte Ergebnisse bleiben. Als Schreiber wird jemand anderes eingeteilt.')) return;
+    try {
+      await api(out ? 'POST' : 'DELETE', `/api/competitions/${c.id}/entrants/${e.id}/withdraw`);
+      toast(out ? `${e.name} hat zurückgezogen` : `Rückzug von ${e.name} aufgehoben`, true);
+      closeDialog();
+      render();
+    } catch (err) { toast(err.message); }
+  };
+  const list = [...c.entrants].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  openDialog(h('div.stack',
+    h('h2', { style: 'margin:0' }, `${what} zieht zurück`),
+    h('p.muted', { style: 'margin:0' }, `Zum Beispiel, wenn jemand früher nach Hause muss. Alle noch offenen Spiele gewinnt der Gegner kampflos, `
+      + 'ein laufendes Spiel mit dem bisherigen Stand. In der Tabelle steht der Zurückgezogene hinten. Versehentlich gedrückt? Rückzug aufheben geht, '
+      + 'solange die Folgespiele noch nicht begonnen haben.'),
+    h('div.withdraw-list', list.map((e) => h('div.row.spread',
+      h('span', h('strong', e.name), e.withdrawn ? h('span.muted', ' zurückgezogen') : ''),
+      e.withdrawn
+        ? h('button.small', { type: 'button', onclick: () => act(e, false) }, 'Rückzug aufheben')
+        : h('button.small.danger', { type: 'button', onclick: () => act(e, true) }, 'Zieht zurück')))),
+    h('div.row', { style: 'justify-content:flex-end' }, h('button', { type: 'button', onclick: closeDialog }, 'Schließen')),
   ));
 }
 

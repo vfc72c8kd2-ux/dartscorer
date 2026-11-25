@@ -127,11 +127,11 @@ function standings(rows, c, qualifiers) {
   return h('div.table-wrap', h('table',
     h('thead', h('tr', h('th', 'Pl.'), h('th', team ? 'Mannschaft' : 'Spieler'), h('th.r', 'Sp'),
       h('th.r', 'Pkt'), h('th.r', 'Legs'), h('th.r', 'Ø'))),
-    h('tbody', rows.map((r, i) => h('tr' + (qualifiers && i < qualifiers ? '.qual' : ''),
-      h('td.num', `${i + 1}.`), h('td.st-name', h('strong', r.name)), h('td.r.num', r.played),
+    h('tbody', rows.map((r, i) => h('tr' + (r.withdrawn ? '.out' : qualifiers && i < qualifiers ? '.qual' : ''),
+      h('td.num', `${i + 1}.`), h('td.st-name', h('strong', r.name), r.withdrawn && h('span.out-tag', 'zurückgezogen'), r.byH2h && h('span.muted', ' (dV)')), h('td.r.num', r.played),
       h('td.r.num', h('strong', `${r.points}:${r.played * 2 - r.points}`)), h('td.r.num', `${r.legsFor}:${r.legsAgainst}`),
       h('td.r.num', avg1(r.average * 1, 3))))),
-  ));
+  ), rows.some((r) => r.byH2h) && h('p.muted.small-note', 'dV: Bei Punkt- und Leg-Gleichstand entscheidet der direkte Vergleich, danach der Average.'));
 }
 
 function bracketTab(c, stage) {

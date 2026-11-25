@@ -195,6 +195,11 @@ function openDb(file) {
   if (!gameCols.includes('manual_legs1')) db.exec('ALTER TABLE games ADD COLUMN manual_legs1 INTEGER');
   if (!gameCols.includes('manual_legs2')) db.exec('ALTER TABLE games ADD COLUMN manual_legs2 INTEGER');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
+  // Spieler zieht zurück: 1 = in der Tabelle hinten, 2 = erst nach der Gruppenphase (Tabelle bleibt)
+  const entCols = db.prepare('PRAGMA table_info(entrants)').all().map((c) => c.name);
+  if (!entCols.includes('withdrawn')) db.exec('ALTER TABLE entrants ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0');
+  // Spiel kampflos gewertet (Gegner hat zurückgezogen) – wird beim Aufheben des Rückzugs wieder entfernt
+  if (!gameCols.includes('walkover')) db.exec('ALTER TABLE games ADD COLUMN walkover INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }

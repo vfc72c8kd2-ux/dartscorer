@@ -482,6 +482,8 @@ function createService(db, emitter) {
       if (f.status === 'waiting') {
         q(`UPDATE fixtures SET status='pending' WHERE id=?`).run(fxId);
         createGames(getFx(fxId));
+        // Hat einer der beiden zurückgezogen, gewinnt der andere kampflos
+        walkoverIfWithdrawn(fxId);
       }
     } else if ((has1 && f.src2 === 'BYE') || (has2 && f.src1 === 'BYE')) {
       if (f.status !== 'bye') {
@@ -660,6 +662,8 @@ function createService(db, emitter) {
     const f = getFx(g.fixture_id);
     const c = getComp(f.competition_id);
     const own = new Set([g.a1, g.a2, g.b1, g.b2].filter(Boolean));
+    // Wer zurückgezogen hat, ist nicht mehr da und schreibt auch nicht
+    withdrawnPlayers(c.id).forEach((p) => own.add(p));
     // Gruppenspiele, die noch nicht dran sind: Schreiber aus der eigenen Gruppe planen, auch wenn er gerade
     // spielt oder schreibt – geprüft wird das erst, wenn das Spiel aufs Board kommt (ensureMarker).
     const busy = imminent || f.stage !== 'group' ? busyPlayers(gameId, imminent ? (soonIds || soonGameIds()) : []) : new Set();
@@ -1298,12 +1302,88 @@ function createService(db, emitter) {
     return result;
   }
 
+  // =====================================================================
+  // Rückzug: Spieler (bzw. Paar/Mannschaft) verlässt das Turnier
+  //   Alle offenen und künftigen Spiele gewinnt der Gegner kampflos (laufende: mit dem bisherigen Stand
+  //   des Zurückgezogenen). In Tabellen steht er hinten, wenn er während der Gruppenphase/Liga zurückzieht.
+  // =====================================================================
+  function withdrawnPlayers(compId) {
+    return q('SELECT * FROM entrants WHERE competition_id=? AND withdrawn>0').all(compId).flatMap(entrantPlayers);
+  }
+
+  function walkoverIfWithdrawn(fxId) {
+    const f = getFx(fxId);
+    if (!f || !['pending', 'live'].includes(f.status) || f.entrant1_id == null || f.entrant2_id == null) return;
+    const w = (eid) => (q('SELECT withdrawn FROM entrants WHERE id=?').get(eid)?.withdrawn || 0) > 0;
+    const out1 = w(f.entrant1_id);
+    const out2 = w(f.entrant2_id);
+    if (!out1 && !out2) return;
+    const loser = out1 ? 0 : 1; // haben beide zurückgezogen, kommt Teilnehmer 2 weiter
+    for (const g of gamesOf(fxId)) {
+      if (g.status === 'finished') continue;
+      const need = g.legs_to_win;
+      const kept = Math.min(loser === 0 ? g.legs1 : g.legs2, need - 1);
+      const legs = loser === 0 ? [kept, need] : [need, kept];
+      q('UPDATE games SET manual_legs1=?, manual_legs2=?, walkover=1 WHERE id=?').run(legs[0], legs[1], g.id);
+      syncGame(g.id);
+    }
+  }
+
+  function withdrawEntrant(compId, entrantId) {
+    const c = getComp(compId);
+    if (c.status !== 'running') throw userError('Zurückziehen geht nur bei einem laufenden Wettbewerb.');
+    const e = q('SELECT * FROM entrants WHERE id=? AND competition_id=?').get(entrantId, compId);
+    if (!e) throw notFound('Teilnehmer');
+    if (e.withdrawn) throw userError('Hat bereits zurückgezogen.');
+    // Nach abgeschlossener Gruppenphase bleibt die Gruppentabelle, wie sie ist (K.-o.-Plätze sind schon vergeben)
+    const groupFx = fixtureRows(`WHERE f.competition_id=? AND f.stage='group'`, compId);
+    const groupsDone = groupFx.length > 0 && groupFx.every((f) => f.status === 'finished');
+    tx(db, () => {
+      q('UPDATE entrants SET withdrawn=? WHERE id=?').run(groupsDone ? 2 : 1, entrantId);
+      for (const f of fixtureRows(`WHERE f.competition_id=? AND (f.entrant1_id=? OR f.entrant2_id=?) AND f.status IN ('pending','live') ORDER BY f.id`, compId, entrantId, entrantId)) {
+        walkoverIfWithdrawn(f.id);
+      }
+      // Wo er als Schreiber eingeteilt war, schreibt jemand anderes (auch wenn von Hand gesetzt)
+      const players = entrantPlayers(e);
+      for (const g of q(`SELECT g.id, g.marker_id FROM games g JOIN fixtures f ON f.id=g.fixture_id
+          WHERE f.competition_id=? AND g.status<>'finished'`).all(compId)) {
+        if (players.includes(g.marker_id)) { q('UPDATE games SET marker_locked=0 WHERE id=?').run(g.id); assignMarker(g.id); }
+      }
+      replanBusyMarkers(0);
+    });
+    events.emit('competition', compId);
+    events.emit('boards');
+    return getCompetition(compId);
+  }
+
+  /** Rückzug zurücknehmen (z. B. versehentlich): kampflose Wertungen werden wieder entfernt, soweit möglich. */
+  function reinstateEntrant(compId, entrantId) {
+    const e = q('SELECT * FROM entrants WHERE id=? AND competition_id=?').get(entrantId, compId);
+    if (!e) throw notFound('Teilnehmer');
+    if (!e.withdrawn) throw userError('Hat nicht zurückgezogen.');
+    tx(db, () => {
+      q('UPDATE entrants SET withdrawn=0 WHERE id=?').run(entrantId);
+      const games = q(`SELECT g.id, g.fixture_id FROM games g JOIN fixtures f ON f.id=g.fixture_id
+        WHERE f.competition_id=? AND (f.entrant1_id=? OR f.entrant2_id=?) AND g.walkover=1 ORDER BY f.stage DESC, f.round DESC, g.id`).all(compId, entrantId, entrantId);
+      for (const g of games) {
+        q('UPDATE games SET manual_legs1=NULL, manual_legs2=NULL, walkover=0 WHERE id=?').run(g.id);
+        syncGame(g.id);
+      }
+      // Hat der Gegner ebenfalls zurückgezogen, bleibt es bei der kampflosen Wertung
+      for (const fx of new Set(games.map((g) => g.fixture_id))) walkoverIfWithdrawn(fx);
+      replanBusyMarkers(0);
+    });
+    events.emit('competition', compId);
+    events.emit('boards');
+    return getCompetition(compId);
+  }
+
   /** Von Hand eingetragenes Ergebnis wieder entfernen (Stand ergibt sich dann wieder aus den Aufnahmen). */
   function clearResult(id) {
     const g = getGame(id);
     if (g.manual_legs1 == null) throw userError('Für dieses Spiel wurde kein Ergebnis von Hand eingetragen.');
     const result = tx(db, () => {
-      q('UPDATE games SET manual_legs1=NULL, manual_legs2=NULL WHERE id=?').run(id);
+      q('UPDATE games SET manual_legs1=NULL, manual_legs2=NULL, walkover=0 WHERE id=?').run(id);
       syncGame(id);
       return getGame(id);
     });
@@ -1351,7 +1431,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, deleteGame, tvSettings, saveTvSettings,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, deleteGame, tvSettings, saveTvSettings,
   };
 }
 

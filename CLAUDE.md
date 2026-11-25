@@ -66,7 +66,14 @@ wie hier gearbeitet wird.
   zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
 - **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit
   (offene Spiele × Legs), bei Gleichstand weniger laufende Spiele. Keine festen Board-Gruppen-Zuordnungen (bewusst so gewünscht).
-- Tabellen: Sieg 2, Unentschieden 1 (nur Mannschaft); dann Spiel-/Leg-Differenz, Legs, Average. Direkter Vergleich fehlt noch.
+- Tabellen: Sieg 2, Unentschieden 1 (nur Mannschaft); dann Spiel-/Leg-Differenz; bei Punkt- und Leg-Gleichstand
+  **direkter Vergleich** (Mini-Tabelle der Gleichstehenden: Punkte, Spiel-, Leg-Differenz), **danach Average**
+  (Nutzerwunsch; `headToHead` in `schedule.js`, Zeilen mit `byH2h` zeigen „(dV)“). Zurückgezogene (`withdrawn=1`) ganz hinten.
+- **Rückzug** (`withdrawEntrant`/`reinstateEntrant`, Knopf „Rückzug“ auf der Turnierseite): offene und künftige Spiele
+  gewinnt der Gegner kampflos (`games.walkover=1` + `manual_legs`, laufendes Spiel behält den Stand des Zurückgezogenen;
+  künftige über `walkoverIfWithdrawn` in `refreshReadiness`). `entrants.withdrawn`: 1 = vor Ende der Gruppenphase/Liga
+  (Tabelle hinten), 2 = danach (Tabelle bleibt, K.-o.-Plätze sind vergeben). Zurückgezogene schreiben nicht.
+  Aufheben entfernt die Walkover-Wertungen (gesperrt, wenn Folgespiele begonnen haben).
 - Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
   in K.-o.-Runden ungerade Spielanzahl nötig.
 
@@ -172,5 +179,5 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 - Trainingssimulation (11 Spieler, 3 Gruppen, 3 Boards, 3er Bo5/4er Bo3, K.-o. Bo5, Ausbullen ab 45) dauerte geschätzt
   3–4 Stunden (20 s je Aufnahme, 2 min Wechsel). Mit 6 Spielern in der K.-o.-Runde gibt es 2 Freilose, Board 3 hat dann frei.
 - USB-Stick wird unter Raspberry Pi OS Lite nicht automatisch eingehängt (Sicherung dann nur lokal).
-- Möglich, aber noch nicht gewünscht: direkter Vergleich in Tabellen, Cricket, Export (PDF/CSV),
+- Möglich, aber noch nicht gewünscht: Cricket, Export (PDF/CSV),
   Zugriff von außen (z. B. Cloudflare Tunnel mit HTTPS).

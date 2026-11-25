@@ -169,7 +169,11 @@ Gilt für **Android-Tablets mit Chrome**.
    **Spiel starten** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
-**Ergebnis von Hand** (z. B. jemand muss weg): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
+**Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
+
+**Jemand muss früher nach Hause:** Verwaltung → Turnier → oben **„Rückzug“** → beim Namen **„Zieht zurück“**.
+Alle seine offenen Spiele gewinnt der Gegner kampflos, und er wird nicht mehr als Schreiber eingeteilt.
+Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 
 **Statistiken** für alle: `http://<Pi-Adresse>/turnier` (auch ohne Anmeldung, z. B. am Handy).
 

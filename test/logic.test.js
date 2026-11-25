@@ -871,3 +871,73 @@ test('Schreiber: wer in einem nächsten Spiel an einem Board steht, schreibt kei
     }
   }
 });
+
+test('Tabelle: bei Punkt- und Leg-Gleichstand entscheidet der direkte Vergleich, danach der Average', () => {
+  const ents = ['A', 'B', 'C', 'D'].map((name, i) => ({ id: i + 1, name }));
+  let fid = 0;
+  const fx = (e1, e2, l1, l2, avg1 = 60, avg2 = 60) => ({
+    id: ++fid, status: 'finished', entrant1_id: e1, entrant2_id: e2, score1: l1, score2: l2, legs1: l1, legs2: l2,
+    winner_entrant_id: l1 > l2 ? e1 : e2, points1: avg1 * 10, darts1: 30, points2: avg2 * 10, darts2: 30,
+  });
+  // A und B: je 2 Siege, Legs 5:4 – B hat A geschlagen, A hat den höheren Average
+  const fixtures = [fx(1, 2, 1, 2, 90, 40), fx(1, 3, 2, 1, 90, 40), fx(1, 4, 2, 1, 90, 40),
+    fx(2, 3, 2, 1, 40, 40), fx(2, 4, 1, 2, 40, 40), fx(3, 4, 2, 0, 40, 40)];
+  const t = schedule.standings(ents, fixtures);
+  const a = t.find((r) => r.name === 'A'); const b = t.find((r) => r.name === 'B');
+  assert.deepStrictEqual([a.points, a.legDiff], [b.points, b.legDiff], 'A und B sind punkt- und leggleich');
+  assert.ok(a.average > b.average);
+  assert.ok(t.indexOf(b) < t.indexOf(a), 'B vor A wegen des direkten Vergleichs');
+  assert.ok(b.byH2h && a.byH2h);
+  // Dreier-Gleichstand im Kreis (jeder schlägt einen): direkter Vergleich gleich → Average entscheidet
+  const ring = [fx(1, 2, 2, 1, 50, 40), fx(2, 3, 2, 1, 40, 70), fx(3, 1, 2, 1, 70, 50)];
+  assert.deepStrictEqual(schedule.standings(ents.slice(0, 3), ring).map((r) => r.name), ['C', 'A', 'B']);
+});
+
+test('Spieler zieht zurück: Gruppe – Rest kampflos verloren, hinten in der Tabelle, schreibt nicht; aufheben', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 2, qualifiers: 2, ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const e = comp.entrants.find((x) => x.group_no === 1);
+  const mine = (cc) => cc.fixtures.filter((f) => f.stage === 'group' && [f.entrant1_id, f.entrant2_id].includes(e.id));
+  // Er gewinnt sein erstes Spiel, ein weiteres läuft gerade (er führt), dann zieht er zurück
+  const [f1, f2, f3] = mine(comp);
+  win(svc, f1.games[0].id, f1.entrant1_id === e.id ? 0 : 1);
+  svc.addVisit(f2.games[0].id, { score: 60 });
+  comp = svc.withdrawEntrant(c.id, e.id);
+  const after = mine(comp);
+  assert.ok(after.every((f) => f.status === 'finished'), 'alle seine Spiele sind gewertet');
+  assert.strictEqual(after.find((f) => f.id === f1.id).winner_entrant_id, e.id, 'gespieltes Ergebnis bleibt');
+  for (const f of [f2, f3]) assert.notStrictEqual(after.find((x) => x.id === f.id).winner_entrant_id, e.id, 'offene Spiele gewinnt der Gegner');
+  const table = comp.groups[0].standings;
+  assert.strictEqual(table[table.length - 1].entrantId, e.id, 'steht hinten');
+  assert.ok(table[table.length - 1].withdrawn);
+  assert.ok(!svc.listGames({ status: 'pending' }).some((g) => g.marker_id === e.player1_id), 'schreibt nicht mehr');
+  assert.throws(() => svc.withdrawEntrant(c.id, e.id), /bereits/);
+  // Versehentlich? Rückzug aufheben → seine offenen Spiele sind wieder offen, das gespielte bleibt
+  comp = svc.reinstateEntrant(c.id, e.id);
+  const back = mine(comp);
+  assert.strictEqual(back.find((f) => f.id === f1.id).status, 'finished');
+  assert.ok([f2, f3].every((f) => back.find((x) => x.id === f.id).status !== 'finished'), 'wieder offen');
+  assert.strictEqual(svc.getGame(f2.games[0].id).visits.length, 1, 'Aufnahmen des laufenden Spiels sind noch da');
+});
+
+test('Spieler zieht zurück: K.-o. – auch das nächste Spiel gewinnt der Gegner kampflos', () => {
+  const { svc, player } = setup();
+  const ids = Array.from({ length: 8 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'K', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+  // Sieger von Spiel 1 zieht zurück, bevor sein Viertelfinal-Gegner feststeht
+  win(svc, r1[0].games[0].id, 0);
+  comp = svc.withdrawEntrant(c.id, r1[0].entrant1_id);
+  win(svc, r1[1].games[0].id, 1);
+  comp = svc.getCompetition(c.id);
+  const sf = comp.fixtures.find((f) => f.stage === 'ko' && f.round === 2 && [f.entrant1_id, f.entrant2_id].includes(r1[0].entrant1_id));
+  assert.strictEqual(sf.status, 'finished', 'kampflos gewertet, sobald der Gegner feststeht');
+  assert.strictEqual(sf.winner_entrant_id, r1[1].entrant2_id);
+  assert.ok(sf.games[0].walkover);
+  assert.ok(svc.listBoards().every(() => true));
+});

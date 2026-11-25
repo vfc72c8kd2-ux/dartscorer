@@ -183,3 +183,12 @@ body.login-page { min-height: 100dvh; display: grid; place-items: center; paddin
 @media (prefers-reduced-motion: reduce) {
   .badge.live { animation: none; }
 }
+
+/* Rückzug und direkter Vergleich in Tabellen */
+tr.out td, tr.out td strong { color: var(--color-muted); }
+tr.out td:nth-child(2) strong { text-decoration: line-through; text-decoration-thickness: 1px; }
+.small-note { font-size: var(--text-xs); margin: var(--space-xs) 0 0; }
+.withdraw-list { display: grid; gap: var(--space-2xs); max-height: 55vh; overflow-y: auto; }
+.withdraw-list > .row { padding: var(--space-2xs) var(--space-xs); border-radius: var(--radius-input); flex-wrap: nowrap; }
+.withdraw-list > .row:nth-child(odd) { background: var(--color-paper-3); }
+.out-tag { display: block; font: 500 var(--text-xs)/1.2 var(--font-body); color: var(--color-muted); }

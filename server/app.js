@@ -85,6 +85,9 @@ function createApp(db) {
   app.delete('/api/competitions/:id', admin, wrap((req) => { svc.deleteCompetition(id(req)); }));
   app.put('/api/competitions/:id/entrants', admin, wrap((req) => svc.setEntrants(id(req), req.body.entrants || [])));
   app.post('/api/competitions/:id/start', admin, wrap((req) => svc.startCompetition(id(req), req.body || {})));
+  // Teilnehmer zieht zurück (bzw. Rückzug aufheben)
+  app.post('/api/competitions/:id/entrants/:eid/withdraw', admin, wrap((req) => svc.withdrawEntrant(id(req), Number(req.params.eid))));
+  app.delete('/api/competitions/:id/entrants/:eid/withdraw', admin, wrap((req) => svc.reinstateEntrant(id(req), Number(req.params.eid))));
 
   // ---------- Spiele & Scoring (Admin + Schreiber) ----------
   app.get('/api/games', anyUser, wrap((req) => svc.listGames({ status: req.query.status, board: req.query.board })));
