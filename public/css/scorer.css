@@ -208,3 +208,7 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 /* Rest im Checkout-Bereich grün, Bogey orange (gilt auch für die Vorschau) */
 .s-player .rest.co { color: var(--color-go); }
 .s-player .rest.bogey { color: var(--color-next); }
+/* Eingegebene Punktzahl mittig, „… wirft“ links daneben */
+.s-display { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
+.s-display .hint { grid-column: 1; justify-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s-display .val { grid-column: 2; text-align: center; }
