@@ -530,7 +530,7 @@ function dartsPanel(st) {
   const remaining = st.players[st.turn].remaining;
   const ev = Darts.evaluateDarts(remaining, dartBuf, !!match.double_out);
   const key = (label, fn, cls = '', attrs = {}) => h('button.key' + cls, { onclick: fn, ...attrs }, label);
-  const slots = [0, 1, 2].map((i) => h('span.dslot' + (dartBuf[i] ? '.set' : i === dartBuf.length ? '.next' : ''),
+  const slots = [0, 1, 2].map((i) => h('span.dslot' + (dartBuf[i] ? '.set' : i === dartBuf.length ? '.cur' : ''),
     dartBuf[i] ? Darts.dartLabel(dartBuf[i]) : `${i + 1}.`));
   const multName = dartMult === 3 ? 'Triple' : dartMult === 2 ? 'Double' : '';
   return h('div.s-input.s-darts',

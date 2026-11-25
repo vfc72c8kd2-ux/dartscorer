@@ -55,7 +55,7 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .d-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2xs); margin: var(--space-2xs) 0; }
 .dslot { text-align: center; font: var(--display-weight) 1.7rem/1.2 var(--font-display); padding: var(--space-3xs) 0; background: var(--color-paper-2); color: var(--color-muted); font-variant-numeric: lining-nums tabular-nums; border: 2px solid transparent; }
 .dslot.set { color: var(--color-ink); }
-.dslot.next { border-color: var(--color-go); }
+.dslot.cur { border-color: var(--color-go); }
 .d-sum { display: flex; justify-content: space-between; font: 500 var(--text-sm)/1.4 var(--font-body); color: var(--color-muted); }
 .d-sum b { color: var(--color-ink); font-size: var(--text-lg); font-variant-numeric: lining-nums tabular-nums; }
 .d-mods { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2xs); }
@@ -212,3 +212,17 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-display { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
 .s-display .hint { grid-column: 1; justify-self: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .s-display .val { grid-column: 2; text-align: center; }
+/* Querformat: alles muss auf den Bildschirm passen. Rest wächst mit der Bildschirmhöhe, Tasten teilen sich den übrigen Platz. */
+@media (orientation: landscape) {
+  .s-player .rest { font-size: clamp(2.4rem, min(12.5vw, 17dvh), 8rem); }
+  .s-quick { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  .key { min-height: 0; }
+  .key.mod { min-height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 640px) {
+  .s-player { padding: var(--space-2xs) var(--space-md) var(--space-xs); }
+  .s-player .history { min-height: 0; }
+  .s-player .checkout { min-height: 0; }
+  .s-display .val { font-size: clamp(1.8rem, 7dvh, 2.6rem); }
+  .s-top { padding-block: var(--space-2xs); }
+}

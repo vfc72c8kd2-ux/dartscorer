@@ -111,6 +111,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Partie
   abbrechen); Spielerfelder nur Rest, Ø, Darts, letzte 3 Aufnahmen (180er/Checkout-Quote in der Auswertung am Ende); kein
   „am Wurf“-Schild (grüner Rahmen genügt); flache Tasten, Schnelltasten umrandet.
+- **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).
 - **Rest-Vorschau** (Wunsch, `updatePreview` in `scorer.js`): getippte bzw. einzeln eingegebene, noch nicht bestätigte
   Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“), Checkout-Weg mit den übrigen Pfeilen
   (`checkoutSuggestion(rest, doubleOut, übrigePfeile)`), „Bust“ in Rot.
