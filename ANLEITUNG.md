@@ -206,6 +206,9 @@ Gilt für **Android-Tablets mit Chrome**.
 
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 
+**„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).
+Dann tragen die beiden Spieler die Punkte selbst am Tablet ein.
+
 **Jemand muss früher nach Hause:** Verwaltung → Turnier → oben **„Rückzug“** → beim Namen **„Zieht zurück“**.
 Alle seine offenen Spiele gewinnt der Gegner kampflos, und er wird nicht mehr als Schreiber eingeteilt.
 Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.

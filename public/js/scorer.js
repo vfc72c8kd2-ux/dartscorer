@@ -241,6 +241,8 @@ function renderNext(g, data, busyBoard, offline) {
     g.is_team && h('div.next-meta', fixtureTitle(g)),
     h('div.next-vs', player(0), h('div.next-dash', '–'), player(1)),
     g.marker_name && h('div.next-marker', h('span.next-marker-label', 'Schreiber'), h('span.next-marker-name', g.marker_name)),
+    // Turnierspiel ohne Schreiber: gerade ist niemand frei (alle Boards belegt) – die Spieler schreiben selbst
+    !g.marker_name && g.fixture_id && h('div.next-marker.self', h('span.next-marker-label', 'Schreiber'), h('span.next-marker-name', 'Ihr schreibt selbst')),
     h('div.next-info',
       h('span', `${g.start_score}, ${bestOf(g)}${g.bull_after ? `, Ausbullen ab ${g.bull_after} Darts` : ''}`)),
     h('div.next-warn',
@@ -422,6 +424,7 @@ function renderMatch() {
   root.replaceChildren(
     topBar(title,
       match.marker_name && h('span.marker-top', `Schreiber: ${match.marker_name}`),
+      !match.marker_name && match.fixture_id && h('span.marker-top', 'Schreiber: selbst'),
       h('button.small', { onclick: openMenu, title: 'Eingabeart, Spieleliste, Partie abbrechen' }, 'Menü')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
     h('div.s-players', panels),

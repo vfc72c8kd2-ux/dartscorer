@@ -127,8 +127,12 @@ function createService(db, emitter) {
    * Vorschlag „nächstes Spiel“ je Board:
    *  - dem Board zugewiesenes Spiel (Warteschlange) zuerst
    *  - sonst bekommen die freien Boards der Reihe nach verschiedene freie Spiele (Reihenfolge wie
-   *    listGames, also Gruppen gleichmäßig), deren Spieler gerade nicht spielen und die sich keine
-   *    Spieler mit den Vorschlägen für andere Boards teilen
+   *    listGames, also Gruppen gleichmäßig), deren Spieler gerade nicht spielen oder schreiben und die
+   *    sich keine Spieler mit den Vorschlägen für andere Boards teilen
+   *  - Schreiber blockieren kein Board: Alle Boards werden genutzt (Wunsch, z. B. 6 Spieler auf 3 Boards).
+   *    Die Schreiber werden danach passend eingeteilt (replanBusyMarkers); ist niemand frei, hat das
+   *    Spiel keinen Schreiber und die Spieler schreiben selbst. Die Auswahl hängt bewusst nicht von den
+   *    Schreibern ab, sonst würde das Einteilen der Schreiber die Vorschläge wieder verändern.
    * Liefert Map boardId → Spiel (mit Namen, Schreiber …).
    */
   function boardNext(boards = listBoardsRaw()) {
@@ -143,18 +147,15 @@ function createService(db, emitter) {
     const index = new Map(free.map((g, i) => [g.id, i]));
     const taken = new Set();
     const out = new Map();
-    // Belegt: Spieler und Schreiber aller Vorschläge
-    const occupy = (g) => { players(g).forEach((p) => taken.add(p)); if (g.marker_id) taken.add(g.marker_id); taken.add('g' + g.id); };
+    // Belegt: Spieler aller Vorschläge (Schreiber nicht – die richten sich nach den Vorschlägen)
+    const occupy = (g) => { players(g).forEach((p) => taken.add(p)); taken.add('g' + g.id); };
     for (const b of boards) {
       const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
       if (queued) { out.set(b.id, queued); occupy(queued); }
     }
     for (const b of boards) {
       if (out.has(b.id) || games.some((g) => g.board_id === b.id && g.status === 'live')) continue;
-      const possible = free.filter((x) => !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
-      // bevorzugt Begegnungen, deren Schreiber nicht schon anderswo eingeplant ist
-      const clean = possible.filter((x) => !x.marker_id || !taken.has(x.marker_id));
-      const valid = clean.length ? clean : possible;
+      const valid = free.filter((x) => !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
       if (!valid.length) continue;
       const g = valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best));
       out.set(b.id, g);

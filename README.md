@@ -268,6 +268,9 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Liga (Einzel/Doppel) | Teilnehmer der Liga |
 | Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
 
+- **Alle Boards werden genutzt:** Ist niemand frei (z. B. Jeder gegen jeden mit 6 Spielern auf 3 Boards – alle spielen
+  gleichzeitig), läuft das Spiel ohne Schreiber; Tablet und Live-Ansicht zeigen dann **„Schreiber: selbst“**, und die
+  beiden Spieler tragen die Punkte selbst ein. Wird später jemand frei, bekommen die nächsten Spiele wieder einen Schreiber.
 - **Fair:** Unter den möglichen Kandidaten schreibt, wer im Wettbewerb bisher am wenigsten geschrieben hat (außer bei den K.-o.-Verlierern, dort gilt die Reihenfolge des Ausscheidens).
 - **Frei** heißt: spielt oder schreibt gerade kein laufendes Spiel und steht auch in **keinem Spiel, das an einem Board
   als nächstes dran ist** – egal ob es dort wartet (hinter einem laufenden Spiel) oder vorgeschlagen ist. Wer gleich

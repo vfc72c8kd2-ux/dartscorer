@@ -99,8 +99,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 **Tablet / Boards**
 - **Nächste Begegnung je Board** berechnet der Server (`boardNext` in `service.js`); Tablet und Live-Ansicht zeigen dieselbe.
   Regeln: zugewiesenes Spiel (Warteschlange) zuerst; sonst freie Spiele in fairer Gruppenreihenfolge (Last wird nach jedem
-  Vorschlag fortgeschrieben → verschiedene Gruppen); niemand ist an zwei Boards eingeplant – weder als Spieler noch als Schreiber;
-  wer gerade spielt oder schreibt, wird nicht vorgeschlagen. Lieber ein Board ohne Vorschlag als eine Doppelbelegung.
+  Vorschlag fortgeschrieben → verschiedene Gruppen); niemand spielt an zwei Boards; wer gerade spielt oder schreibt, wird
+  nicht vorgeschlagen. **Alle Boards werden genutzt** (Nutzerwunsch „Variante 2“, z. B. Jeder gegen jeden mit 6 Spielern
+  auf 3 Boards): Schreiber blockieren kein Board, sie werden danach eingeteilt; ist niemand frei, hat das Spiel keinen
+  Schreiber und Tablet/Live zeigen „Schreiber: selbst“ (vorher blieb ein Board leer). Die Auswahl in `boardNext` hängt
+  bewusst nicht von den Schreibern ab (sonst ändert das Einteilen die Vorschläge).
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.

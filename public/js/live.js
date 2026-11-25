@@ -204,7 +204,8 @@ function nextCard(n) {
       h('div.nt-name', n.names[0]),
       h('div.nt-vs', 'gegen'),
       h('div.nt-name', n.names[1])),
-    n.marker_name ? h('div.lc-marker.nt-marker', 'Schreiber: ', h('b', n.marker_name)) : '',
+    n.marker_name ? h('div.lc-marker.nt-marker', 'Schreiber: ', h('b', n.marker_name))
+      : n.competition_name ? h('div.lc-marker.nt-marker', 'Schreiber: ', h('b', 'selbst')) : '',
     h('div.nt-foot', n.after ? 'Nach dem laufenden Spiel bereithalten' : `Bitte an ${n.board_name}`));
 }
 
@@ -269,6 +270,7 @@ function card(g, flash) {
       TV ? h('span') : h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
     !TV && g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
     g.marker_name && h('div.lc-marker', 'Schreiber: ', h('b', g.marker_name)),
+    !g.marker_name && g.fixture_id && h('div.lc-marker', 'Schreiber: ', h('b', 'selbst')),
     st.bullOff && !chk && h('div.lc-bull', `Ausbullen: beide haben ${st.bullAfter} Darts`),
     h('div.lc-body', side(0), side(1)),
     h('div.lc-foot',

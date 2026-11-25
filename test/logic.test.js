@@ -525,11 +525,14 @@ test('Nächste Begegnung je Board (Tablet und Live gleich)', () => {
   svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
   svc.startCompetition(c.id);
   let next = svc.liveNext();
-  // 8 Spieler: je Spiel 2 Spieler + Schreiber → höchstens 2 Boards gleichzeitig ohne Überschneidung
-  assert.strictEqual(next.length, 2, 'so viele Boards, wie ohne Überschneidung möglich');
+  // 8 Spieler auf 3 Boards: alle Boards werden genutzt (6 spielen), die 2 Übrigen schreiben, ein Spiel ohne Schreiber
+  assert.strictEqual(next.length, 3, 'alle Boards bekommen ein Spiel');
   const ps = next.map((n) => svc.getGame(n.game_id)).flatMap((g) => [g.a1, g.b1]);
   assert.strictEqual(new Set(ps).size, ps.length, 'keine gemeinsamen Spieler');
-  assert.ok(next.every((n) => n.marker_name));
+  const markers = next.map((n) => svc.getGame(n.game_id).marker_id);
+  assert.strictEqual(markers.filter(Boolean).length, 2, 'wer frei ist, schreibt');
+  assert.ok(markers.filter(Boolean).every((m) => !ps.includes(m)), 'kein Schreiber spielt gleichzeitig');
+  assert.strictEqual(new Set(markers.filter(Boolean)).size, 2, 'niemand schreibt zwei Spiele');
   assert.deepStrictEqual(svc.listBoards().map((b) => b.next_game_id).filter(Boolean), next.map((n) => n.game_id));
   // Board 1 startet seinen Vorschlag → Board 1 hat dann keinen „freien“ Vorschlag mehr
   svc.setBoard(next[0].game_id, boards[0]);
@@ -572,7 +575,7 @@ test('Nächste Begegnungen: niemand ist an zwei Boards eingeplant (als Spieler o
     const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 3, qualifiers: 2, ...S301 });
     svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
     svc.startCompetition(c.id, { shuffle: true });
-    const people = svc.liveNext().flatMap((n) => { const g = svc.getGame(n.game_id); return [g.a1, g.b1, g.marker_id]; });
+    const people = svc.liveNext().flatMap((n) => { const g = svc.getGame(n.game_id); return [g.a1, g.b1, g.marker_id]; }).filter(Boolean);
     assert.strictEqual(new Set(people).size, people.length, `Durchlauf ${run}: doppelt eingeplant`);
   }
 });
@@ -957,4 +960,35 @@ test('Freilos gegen Freilos: Begegnung der nächsten Runde ist sofort ein spielb
   assert.strictEqual(r2.games.length, 1);
   assert.ok(svc.listGames({ status: 'pending' }).some((g) => g.id === r2.games[0].id), 'steht in der Spieleliste');
   assert.ok(svc.liveNext().some((n) => n.game_id === r2.games[0].id), 'wird an einem Board vorgeschlagen');
+});
+
+test('Jeder gegen jeden, 6 Spieler auf 3 Boards: alle spielen gleichzeitig, Spieler schreiben selbst', () => {
+  const { svc, player } = setup();
+  [1, 2, 3].forEach((i) => svc.saveBoard({ name: 'Board ' + i }));
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'JgJ', format: 'roundrobin', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const next = svc.liveNext();
+  assert.strictEqual(next.length, 3, 'alle drei Boards bekommen ein Spiel');
+  for (const n of next) { svc.setBoard(n.game_id, n.board_id); svc.addVisit(n.game_id, { score: 60 }); }
+  const live = svc.listGames({ status: 'live' });
+  assert.strictEqual(live.length, 3);
+  assert.ok(live.every((g) => !g.marker_id), 'niemand ist frei → kein Schreiber');
+  // Ein Spiel endet: die beiden sind frei. Ihr nächstes Spiel kommt nur, wenn beide Gegner frei sind –
+  // spätestens am Ende wurden alle 15 Spiele gespielt
+  let played = 0;
+  for (let i = 0; i < 40; i++) {
+    const l = svc.listGames({ status: 'live' });
+    for (const n of svc.liveNext().filter((x) => !x.after)) { svc.setBoard(n.game_id, n.board_id); svc.addVisit(n.game_id, { score: 60 }); }
+    const now = svc.listGames({ status: 'live' });
+    if (!now.length) break;
+    // Wer schreibt, spielt nicht gleichzeitig
+    const playing = new Set(now.flatMap((g) => [g.a1, g.b1]));
+    assert.ok(now.every((g) => !g.marker_id || !playing.has(g.marker_id)));
+    win(svc, now[0].id, 0); played++;
+    void l;
+  }
+  assert.strictEqual(played, 15);
+  assert.strictEqual(svc.getCompetition(c.id).status, 'finished');
 });
