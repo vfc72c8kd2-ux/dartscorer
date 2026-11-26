@@ -102,14 +102,26 @@ desktop_autologin() {
 }
 # Bildschirm nicht abschalten und nicht sperren (GNOME/Ubuntu); wirkt nur in der Desktop-Sitzung, nicht per SSH
 desktop_no_blanking() {
+  local ok=0
+  # Xfce (z. B. Debian mit Xfce auf einem kleinen Mini-PC): Energieverwaltung soll den Bildschirm nie abschalten
+  if command -v xfconf-query >/dev/null 2>&1 \
+    && xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/dpms-enabled -n -t bool -s false 2>/dev/null; then
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/blank-on-ac -n -t int -s 0 2>/dev/null || true
+    xfconf-query -c xfce4-power-manager -p /xfce4-power-manager/lock-screen-suspend-hibernate -n -t bool -s false 2>/dev/null || true
+    ok=1
+  fi
+  # GNOME (Ubuntu)
   if command -v gsettings >/dev/null 2>&1 \
     && gsettings set org.gnome.desktop.session idle-delay 0 2>/dev/null \
     && gsettings set org.gnome.desktop.screensaver lock-enabled false 2>/dev/null; then
     gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' 2>/dev/null || true
+    ok=1
+  fi
+  if [[ $ok -eq 1 ]]; then
     echo "Bildschirm-Abschaltung und Sperre ausgeschaltet."
   else
-    echo "BITTE VON HAND: In den Systemeinstellungen unter Energie „Bildschirm ausschalten“ auf „Nie“ stellen"
-    echo "                und unter Datenschutz die automatische Bildschirmsperre ausschalten."
+    echo "BITTE VON HAND: In den Einstellungen unter Energie bzw. Energieverwaltung „Bildschirm ausschalten“ auf „Nie“ stellen"
+    echo "                und die automatische Bildschirmsperre ausschalten."
   fi
 }
 
@@ -281,6 +293,8 @@ for i in \$(seq 1 90); do
   curl -fs -o /dev/null --max-time 2 "\$URL" && break
   sleep 2
 done
+# Bildschirmschoner und Energiesparen des Bildschirms aus (X-Desktop; unter Wayland ohne Wirkung)
+command -v xset >/dev/null 2>&1 && xset s off s noblank -dpms 2>/dev/null
 # Meldung „Chromium wurde nicht korrekt beendet“ nach Stromausfall unterdrücken
 PREFS="\$HOME/.config/chromium/Default/Preferences"
 [[ -f "\$PREFS" ]] && sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' "\$PREFS"

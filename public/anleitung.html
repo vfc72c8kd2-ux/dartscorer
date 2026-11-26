@@ -37,7 +37,7 @@ li.task { list-style: none; margin-left: -1.2rem; }
 <h1 id="dart-manager-anleitung-fur-das-vereinsheim">Dart Manager – Anleitung für das Vereinsheim</h1>
 <p>Schritt für Schritt: Raspberry Pi einrichten, Fernseher, Tablets, Verwaltung und der erste Testabend.
 Annahme: <strong>Ein Raspberry Pi</strong> hängt am Fernseher und ist gleichzeitig der Server (Datenbank, Verwaltung, Live).
-Statt des Raspberry Pi geht auch ein <strong>Mini-PC</strong> (z. B. Dell, Lenovo, HP) mit Ubuntu, siehe „Variante: Mini-PC“ in Abschnitt 2.
+Statt des Raspberry Pi geht auch ein <strong>Mini-PC</strong> (z. B. Fujitsu Futro, Dell Wyse) mit Debian, siehe „Variante: Mini-PC“ in Abschnitt 2.
 Überall, wo hier „Pi“ steht, ist dann der Mini-PC gemeint.
 Diese Anleitung gibt es auf dem Pi auch als Webseite: <code>http://&lt;Pi-Adresse&gt;/anleitung.html</code></p>
 <hr />
@@ -124,24 +124,53 @@ Beim Tippen des Passworts ist nichts zu sehen, das ist normal.</p>
 angelegt wurde). Sonst startet der Fernseher-Autostart nicht. Bei <code>sudo reboot</code> bricht die Verbindung ab, das ist richtig so.
 Nach etwa einer Minute kann man sich mit demselben <code>ssh</code>-Befehl wieder anmelden. Abmelden: <code>exit</code>.</p>
 <h3 id="variante-mini-pc-statt-raspberry-pi">Variante: Mini-PC statt Raspberry Pi</h3>
-<p>Ein Raspberry Pi ist nicht nötig. Jeder kleine Computer mit HDMI-Anschluss geht, zum Beispiel ein gebrauchter Mini-PC
-von Dell, Lenovo oder HP. Er ist schneller als ein Pi und speichert auf einer SSD statt auf einer Speicherkarte.</p>
+<p>Ein Raspberry Pi ist nicht nötig. Jeder kleine Computer geht, zum Beispiel ein gebrauchter Thin Client wie der
+<strong>Fujitsu Futro S940</strong> oder S740 oder der <strong>Dell Wyse 5070</strong> (gebraucht etwa 40–60 €). Er ist schneller als ein Pi,
+lautlos und speichert auf einer SSD statt auf einer Speicherkarte.</p>
+<p><strong>Dazu brauchst du:</strong></p>
+<ul>
+<li>den Mini-PC mit <strong>Netzteil</strong></li>
+<li>einen <strong>Adapter DisplayPort auf HDMI</strong> (diese Geräte haben kein HDMI) für den Fernseher</li>
+<li>ein <strong>LAN-Kabel</strong> zum Router</li>
+<li>einmalig: <strong>USB-Stick</strong> (mindestens 4 GB, wird gelöscht), <strong>Tastatur</strong> und <strong>Maus</strong>, einen PC oder Laptop zum Vorbereiten des Sticks</li>
+</ul>
+<p><strong>Betriebssystem:</strong> Für diese kleinen Geräte (meist 32 GB Speicher) ist <strong>Debian mit Xfce</strong> am besten: kostenlos, schlank,
+braucht nur wenige GB. Ubuntu geht auch, braucht aber rund 25 GB.</p>
+<p><strong>A. USB-Stick vorbereiten (am eigenen PC, etwa 15 Minuten)</strong></p>
 <ol>
-<li>Auf dem Mini-PC <strong>Ubuntu Desktop</strong> installieren (kostenlos, ubuntu.com, mit USB-Stick). Beim Einrichten einen
-    Benutzer anlegen, zum Beispiel <code>dart</code>.</li>
-<li>Am Mini-PC ein <strong>Terminal</strong> öffnen: unten links auf das Raster mit den Punkten, „Terminal“ eintippen.</li>
+<li>Auf <strong>debian.org</strong> auf „Download“ klicken. Die Datei endet auf <code>amd64-netinst.iso</code> (etwa 700 MB).</li>
+<li>Das kostenlose Programm <strong>balenaEtcher</strong> (etcher.balena.io) installieren und öffnen.</li>
+<li>„Flash from file“ → die Debian-Datei wählen → den USB-Stick wählen → „Flash“. Fertig, wenn „Flash Complete“ erscheint.</li>
+</ol>
+<p><strong>B. Debian auf dem Mini-PC installieren (etwa 30 Minuten)</strong></p>
+<ol>
+<li>Mini-PC mit Fernseher (über den Adapter), Tastatur, Maus, LAN-Kabel und dem USB-Stick verbinden.</li>
+<li>Einschalten und sofort mehrmals <strong>F12</strong> drücken (Fujitsu; bei Dell ebenfalls F12). Im Menü den USB-Stick wählen.</li>
+<li><strong>Graphical install</strong> wählen. Dann: Sprache <strong>Deutsch</strong>, Standort <strong>Deutschland</strong>, Tastatur <strong>Deutsch</strong>.</li>
+<li><strong>Rechnername:</strong> <code>dartmanager</code>. <strong>Domain:</strong> leer lassen.</li>
+<li><strong>Root-Passwort: leer lassen</strong> und einfach „Weiter“. Wichtig: Nur dann darf dein Benutzer später <code>sudo</code> benutzen.</li>
+<li><strong>Benutzer:</strong> vollständiger Name und Benutzername, zum Beispiel <code>dart</code>, dazu ein Passwort. <strong>Gut merken.</strong></li>
+<li><strong>Partitionierung:</strong> „Geführt – vollständige Festplatte verwenden“ → die Festplatte wählen → „Alle Dateien auf eine
+    Partition“ → „Partitionierung beenden“ → „Ja“. Das löscht alles, was vorher auf dem Gerät war.</li>
+<li>Paketquelle: <strong>Deutschland</strong>, <code>deb.debian.org</code>, Proxy leer lassen.</li>
+<li><strong>Softwareauswahl</strong> (wichtig): Haken bei <strong>„Debian Desktop-Umgebung“</strong>, bei <strong>„Xfce“</strong>, bei <strong>„SSH-Server“</strong> und
+    bei <strong>„Standard-Systemwerkzeuge“</strong>. Den Haken bei <strong>„GNOME“ entfernen</strong>.</li>
+<li>GRUB auf der Festplatte installieren: <strong>Ja</strong>, die Festplatte wählen (nicht den USB-Stick).</li>
+<li>Am Ende „Weiter“: Der Mini-PC startet neu. Jetzt den <strong>USB-Stick abziehen</strong>.</li>
+</ol>
+<p><strong>C. Dart Manager installieren</strong></p>
+<ol>
+<li>Mit Benutzer und Passwort anmelden.</li>
+<li><strong>Terminal öffnen:</strong> oben links auf „Anwendungen“ → <strong>Terminal-Emulator</strong>.</li>
 <li>Dieselben Befehle wie oben in Schritt 3 eingeben (<code>sudo apt update …</code> bis <code>sudo ./deploy/install-pi.sh</code>).
-    Das Skript heißt zwar „pi“, funktioniert aber genauso auf Ubuntu.</li>
+    Das Skript heißt zwar „pi“, funktioniert aber genauso auf Debian.</li>
 <li>Weiter mit Abschnitt 3 „Fernseher automatisch starten“. Diesen Schritt <strong>direkt am Mini-PC</strong> im Terminal ausführen,
     nicht per SSH: nur dann kann das Skript den Bildschirm dauerhaft anlassen.</li>
 </ol>
-<p>Das Fernseher-Skript schaltet auf Ubuntu die <strong>automatische Anmeldung</strong> und das <strong>Anlassen des Bildschirms</strong> selbst ein.
-Klappt etwas davon nicht, steht am Ende „BITTE VON HAND“. Dann in den Ubuntu-Einstellungen:</p>
-<ul>
-<li><strong>System → Benutzer:</strong> „Automatische Anmeldung“ einschalten.</li>
-<li><strong>Energie:</strong> „Bildschirm ausschalten“ auf „Nie“ stellen.</li>
-<li><strong>Datenschutz → Bildschirmsperre:</strong> „Automatische Bildschirmsperre“ ausschalten.</li>
-</ul>
+<p>Das Fernseher-Skript schaltet die <strong>automatische Anmeldung</strong> und das <strong>Anlassen des Bildschirms</strong> selbst ein.
+Klappt etwas davon nicht, steht am Ende „BITTE VON HAND“ (dann Foto schicken). Den Bildschirm kann man auch selbst einstellen:
+bei Xfce unter <strong>Einstellungen → Energieverwaltung → Anzeige</strong> alles auf „Nie“; bei Ubuntu unter <strong>Energie</strong>
+„Bildschirm ausschalten“ auf „Nie“.</p>
 <p>Windows geht für einen ersten Test auch (Node.js installieren, dann <code>npm install</code> und <code>npm start</code>), aber die
 Skripte für Dauerbetrieb, Sicherung und Fernseher laufen nur unter Linux.</p>
 <p><strong>Empfehlung (kann später):</strong> Im Router dem Pi eine <strong>feste IP-Adresse</strong> geben („DHCP-Reservierung“ oder

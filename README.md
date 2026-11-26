@@ -143,7 +143,7 @@ Läuft der Server auf einem anderen Pi: `./deploy/kiosk-pi.sh --url http://192.1
 **Mini-PC statt Raspberry Pi:** `install-pi.sh` und `kiosk-pi.sh` brauchen nur apt und systemd und laufen auch auf
 Debian/Ubuntu. Ohne `raspi-config` stellt `kiosk-pi.sh` die automatische Anmeldung direkt im Anmeldemanager ein
 (`/etc/gdm3/custom.conf` bzw. `daemon.conf`, sonst `/etc/lightdm/lightdm.conf`, Sicherung `*.vor-dartscorer`) und schaltet
-unter GNOME Bildschirm-Abschaltung und Sperre per `gsettings` aus (nur in der Desktop-Sitzung, nicht per SSH);
+unter Xfce (`xfconf-query`) bzw. GNOME (`gsettings`) Bildschirm-Abschaltung und Sperre aus (nur in der Desktop-Sitzung, nicht per SSH; der Starter ruft zusätzlich `xset s off -dpms`). Empfehlung für kleine Thin Clients (Futro S740/S940, Wyse 5070, 32 GB): Debian mit Xfce;
 was nicht klappt, meldet es mit „BITTE VON HAND“.
 Ohne Desktop (Raspberry Pi OS Lite oder Start in die Textkonsole) installiert es zusätzlich einen schlanken X-Server
 (`xserver-xorg xinit x11-xserver-utils`, ohne Desktop) und startet den Browser über `~/.xinitrc` und einen markierten
