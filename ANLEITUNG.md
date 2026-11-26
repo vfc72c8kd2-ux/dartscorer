@@ -206,6 +206,9 @@ Gilt für **Android-Tablets mit Chrome**.
 
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 
+**QR-Code am Tablet:** Beim nächsten Spiel zeigt jedes Tablet einen großen QR-Code. Wer ihn mit dem Handy scannt
+(Kamera-App), sieht Tabellen, Spiele und Statistik des Turniers. Das Handy muss dafür im Vereins-WLAN sein.
+
 **„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).
 Dann tragen die beiden Spieler die Punkte selbst am Tablet ein.
 

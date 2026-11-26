@@ -235,7 +235,7 @@ function renderNext(g, data, busyBoard, offline) {
   const player = (i) => h('div.next-player' + (s === i ? '.starts' : ''),
     h('div.next-name', g.names[i]),
     h('div.next-tag', s === i ? 'hat Anwurf' : ''));
-  root.replaceChildren(top, h('div.next',
+  root.replaceChildren(top, h('div.next-layout', h('div.next',
     h('div.next-label', `Nächstes Spiel auf ${board.name}`),
     h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
     g.is_team && h('div.next-meta', fixtureTitle(g)),
@@ -253,9 +253,28 @@ function renderNext(g, data, busyBoard, offline) {
       h('button.next-swap', { onclick: () => { nextChoice.starter = 1 - s; renderNext(g, data, busyBoard, offline); } }, 'Anwurf tauschen'),
       h('button.primary.next-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, 'Spiel starten')),
     other,
-  ));
+  ), g.competition_id ? turnierQr(g) : ''));
   userMenu(document.getElementById('user'));
   updateSync();
+}
+
+/**
+ * Großer QR-Code zur Turnierseite (/turnier#/c/<id>): Zuschauer und Spieler scannen ihn mit dem Handy
+ * und sehen Tabellen, Spiele und Statistik – ohne den Link zu kennen. Adresse = die, über die das Tablet den Pi erreicht.
+ */
+function turnierQr(g) {
+  const url = `${location.origin}/turnier#/c/${g.competition_id}`;
+  const box = h('div.qr-code', { role: 'img', 'aria-label': `QR-Code: ${url}` });
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+  } catch { return ''; }
+  return h('aside.next-qr',
+    box,
+    h('div.qr-title', 'Tabellen und Ergebnisse'),
+    h('div.qr-hint', 'Mit dem Handy scannen'));
 }
 
 /** Spiel antippen: ggf. Aufstellung, auf dieses Board holen, Anwurf setzen, öffnen. */

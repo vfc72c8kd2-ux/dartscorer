@@ -189,17 +189,19 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
      Spiele, deren Spieler gerade auf einem anderen Board stehen, werden markiert und nach hinten sortiert,
    - **Auf anderen Boards** – eingeklappt; ein laufendes Spiel kann nicht von einem zweiten Tablet übernommen werden.
-5. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
+5. **QR-Code:** Bei Turnier- und Ligaspielen zeigt die Anzeige „Nächstes Spiel“ einen großen QR-Code. Mit dem Handy
+   gescannt, öffnet er die Turnierseite (`/turnier`) mit Tabellen, Spielen und Statistik – niemand braucht den Link.
+6. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
-6. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
+7. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
    nach dieser Eingabe, klein „vorher …“, und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
    Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK.
-6. **Eingabeart:** Oben im Spiel unter **„Menü“** wechselt **„Eingabe: jeden Pfeil einzeln“ / „Eingabe: ganze Aufnahme“** zwischen der Eingabe der ganzen
+8. **Eingabeart:** Oben im Spiel unter **„Menü“** wechselt **„Eingabe: jeden Pfeil einzeln“ / „Eingabe: ganze Aufnahme“** zwischen der Eingabe der ganzen
    Aufnahme und **jedem Pfeil einzeln** (für alle, die nicht im Kopf zusammenrechnen möchten). Einzeln: bei Bedarf
    **Double** oder **Triple** antippen, dann die Zahl; dazu 25, Bull und 0 (daneben). Das Tablet rechnet Summe und Rest
    selbst und trägt die Aufnahme nach dem 3. Pfeil, beim Checkout oder beim Überwerfen automatisch ein
    (⌫ löscht den letzten Pfeil, OK trägt früher ein – fehlende Pfeile zählen 0). Die Wahl bleibt auf dem Tablet gespeichert.
-7. **Partie abbrechen:** Im Spiel oben rechts **„Menü“ → „Partie abbrechen“** (mit Sicherheitsabfrage, nur mit Verbindung zum Server).
+9. **Partie abbrechen:** Im Spiel oben rechts **„Menü“ → „Partie abbrechen“** (mit Sicherheitsabfrage, nur mit Verbindung zum Server).
    Ein **freies Spiel** wird gelöscht. Ein **Turnier-/Ligaspiel** verliert alle Würfe, das Board wird frei und das Spiel
    ist wieder offen – es kann später neu gestartet werden. Beendete Spiele lassen sich nicht abbrechen
    (dafür „Letzte Aufnahme korrigieren“).

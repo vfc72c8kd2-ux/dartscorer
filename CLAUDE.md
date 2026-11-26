@@ -107,6 +107,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
+- **QR-Code zur Turnierseite** (Wunsch) auf der „Nächstes Spiel“-Anzeige des Tablets (nur Wettbewerbsspiele):
+  `location.origin + /turnier#/c/<id>`, rechts im Querformat bzw. unten im Hochformat, weißer Kasten. Erzeugt im Browser mit
+  `public/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT, Kazuhiko Arase – eingebundene Datei, keine npm-Abhängigkeit).
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
