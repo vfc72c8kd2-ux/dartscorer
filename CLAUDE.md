@@ -14,6 +14,9 @@ wie hier gearbeitet wird.
 - **Im Browser prüfen:** Server starten (`PORT=3123 DB_FILE=<scratch>/t.db ADMIN_PASSWORD=… npm start`) und mit
   Playwright durchklicken; Screenshots dem Nutzer schicken. Bei Oberflächen-Änderungen immer ansehen, nicht nur testen.
 - **README** bei neuen Funktionen/Regeln mitpflegen.
+- **Erst fragen, dann speichern (Nutzerwunsch, 26.11.2026):** Fragen nur beantworten, ohne etwas am Projekt zu ändern.
+  Gewünschte Änderungen bauen und testen, dann **vor jedem Commit/Push fragen**, ob sie in den Entwicklungszweig sollen;
+  für `main` noch einmal extra fragen. Nie ungefragt committen oder pushen.
 - **Git:** Der Stand von PR #1 (`claude/pensive-tesla-93hmoc`) ist in `main` übernommen (25.11.2026, auf Wunsch des Nutzers);
   Installation und `deploy/update.sh` nutzen `main`. Neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
