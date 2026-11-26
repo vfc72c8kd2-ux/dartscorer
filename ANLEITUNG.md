@@ -2,6 +2,8 @@
 
 Schritt für Schritt: Raspberry Pi einrichten, Fernseher, Tablets, Verwaltung und der erste Testabend.
 Annahme: **Ein Raspberry Pi** hängt am Fernseher und ist gleichzeitig der Server (Datenbank, Verwaltung, Live).
+Statt des Raspberry Pi geht auch ein **Mini-PC** (z. B. Dell, Lenovo, HP) mit Ubuntu, siehe „Variante: Mini-PC“ in Abschnitt 2.
+Überall, wo hier „Pi“ steht, ist dann der Mini-PC gemeint.
 Diese Anleitung gibt es auf dem Pi auch als Webseite: `http://<Pi-Adresse>/anleitung.html`
 
 ---
@@ -96,6 +98,29 @@ Geht, wenn SSH auf dem Pi schon eingeschaltet ist (zum Beispiel, weil der Pi fr�
 **Wichtig:** Mit dem **Benutzer anmelden, der am Fernseher den Desktop hat** (meist der, der beim Einrichten des Pi
 angelegt wurde). Sonst startet der Fernseher-Autostart nicht. Bei `sudo reboot` bricht die Verbindung ab, das ist richtig so.
 Nach etwa einer Minute kann man sich mit demselben `ssh`-Befehl wieder anmelden. Abmelden: `exit`.
+
+### Variante: Mini-PC statt Raspberry Pi
+
+Ein Raspberry Pi ist nicht nötig. Jeder kleine Computer mit HDMI-Anschluss geht, zum Beispiel ein gebrauchter Mini-PC
+von Dell, Lenovo oder HP. Er ist schneller als ein Pi und speichert auf einer SSD statt auf einer Speicherkarte.
+
+1. Auf dem Mini-PC **Ubuntu Desktop** installieren (kostenlos, ubuntu.com, mit USB-Stick). Beim Einrichten einen
+    Benutzer anlegen, zum Beispiel `dart`.
+2. Am Mini-PC ein **Terminal** öffnen: unten links auf das Raster mit den Punkten, „Terminal“ eintippen.
+3. Dieselben Befehle wie oben in Schritt 3 eingeben (`sudo apt update …` bis `sudo ./deploy/install-pi.sh`).
+    Das Skript heißt zwar „pi“, funktioniert aber genauso auf Ubuntu.
+4. Weiter mit Abschnitt 3 „Fernseher automatisch starten“. Diesen Schritt **direkt am Mini-PC** im Terminal ausführen,
+    nicht per SSH: nur dann kann das Skript den Bildschirm dauerhaft anlassen.
+
+Das Fernseher-Skript schaltet auf Ubuntu die **automatische Anmeldung** und das **Anlassen des Bildschirms** selbst ein.
+Klappt etwas davon nicht, steht am Ende „BITTE VON HAND“. Dann in den Ubuntu-Einstellungen:
+
+- **System → Benutzer:** „Automatische Anmeldung“ einschalten.
+- **Energie:** „Bildschirm ausschalten“ auf „Nie“ stellen.
+- **Datenschutz → Bildschirmsperre:** „Automatische Bildschirmsperre“ ausschalten.
+
+Windows geht für einen ersten Test auch (Node.js installieren, dann `npm install` und `npm start`), aber die
+Skripte für Dauerbetrieb, Sicherung und Fernseher laufen nur unter Linux.
 
 **Empfehlung (kann später):** Im Router dem Pi eine **feste IP-Adresse** geben („DHCP-Reservierung“ oder
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.

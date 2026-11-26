@@ -37,6 +37,8 @@ li.task { list-style: none; margin-left: -1.2rem; }
 <h1 id="dart-manager-anleitung-fur-das-vereinsheim">Dart Manager – Anleitung für das Vereinsheim</h1>
 <p>Schritt für Schritt: Raspberry Pi einrichten, Fernseher, Tablets, Verwaltung und der erste Testabend.
 Annahme: <strong>Ein Raspberry Pi</strong> hängt am Fernseher und ist gleichzeitig der Server (Datenbank, Verwaltung, Live).
+Statt des Raspberry Pi geht auch ein <strong>Mini-PC</strong> (z. B. Dell, Lenovo, HP) mit Ubuntu, siehe „Variante: Mini-PC“ in Abschnitt 2.
+Überall, wo hier „Pi“ steht, ist dann der Mini-PC gemeint.
 Diese Anleitung gibt es auf dem Pi auch als Webseite: <code>http://&lt;Pi-Adresse&gt;/anleitung.html</code></p>
 <hr />
 <h2 id="inhalt">Inhalt</h2>
@@ -121,6 +123,27 @@ Beim Tippen des Passworts ist nichts zu sehen, das ist normal.</p>
 <p><strong>Wichtig:</strong> Mit dem <strong>Benutzer anmelden, der am Fernseher den Desktop hat</strong> (meist der, der beim Einrichten des Pi
 angelegt wurde). Sonst startet der Fernseher-Autostart nicht. Bei <code>sudo reboot</code> bricht die Verbindung ab, das ist richtig so.
 Nach etwa einer Minute kann man sich mit demselben <code>ssh</code>-Befehl wieder anmelden. Abmelden: <code>exit</code>.</p>
+<h3 id="variante-mini-pc-statt-raspberry-pi">Variante: Mini-PC statt Raspberry Pi</h3>
+<p>Ein Raspberry Pi ist nicht nötig. Jeder kleine Computer mit HDMI-Anschluss geht, zum Beispiel ein gebrauchter Mini-PC
+von Dell, Lenovo oder HP. Er ist schneller als ein Pi und speichert auf einer SSD statt auf einer Speicherkarte.</p>
+<ol>
+<li>Auf dem Mini-PC <strong>Ubuntu Desktop</strong> installieren (kostenlos, ubuntu.com, mit USB-Stick). Beim Einrichten einen
+    Benutzer anlegen, zum Beispiel <code>dart</code>.</li>
+<li>Am Mini-PC ein <strong>Terminal</strong> öffnen: unten links auf das Raster mit den Punkten, „Terminal“ eintippen.</li>
+<li>Dieselben Befehle wie oben in Schritt 3 eingeben (<code>sudo apt update …</code> bis <code>sudo ./deploy/install-pi.sh</code>).
+    Das Skript heißt zwar „pi“, funktioniert aber genauso auf Ubuntu.</li>
+<li>Weiter mit Abschnitt 3 „Fernseher automatisch starten“. Diesen Schritt <strong>direkt am Mini-PC</strong> im Terminal ausführen,
+    nicht per SSH: nur dann kann das Skript den Bildschirm dauerhaft anlassen.</li>
+</ol>
+<p>Das Fernseher-Skript schaltet auf Ubuntu die <strong>automatische Anmeldung</strong> und das <strong>Anlassen des Bildschirms</strong> selbst ein.
+Klappt etwas davon nicht, steht am Ende „BITTE VON HAND“. Dann in den Ubuntu-Einstellungen:</p>
+<ul>
+<li><strong>System → Benutzer:</strong> „Automatische Anmeldung“ einschalten.</li>
+<li><strong>Energie:</strong> „Bildschirm ausschalten“ auf „Nie“ stellen.</li>
+<li><strong>Datenschutz → Bildschirmsperre:</strong> „Automatische Bildschirmsperre“ ausschalten.</li>
+</ul>
+<p>Windows geht für einen ersten Test auch (Node.js installieren, dann <code>npm install</code> und <code>npm start</code>), aber die
+Skripte für Dauerbetrieb, Sicherung und Fernseher laufen nur unter Linux.</p>
 <p><strong>Empfehlung (kann später):</strong> Im Router dem Pi eine <strong>feste IP-Adresse</strong> geben („DHCP-Reservierung“ oder
 „Diesem Gerät immer die gleiche IP zuweisen“). Sonst kann sich die Adresse nach einem Router-Neustart ändern.</p>
 <hr />

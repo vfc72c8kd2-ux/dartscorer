@@ -46,7 +46,7 @@ wie hier gearbeitet wird.
 | `server/app.js` | API-Routen und Seiten |
 | `public/js/admin.js` | Verwaltung · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
 | `ANLEITUNG.md` | Anleitung fürs Vereinsheim; `public/anleitung.html` ist daraus erzeugt (`scripts/anleitung-html.py`, Python `markdown` + `pymdown-extensions`; Listen-Fortsetzungen 4 Leerzeichen einrücken, sonst brechen Codekästen) – bei Änderungen beide pflegen, erreichbar unter `/anleitung.html` |
-| `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk; mit Desktop XDG-Autostart, ohne Desktop X-Server + `~/.xinitrc` + Block in `~/.bash_profile`/`~/.profile` auf tty1; `--check/--disable-other/--restore-other` für fremde Autostarts). Vereins-Pi laut Foto: Raspbian 12, 32-Bit (`rpi-v7`), Benutzer `pi`, Konsole mit Auto-Login, kein Desktop |
+| `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk; mit Desktop XDG-Autostart, ohne Desktop X-Server + `~/.xinitrc` + Block in `~/.bash_profile`/`~/.profile` auf tty1; `--check/--disable-other/--restore-other` für fremde Autostarts). Vereins-Pi laut Foto: Raspbian 12, 32-Bit (`rpi-v7`), Benutzer `pi`, Konsole mit Auto-Login, kein Desktop. **Mini-PC** (Debian/Ubuntu) geht auch: ohne `raspi-config` setzt `kiosk-pi.sh` Auto-Login in gdm3/lightdm und Bildschirm-an per `gsettings`, sonst „BITTE VON HAND“ |
 
 **Datenmodell:** `competitions` → `entrants` (Spieler / Doppelpaar / Mannschaft) → `fixtures` (Begegnung) → `games`
 (Einzel/Doppel; Mannschaftsbegegnung = mehrere Spiele) → `visits` (Aufnahmen). Offene Plätze in Folgerunden über

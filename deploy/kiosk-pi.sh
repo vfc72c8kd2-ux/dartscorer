@@ -73,6 +73,46 @@ remove_console_kiosk() {
 
 step() { echo; echo "==> $*"; }
 
+# Mini-PC (Ubuntu/Debian) statt Raspberry Pi: dort gibt es kein raspi-config.
+# Automatische Anmeldung am Desktop über den Anmeldemanager einschalten (gdm3 bei Ubuntu/GNOME, lightdm bei Xfce u. a.).
+desktop_autologin() {
+  local f done=0
+  for f in /etc/gdm3/custom.conf /etc/gdm3/daemon.conf; do
+    [[ -f "$f" ]] || continue
+    sudo cp -n "$f" "$f.vor-dartscorer" 2>/dev/null || true
+    if grep -qE '^#?[[:space:]]*AutomaticLoginEnable[[:space:]]*=' "$f"; then
+      sudo sed -i -E "s/^#?[[:space:]]*AutomaticLoginEnable[[:space:]]*=.*/AutomaticLoginEnable = true/; s/^#?[[:space:]]*AutomaticLogin[[:space:]]*=.*/AutomaticLogin = $USER/" "$f"
+    else
+      sudo sed -i -E "s/^\[daemon\]$/[daemon]\nAutomaticLoginEnable = true\nAutomaticLogin = $USER/" "$f"
+    fi
+    grep -q "^AutomaticLogin = $USER" "$f" && done=1
+    break
+  done
+  if [[ $done -eq 0 && -f /etc/lightdm/lightdm.conf ]]; then
+    sudo cp -n /etc/lightdm/lightdm.conf /etc/lightdm/lightdm.conf.vor-dartscorer 2>/dev/null || true
+    if grep -qE '^#?autologin-user=' /etc/lightdm/lightdm.conf; then
+      sudo sed -i -E "s/^#?autologin-user=.*/autologin-user=$USER/" /etc/lightdm/lightdm.conf
+    else
+      sudo sed -i -E "s/^\[Seat:\*\]$/[Seat:*]\nautologin-user=$USER/" /etc/lightdm/lightdm.conf
+    fi
+    grep -q "^autologin-user=$USER" /etc/lightdm/lightdm.conf && done=1
+  fi
+  if [[ $done -eq 1 ]]; then echo "Automatische Anmeldung für $USER eingeschaltet."
+  else echo "BITTE VON HAND: In den Systemeinstellungen unter Benutzer die automatische Anmeldung für $USER einschalten."; fi
+}
+# Bildschirm nicht abschalten und nicht sperren (GNOME/Ubuntu); wirkt nur in der Desktop-Sitzung, nicht per SSH
+desktop_no_blanking() {
+  if command -v gsettings >/dev/null 2>&1 \
+    && gsettings set org.gnome.desktop.session idle-delay 0 2>/dev/null \
+    && gsettings set org.gnome.desktop.screensaver lock-enabled false 2>/dev/null; then
+    gsettings set org.gnome.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' 2>/dev/null || true
+    echo "Bildschirm-Abschaltung und Sperre ausgeschaltet."
+  else
+    echo "BITTE VON HAND: In den Systemeinstellungen unter Energie „Bildschirm ausschalten“ auf „Nie“ stellen"
+    echo "                und unter Datenschutz die automatische Bildschirmsperre ausschalten."
+  fi
+}
+
 # ---------------------------------------------------------------------------
 # Andere Autostarts (z. B. ein älterer Kiosk-Browser) finden, abschalten, zurückholen
 # ---------------------------------------------------------------------------
@@ -223,8 +263,10 @@ step "Bildschirm nicht mehr automatisch abschalten"
 if command -v raspi-config >/dev/null 2>&1; then
   sudo raspi-config nonint do_blanking 1 || true   # 1 = Abschalten deaktiviert
   echo "Bildschirm-Abschaltung ausgeschaltet."
+elif has_desktop; then
+  desktop_no_blanking
 else
-  echo "raspi-config nicht gefunden – bitte in den Einstellungen „Screen Blanking“ ausschalten."
+  echo "Kein raspi-config: Der Bildschirm bleibt durch die Einstellungen beim Start des Browsers an."
 fi
 
 # ---------------------------------------------------------------------------
@@ -270,7 +312,8 @@ XEOF
     echo "$PROFILE_END"
   } >> "$PROFILE_FILE"
   # Automatische Anmeldung auf der Konsole (B2)
-  if command -v raspi-config >/dev/null 2>&1; then sudo raspi-config nonint do_boot_behaviour B2 || true; fi
+  if command -v raspi-config >/dev/null 2>&1; then sudo raspi-config nonint do_boot_behaviour B2 || true
+  else echo "BITTE VON HAND (Mini-PC ohne Desktop): automatische Anmeldung auf der Konsole einrichten, oder besser Ubuntu mit Desktop verwenden."; fi
   echo "Eingerichtet: Nach dem Einschalten meldet sich der Pi an und öffnet den Browser im Vollbild."
 else
 step "Autostart einrichten ($DESKTOP_FILE)"
@@ -286,12 +329,14 @@ EOF
 # Automatische Anmeldung am Desktop (falls verfügbar), damit nach dem Einschalten keine Eingabe nötig ist
 if command -v raspi-config >/dev/null 2>&1; then
   sudo raspi-config nonint do_boot_behaviour B4 || true   # B4 = Desktop, automatisch angemeldet
+else
+  desktop_autologin   # Mini-PC: Anmeldemanager direkt einstellen
 fi
 fi
 
 echo
 echo "=================================================================="
-echo " Fertig. Nach dem nächsten Neustart öffnet der Pi automatisch:"
+echo " Fertig. Nach dem nächsten Neustart öffnet der Rechner automatisch:"
 echo "   $URL"
 echo
 if [[ $DESKTOP -eq 1 ]]; then echo " Jetzt testen ohne Neustart:   $LAUNCHER &"; else echo " Jetzt testen:                 sudo reboot"; fi

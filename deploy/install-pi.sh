@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 #
-# Dart Manager – Installation auf einem Raspberry Pi (Raspberry Pi OS, 64 Bit)
+# Dart Manager – Installation auf einem Raspberry Pi (Raspberry Pi OS) oder einem Mini-PC mit Debian/Ubuntu
+# (braucht nur apt und systemd; 32 und 64 Bit)
 #
 # Aufruf (im geklonten Repository):
 #   sudo ./deploy/install-pi.sh                 # Standard: Port 80
