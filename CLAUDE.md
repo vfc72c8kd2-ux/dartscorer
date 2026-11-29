@@ -97,7 +97,8 @@ wie hier gearbeitet wird.
 - **Aufstellung je Halbzeit** (Nutzerwunsch; `setHalfLineup`, `PUT /api/fixtures/:id/lineup`, Tabelle `fixture_lineups`,
   nur wenn beide Halbzeiten gleich aufgebaut sind, `halfPlan`): je Mannschaft Einzel-Positionen + Doppelpaare; 1. HZ i gegen i,
   2. HZ Gast rückt einen weiter (Heim 1 – Gast 4, Heim 2 – Gast 1 …). Doppel werden mit den Einzeln festgelegt. Jede Seite einzeln
-  speicherbar; begonnene Spiele unveränderbar. Spielbericht: „Ergebnis für 3K kopieren“ (Text in die Zwischenablage),
+  speicherbar; begonnene Spiele unveränderbar. Spielbericht: **„Als PDF speichern“** (Nutzerwunsch statt „Ergebnis für 3K kopieren“; `reportPdf` in admin.js =
+  Druckansicht im neuen Fenster + `print()`, keine PDF-Bibliothek; Dialog `openDialog(…, 'xl')` fast bildschirmbreit),
   darunter **Highlights der Begegnung** (`fixtureHighlights` = `recordsOf` der Begegnung) für 3K: Kategorien **180 und 171er (171–177)
   getrennt** (Nutzerwunsch), Highfinish ≥ 100, Shortleg ≤ 18, Bullfinish; je Spieler eine Zeile mit Anzahl (`highlightLines` in admin.js).
 
@@ -183,13 +184,13 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   Passt eine Kachel nicht (Checkout-Weg, Ausbullen-Streifen), wird nur dort der Rest verkleinert. Klick = Vollbild. Getestet mit 1920×1080 und 1–6 Spielen.
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
-- Bestleistungen je Wettbewerb: Shortgame = gewonnenes Leg mit ≤ 18 Darts; Highscore = Aufnahme ≥ 171; Highfinish = Checkout ≥ 100;
+- Bestleistungen je Wettbewerb: Shortgame = gewonnenes Leg mit ≤ 18 Darts; **180 und Highscore 171–177 getrennte Kategorien** (Nutzerwunsch, wie 3K; Server liefert weiter `highscore` ≥ 171, `recordsTab` in turnier.js teilt auf); Highfinish = Checkout ≥ 100;
   Bullfinish = Checkout mit `visits.bull_finish`. Im Doppel zählt der Spieler, der geworfen hat (Shortgame: das Paar).
   Gleiche Werte eines Spielers werden mit Anzahl zusammengefasst.
 - Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
   (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
 - **Aufnahme-Bereiche überschneidungsfrei** (jede Aufnahme zählt einmal): 180 · 171+ = 171–179 · 140+ = 140–170 ·
-  100+ = 100–139 (`shared/game.js` und `playerStats`). Der Bestleistungs-Highscore (≥ 171) bleibt unverändert.
+  100+ = 100–139 (`shared/game.js` und `playerStats`).
 - Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.

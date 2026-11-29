@@ -268,8 +268,10 @@ Oben steht, wer **Heim** und wer **Gast** ist. Stimmt das nicht mit dem offiziel
 darunter: bei jedem Spiel die Spieler auswählen, es wird sofort gespeichert. Die Tablets zeigen dann die Spiele mit den
 richtigen Spielern: **ungerade Spiele an Board 1, gerade an Board 2** (die ersten beiden Boards der Liste). Geschrieben wird
 nach Liga-Regel: ungerade Spiele schreibt die **Gastmannschaft**, gerade die **Heimmannschaft**; Tablet und Live zeigen das an.
-Am Ende **„Ergebnis für 3K kopieren“** und in 3K übertragen. Die **Highlights** (180er, 171er,
-Highfinishes ab 100, Shortlegs bis 18 Darts) stehen je Spieler zusammengezählt unten im Spielbericht und im kopierten Text.
+Am Ende **„Als PDF speichern“** tippen: Es öffnet sich der Druckdialog, dort als Drucker **„Als PDF speichern“** wählen.
+Das PDF enthält alle Spiele mit Spielern und Legs, den Spieltagskader und die **Highlights** (180er, 171er,
+Highfinishes ab 100, Shortlegs bis 18 Darts, je Spieler zusammengezählt) – damit lässt sich alles in 3K übertragen.
+Blockiert der Browser das neue Fenster, einmal Pop-ups für die Seite erlauben.
 
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 

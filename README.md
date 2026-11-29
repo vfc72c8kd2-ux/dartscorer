@@ -25,7 +25,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
 - **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger grün), Tabellen,
   K.-o.-Baum mit Averages, Event-Average, **Statistik-Rangliste** (Average, Spiele, Siege, 180, 171+, High-Finish,
-  bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Bestleistungen** (Shortgame 9–18 Darts, Highscore 171/174/177/180,
+  bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Bestleistungen** (Shortgame 9–18 Darts, 180er, Highscore 171–177 (getrennte Kategorien),
   Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen.
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
@@ -34,7 +34,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   (mit Schreiber) als orange Kästen „Nächstes Spiel“, damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
   Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht (grüner Rahmen), Anwurf im Leg (weißer Punkt), Darts, Average, Legs, Checkout-Weg. Gruppiert nach
-  Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb, Favoriten (☆) oben.
+  Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb.
   Nach einem Checkout steht auf der Kachel 5 Sekunden lang **Check** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
@@ -272,8 +272,10 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 - **Spieler je Spiel:** In der Spieleliste des Spielberichts wählt man bei jedem offenen Spiel die Spieler direkt aus
   (nur aus dem Spieltagskader; Doppel: zwei Felder). Gespeichert wird sofort, auch nur für eine Mannschaft. Am Handy
   erscheint jedes Spiel als Karte. Begonnene Spiele zeigen nur noch die Namen.
-- **Ergebnis für 3K kopieren:** Im Spielbericht kopiert der Knopf alle Spiele mit Spielern und Legs plus Endstand als
-  Text in die Zwischenablage, zum Übertragen in 3K.
+- **Spielbericht als PDF:** Der Knopf **„Als PDF speichern“** öffnet eine Druckansicht (Mannschaften, Spieltag, Endstand bzw.
+  Zwischenstand, alle Spiele mit Spielern und Legs, Spieltagskader, Highlights) und gleich den Druckdialog. Dort als Drucker
+  **„Als PDF speichern“** wählen (geht unter Windows, Mac, Android und iPhone ohne Zusatzprogramm). Der Spielbericht-Dialog
+  ist dafür fast bildschirmbreit.
 - **Highlights im Spielbericht** (wie bei 3K): **180** und **171er** (171–177) getrennt, Highfinish (ab 100), Shortleg
   (bis 18 Darts) und Bullfinish – **je Spieler zusammengezählt** („Anna Becker 3×“, bei 171er/Highfinish/Shortleg mit den
   Werten) und mit Mannschaft (im Doppel zählt, wer geworfen hat). Sie stehen unter den Spielen und

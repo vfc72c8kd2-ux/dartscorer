@@ -70,7 +70,8 @@ function softRefresh() {
 liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh });
 
 function openDialog(content, wide = false) {
-  dialog.classList.toggle('wide', wide);
+  dialog.classList.toggle('wide', !!wide);
+  dialog.classList.toggle('xl', wide === 'xl');   // Spielbericht: fast bildschirmbreit
   dialog.replaceChildren(content);
   dialog.showModal();
 }
@@ -842,12 +843,12 @@ async function fixtureDialog(fxId, compId) {
     h('p', h('strong', { style: 'font-size:1.4rem' }, `${f.score1} : ${f.score2}`), h('span.muted', `  Legs ${f.legs1}:${f.legs2}`)),
     c.half_plan && f.games.length ? halfLineups(c, f, teams, () => fixtureDialog(fxId, compId)) : '',
     h('div.row.spread', { style: 'margin-top:1rem' }, h('h3', { style: 'margin:0' }, 'Spiele'),
-      h('button.small', { type: 'button', onclick: () => copyReport(f, hl) }, 'Ergebnis für 3K kopieren')),
+      h('button.small', { type: 'button', onclick: () => reportPdf(c, f, teams, hl) }, 'Als PDF speichern')),
     h('div.table-wrap', h('table.report.games-table',
       h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Schreiber'), h('th', 'Board'), h('th'))),
       h('tbody', rows))),
     hl ? highlightsBlock(f, hl) : '',
-  ), true);
+  ), 'xl');
 }
 
 /** Highlights der Begegnung: je Kategorie eine Zeile pro Wert mit Spieler, Mannschaft und Spiel-Nr. */
@@ -976,29 +977,58 @@ function halfLineups(c, f, teams, reload) {
   return h('div.lineup-wrap', squadBlock());
 }
 
-/** Spielbericht als Text, um ihn bei 3K zu übertragen (Zwischenablage, sonst Text zum Markieren). */
-async function copyReport(f, hl) {
-  const lines = [`${f.name1} – ${f.name2}`, ''];
-  for (const g of f.games) {
+/**
+ * Spielbericht als PDF: eigene Druckansicht in einem neuen Fenster, danach öffnet sich der Druckdialog.
+ * Dort „Als PDF speichern“ wählen (Windows, Mac, Android, iPhone können das ohne Zusatzprogramm).
+ */
+function reportPdf(c, f, teams, hl) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('Das neue Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.'); return; }
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const roster = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, p.name])));
+  const date = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const round = c.kind === 'league' ? `Spieltag ${f.round}` : `Runde ${f.round}`;
+  const games = f.games.map((g) => {
     const played = g.status === 'live' || g.status === 'finished';
-    const n = (i) => (g.sides[i].length ? g.names[i] : 'offen');
-    lines.push(`${g.game_no}. ${g.kind === 'double' ? 'Doppel' : 'Einzel'}: ${n(0)} – ${n(1)}  ${played ? `${g.legs1}:${g.legs2}` : '–'}`);
-  }
-  lines.push('', `Endstand: ${f.score1}:${f.score2} (Legs ${f.legs1}:${f.legs2})`);
-  if (hl) {
-    const groups = highlightLines(f, hl).filter(([, rows]) => rows.length);
-    lines.push('', `Highlights (${HL_NOTE.replace(/\.$/, '')}):`);
-    if (!groups.length) lines.push('keine');
-    for (const [label, rows] of groups) {
-      lines.push(`${label}:`);
-      for (const r of rows) lines.push(`  ${r.name} (${r.team}): ${r.count}×${r.detail ? ` (${r.detail})` : ''}`);
-    }
-  }
-  const text = lines.join('\n');
-  try { await navigator.clipboard.writeText(text); toast('Spielbericht kopiert', true); } catch {
-    openDialog(h('div.stack', h('h2', { style: 'margin:0' }, 'Spielbericht'), h('textarea', { rows: 16, style: 'width:100%;font-family:var(--font-outlier)' }, text),
-      h('div.row', { style: 'justify-content:flex-end' }, h('button', { type: 'button', onclick: closeDialog }, 'Schließen'))), true);
-  }
+    const n = (i) => (g.sides[i].length ? esc(g.names[i]) : '<span class="muted">offen</span>');
+    const win = (i) => (g.winner_side === i ? ' class="win"' : '');
+    return `<tr><td class="num">${g.game_no}</td><td>${g.kind === 'double' ? 'Doppel' : 'Einzel'}</td><td${win(0)}>${n(0)}</td>`
+      + `<td class="legs">${played ? `${g.legs1}:${g.legs2}` : '–'}</td><td${win(1)}>${n(1)}</td></tr>`;
+  }).join('');
+  const squad = (i) => (f.squads?.[i] || []).map((id, k) => `${k + 1}. ${esc(roster.get(id) || '')}`).join('<br>') || '<span class="muted">nicht gemeldet</span>';
+  const groups = hl ? highlightLines(f, hl).filter(([, rows]) => rows.length) : [];
+  const hlRows = groups.flatMap(([label, rows]) => rows.map((r) => `<tr><td>${esc(label)}</td><td>${esc(r.name)}</td><td>${esc(r.team)}</td>`
+    + `<td class="num">${r.count}×</td><td>${esc(r.detail)}</td></tr>`)).join('');
+  const open = f.games.some((g) => g.status !== 'finished');
+  w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spielbericht ${esc(f.name1)} – ${esc(f.name2)}</title>
+<style>
+  @page { size: A4; margin: 14mm; }
+  body { font-family: "Instrument Sans", Arial, sans-serif; color: #1a1f1d; font-size: 11pt; margin: 0; padding: 16px; }
+  h1 { font-size: 18pt; margin: 0 0 2px; } h2 { font-size: 12.5pt; margin: 18px 0 6px; }
+  .meta, .muted { color: #5b6662; } .meta { margin: 0 0 10px; }
+  .score { font-size: 15pt; font-weight: 700; margin: 6px 0 4px; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 4px 6px; border-bottom: 1px solid #d5dad7; vertical-align: top; }
+  th { font-size: 9.5pt; color: #5b6662; font-weight: 600; } .num { text-align: right; width: 2.5em; } .legs { text-align: center; font-weight: 700; width: 4em; }
+  .win { font-weight: 700; } .squads { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .squads h3 { font-size: 11pt; margin: 0 0 4px; }
+  .note { font-size: 9pt; color: #5b6662; margin-top: 6px; } .warn { color: #a0521a; font-weight: 600; }
+  @media print { body { padding: 0; } }
+</style></head><body>
+<h1>${esc(f.name1)} – ${esc(f.name2)}</h1>
+<p class="meta">${esc(c.name)}, ${esc(round)}. Heim: ${esc(f.name1)}, Gast: ${esc(f.name2)}. Erstellt am ${date}.</p>
+<p class="score">${open ? 'Zwischenstand' : 'Endstand'} ${f.score1} : ${f.score2} <span class="muted" style="font-size:11pt;font-weight:400">(Legs ${f.legs1}:${f.legs2})</span></p>
+${open ? '<p class="warn">Noch nicht alle Spiele beendet.</p>' : ''}
+<h2>Spiele</h2>
+<table><thead><tr><th class="num">#</th><th>Art</th><th>${esc(f.name1)}</th><th class="legs">Legs</th><th>${esc(f.name2)}</th></tr></thead><tbody>${games}</tbody></table>
+<h2>Spieltagskader</h2>
+<div class="squads"><div><h3>${esc(f.name1)}</h3>${squad(0)}</div><div><h3>${esc(f.name2)}</h3>${squad(1)}</div></div>
+<h2>Highlights</h2>
+${hlRows ? `<table><thead><tr><th>Art</th><th>Spieler</th><th>Mannschaft</th><th class="num">Anzahl</th><th>Werte</th></tr></thead><tbody>${hlRows}</tbody></table>` : '<p class="muted">Keine Highlights.</p>'}
+<p class="note">${esc(HL_NOTE)}</p>
+</body></html>`);
+  w.document.close();
+  // kurz warten, bis die Seite aufgebaut ist, dann Druckdialog („Als PDF speichern“)
+  setTimeout(() => { w.focus(); w.print(); }, 300);
 }
 
 /** Einzelnes Spiel (Übersicht/Ergebnisse). */
