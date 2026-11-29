@@ -203,10 +203,14 @@ async function statsTab(c, phase) {
 // ---------------- Bestleistungen ----------------
 async function recordsTab(c, sub) {
   const r = await pub(`/api/public/competitions/${c.id}/records`);
+  // 180 und 171–177 sind getrennte Kategorien (wie bei 3K, Nutzerwunsch)
+  r.max180 = (r.highscore || []).filter((e) => e.value === 180);
+  r.hs171 = (r.highscore || []).filter((e) => e.value < 180);
   const byPlayer = sub === 'spieler';
   const sections = [
     { key: 'shortgame', title: "Shortgame '9 – 18'", unit: 'Darts' },
-    { key: 'highscore', title: "Highscore '171 – 180'", unit: '' },
+    { key: 'max180', title: '180', unit: '' },
+    { key: 'hs171', title: "Highscore '171 – 177'", unit: '' },
     { key: 'highfinish', title: 'Highfinish ab 100', unit: '' },
     { key: 'bullfinish', title: 'Bullfinish', unit: '' },
   ];
