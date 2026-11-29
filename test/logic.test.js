@@ -1086,4 +1086,87 @@ test('Mannschaft: Spieltagskader (höchstens 8) begrenzt die Auswahl', () => {
   assert.deepStrictEqual(gs.slice(0, 4).map((g) => g[col]), k2.slice(0, 4), 'Einzel 1–4 = Spieler 1–4');
   assert.ok(gs.slice(4, 6).every((g) => g[col] === null && g.status === 'waiting'), 'Doppel bleiben offen');
   assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side, singles: k2.slice(0, 4), doubles: [[k2[0]], []] }), /beide Spieler/);
+  // Auswahl direkt in der Spieleliste: Seite für Seite, nur aus dem Kader
+  const g7 = gs[6];
+  const key = side === 0 ? 'a' : 'b';
+  const other = side === 0 ? 'b' : 'a';
+  let g = svc.setLineup(g7.id, { [key]: [k2[4]] });
+  assert.strictEqual(g.status, 'waiting', 'nur eine Seite gewählt');
+  assert.throws(() => svc.setLineup(g7.id, { [key]: [heim[9]] }), /Spieltagskader/);
+  g = svc.setLineup(g7.id, { [other]: [gast[0]] });
+  assert.strictEqual(g.status, 'pending', 'beide Seiten gewählt');
+  assert.strictEqual(g[side === 0 ? 'a1' : 'b1'], k2[4], 'erste Seite bleibt erhalten');
+  g = svc.setLineup(g7.id, { [key]: [] });
+  assert.strictEqual(g.status, 'waiting', 'Seite wieder geleert');
+});
+
+test('Mannschaft: Heim und Gast tauschen, Aufstellungen bleiben bei ihrer Mannschaft', () => {
+  const { svc, player } = setup();
+  const A = ['A1', 'A2', 'A3', 'A4', 'A5'].map(player);
+  const B = ['B1', 'B2', 'B3', 'B4', 'B5'].map(player);
+  const tA = svc.saveTeam({ name: 'A-Team', playerIds: A });
+  const tB = svc.saveTeam({ name: 'B-Team', playerIds: B });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: tA.id }, { team_id: tB.id }]);
+  let comp = svc.startCompetition(c.id);
+  const f = comp.fixtures[0];
+  const sideOf = (cc, teamId) => (cc.entrants.find((e) => e.id === cc.fixtures[0].entrant1_id).team_id === teamId ? 0 : 1);
+  const aSide = sideOf(comp, tA.id);
+  const lu = (ps) => ({ singles: ps.slice(0, 4), doubles: [[ps[0], ps[4]], [ps[1], ps[2]]] });
+  for (const half of [1, 2]) { svc.setHalfLineup(f.id, { half, side: aSide, ...lu(A) }); svc.setHalfLineup(f.id, { half, side: 1 - aSide, ...lu(B) }); }
+  svc.swapHomeAway(f.id);
+  comp = svc.getCompetition(c.id);
+  const f2 = comp.fixtures[0];
+  assert.strictEqual(sideOf(comp, tA.id), 1 - aSide, 'A-Team hat die Seite gewechselt');
+  assert.deepStrictEqual(f2.lineups[1][1 - aSide], lu(A), 'Aufstellung wandert mit');
+  // Heim = Seite 0; 2. Halbzeit: Heim 1 – Gast 4, Heim 2 – Gast 1 …
+  const [H, G] = aSide === 0 ? [B, A] : [A, B];   // nach dem Tausch
+  const pairs = f2.games.slice(6, 10).map((g) => [H.indexOf(g.a1) + 1, G.indexOf(g.b1) + 1]);
+  assert.deepStrictEqual(pairs, [[1, 4], [2, 1], [3, 2], [4, 3]]);
+  assert.deepStrictEqual(f2.games.slice(0, 4).map((g) => [H.indexOf(g.a1) + 1, G.indexOf(g.b1) + 1]), [[1, 1], [2, 2], [3, 3], [4, 4]]);
+  // nach Spielbeginn nicht mehr
+  svc.addVisit(f2.games[0].id, { score: 60 });
+  assert.throws(() => svc.swapHomeAway(f.id), /schon begonnen/);
+});
+
+test('Mannschaft (Liga): Board 1 und 2 im Wechsel, Schreiber = Gast bei ungeraden, Heim bei geraden Spielen', () => {
+  const { svc, player } = setup();
+  const b1 = svc.saveBoard({ name: 'Board 1', sort: 1 }).id;
+  const b2 = svc.saveBoard({ name: 'Board 2', sort: 2 }).id;
+  svc.saveBoard({ name: 'Board 3', sort: 3 });
+  const H = Array.from({ length: 4 }, (_, i) => player('H' + i));
+  const G = Array.from({ length: 4 }, (_, i) => player('G' + i));
+  const tH = svc.saveTeam({ name: 'Heimteam', playerIds: H });
+  const tG = svc.saveTeam({ name: 'Gastteam', playerIds: G });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: tH.id }, { team_id: tG.id }]);
+  let f = svc.startCompetition(c.id).fixtures[0];
+  const fx = () => svc.getCompetition(c.id).fixtures.find((x) => x.id === f.id);
+  // Einzel der 1. Halbzeit besetzen
+  const homeIsH = f.games[0].team1_id === tH.id;
+  for (let i = 0; i < 4; i++) svc.setLineup(f.games[i].id, { a: [homeIsH ? H[i] : G[i]], b: [homeIsH ? G[i] : H[i]] });
+  f = fx();
+  const home = f.games[0].team1_name, away = f.games[0].team2_name;
+  // Schreiber: ungerade Spiele der Gast, gerade der Heimverein – keine Person
+  assert.strictEqual(svc.getGame(f.games[0].id).marker_name, `${away} (Gast)`);
+  assert.strictEqual(svc.getGame(f.games[1].id).marker_name, `${home} (Heim)`);
+  assert.ok(f.games.every((g) => !g.marker_id), 'kein Spieler als Schreiber eingetragen');
+  assert.throws(() => svc.setMarker(f.games[0].id, H[0]), /Mannschaft:/);
+  // Boards: Spiel 1 → Board 1, Spiel 2 → Board 2, Board 3 bekommt nichts
+  let next = svc.liveNext();
+  const on = (b) => next.find((n) => n.board_id === b)?.game_id;
+  assert.strictEqual(on(b1), f.games[0].id);
+  assert.strictEqual(on(b2), f.games[1].id);
+  assert.strictEqual(next.length, 2, 'drittes Board bleibt frei');
+  // Spiel 1 läuft auf Board 1: Board 2 bleibt bei Spiel 2 (nimmt nicht Spiel 3)
+  svc.setBoard(f.games[0].id, b1);
+  svc.addVisit(f.games[0].id, { score: 60 });
+  next = svc.liveNext();
+  assert.strictEqual(on(b1), undefined);
+  assert.strictEqual(on(b2), f.games[1].id);
+  // Spiel 1 fertig, Spiel 2 noch nicht begonnen: Board 1 nimmt nicht Spiel 2, sondern Spiel 3
+  win(svc, f.games[0].id, 0);
+  next = svc.liveNext();
+  assert.strictEqual(on(b1), f.games[2].id);
+  assert.strictEqual(on(b2), f.games[1].id);
 });

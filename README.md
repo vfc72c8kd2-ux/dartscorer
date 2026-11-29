@@ -259,17 +259,19 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   am Tablet (beim Antippen) oder in der Verwaltung im **Spielbericht** eingetragen; die Spiele einer Begegnung
   können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine
   ungerade Anzahl Spiele pro Begegnung nötig.
+- **Boards im Wechsel:** Mannschaftsspiele laufen auf den **ersten beiden Boards** der Board-Liste: ungerade Spiele auf
+  Board 1, gerade auf Board 2. Jedes Board bekommt sein nächstes Spiel der Reihe nach (Board 1: Spiel 1, 3, 5 …); stecken
+  dessen Spieler noch im anderen Spiel, wartet das Board. Weitere Boards bleiben für Mannschaftsspiele frei.
+- **Heim und Gast:** Heim ist die zuerst genannte Mannschaft (beim Liga-Start ausgelost). Passt das nicht zum offiziellen
+  Spielplan, im Spielbericht **„Heim/Gast tauschen“** – geht nur, solange kein Spiel der Begegnung begonnen hat. Kader und
+  gewählte Spieler bleiben bei ihrer Mannschaft.
 - **Spieltagskader:** Im Spielbericht wählt jede Mannschaft zuerst **Spieler 1 bis 8** (je ein Auswahlfeld aus dem ganzen
   Kader, freie Felder erlaubt, keiner doppelt). **„In den Spielbericht übernehmen“** speichert den Kader und setzt Spieler 1–4
-  als Einzel 1–4 der 1. Halbzeit; die Doppel bleiben offen („Doppel offen“), bis sie ausgewählt werden. Danach zeigen alle Auswahlfelder (Halbzeit-Aufstellung, einzelne Spiele, Tablet) nur noch diese
-  Spieler. Wer schon gespielt hat, bleibt im Kader; wird jemand entfernt, werden seine offenen Spiele und die betroffene
+  als Einzel 1–4 der 1. Halbzeit (Spiele 1–4); alle anderen Spiele werden in der Spieleliste besetzt. Danach zeigen alle Auswahlfelder (Spieleliste, Tablet) nur noch diese Spieler. Wer schon gespielt hat, bleibt im Kader; wird jemand entfernt, werden seine offenen Spiele und die betroffene
   Halbzeit-Aufstellung wieder freigegeben.
-- **Aufstellung je Halbzeit** (wenn beide Halbzeiten gleich aufgebaut sind, z. B. Liga-Format `EEEEDDEEEEDD`): Im
-  Spielbericht trägt jede Mannschaft pro Halbzeit **Einzel-Position 1–4 und die Doppelpaare** ein; daraus werden die
-  6 Spiele der Halbzeit automatisch besetzt. 1. Halbzeit: Position 1 gegen 1, 2 gegen 2 …; 2. Halbzeit rückt die
-  Gastmannschaft eine Position weiter (Heim 1 – Gast 4, Heim 2 – Gast 1, Heim 3 – Gast 2, Heim 4 – Gast 3).
-  Die 2. Halbzeit ist mit der ersten vorausgefüllt. Begonnene Spiele bleiben, wie sie sind. Einzelne Spiele lassen sich
-  weiterhin über „Aufstellung“ von Hand umbesetzen.
+- **Spieler je Spiel:** In der Spieleliste des Spielberichts wählt man bei jedem offenen Spiel die Spieler direkt aus
+  (nur aus dem Spieltagskader; Doppel: zwei Felder). Gespeichert wird sofort, auch nur für eine Mannschaft. Am Handy
+  erscheint jedes Spiel als Karte. Begonnene Spiele zeigen nur noch die Namen.
 - **Ergebnis für 3K kopieren:** Im Spielbericht kopiert der Knopf alle Spiele mit Spielern und Legs plus Endstand als
   Text in die Zwischenablage, zum Übertragen in 3K.
 - **Highlights im Spielbericht** (wie bei 3K): **180** und **171er** (171–177) getrennt, Highfinish (ab 100), Shortleg
@@ -290,7 +292,7 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Gruppen + K.-o. | Wer in der Gruppenphase ausscheidet, muss **mindestens ein K.-o.-Spiel** schreiben – in der Reihenfolge, in der die Spieler mit ihrer Gruppe fertig wurden. Sie sind vor den K.-o.-Verlierern dran; reicht die erste K.-o.-Runde nicht für alle, geht die Pflicht in die nächste Runde über |
 | Trostrunde | wie K.-o. |
 | Liga (Einzel/Doppel) | Teilnehmer der Liga |
-| Mannschaft | Spieler aus den Kadern der beiden Mannschaften |
+| Mannschaft | **keine Person, sondern eine Mannschaft:** ungerade Spiele (1, 3, 5 …) schreibt die **Gastmannschaft**, gerade Spiele die **Heimmannschaft** (Liga-Regel). Angezeigt als „Schreiber: Dartfreunde Nord (Gast)“; von Hand ändern ist hier nicht möglich |
 
 - **Alle Boards werden genutzt:** Ist niemand frei (z. B. Jeder gegen jeden mit 6 Spielern auf 3 Boards – alle spielen
   gleichzeitig), läuft das Spiel ohne Schreiber; Tablet und Live-Ansicht zeigen dann **„Schreiber: selbst“**, und die

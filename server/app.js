@@ -104,6 +104,7 @@ function createApp(db) {
   app.put('/api/fixtures/:id/lineup', anyUser, wrap((req) => svc.setHalfLineup(id(req), req.body || {})));
   // Mannschaft: Spieltagskader (höchstens 8 Spieler je Mannschaft)
   app.put('/api/fixtures/:id/squad', anyUser, wrap((req) => svc.setSquad(id(req), req.body || {})));
+  app.post('/api/fixtures/:id/swap', admin, wrap((req) => svc.swapHomeAway(id(req))));
   app.get('/api/fixtures/:id/highlights', anyUser, wrap((req) => svc.fixtureHighlights(id(req))));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
   app.put('/api/games/:id/result', admin, wrap((req) => svc.setResult(id(req), req.body || {})));

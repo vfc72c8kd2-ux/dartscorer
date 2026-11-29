@@ -79,9 +79,18 @@ wie hier gearbeitet wird.
   Aufheben entfernt die Walkover-Wertungen (gesperrt, wenn Folgespiele begonnen haben).
 - Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
   in K.-o.-Runden ungerade Spielanzahl nötig. **Liga des Vereins: `EEEEDDEEEEDD`**, offiziell über 3K.
+- **Liga mit Mannschaften: Board 1/2 im Wechsel** (Nutzerwunsch, Liga spielt an 2 Boards): `boardNext` legt ungerade Spiele aufs
+  erste, gerade aufs zweite Board der Liste (`teamBoardOf`, `fitsBoard`), je Board strikt das nächste Spiel der Reihe nach (sonst wartet es).
+  **Schreiber = Mannschaft, keine Person:** ungerade Spiele Gast, gerade Heim (`enrichGame` → `marker_name` „Team (Gast)“,
+  `marker_side`; `assignMarker` setzt bei `mode='team'` keinen Spieler, `setMarker` verboten).
+- **Heim/Gast tauschen** (Nutzerwunsch; `swapHomeAway`, `POST /api/fixtures/:id/swap`, Admin): Heim = `entrant1` (Seite 0),
+  beim Start ausgelost. Tausch nur vor dem ersten Wurf der Begegnung; tauscht Entrants, a/b der Spiele und `fixture_lineups.side`
+  (zweistufig wegen Primärschlüssel), besetzt die 2. HZ neu (Weiterrücken hängt vom Gast ab).
 - **Spieltagskader** (Nutzerwunsch, Kader teils 20 Spieler): Auswahlfelder **Spieler 1–8** (Reihenfolge wird gespeichert), Knopf
   **„In den Spielbericht übernehmen“** = Kader speichern + Spieler 1–4 als Einzel 1–4 der 1. HZ, **Doppel leer** (Variante A; Halbzeit-
-  Aufstellung erlaubt leere Doppel, nicht halb besetzte). Je Mannschaft und Begegnung **höchstens 8** Spieler (`setSquad`,
+  Aufstellung erlaubt leere Doppel, nicht halb besetzte). **Spielbericht zeigt nur Kader + Spieleliste** (Nutzerwunsch „zu unübersichtlich“):
+  Halbzeit-Blöcke entfernt, Spieler je Spiel direkt in der Zeile wählen (`setLineup` auch nur für eine Seite, `{a}` oder `{b}`, `[]` = leeren),
+  am Handy jede Zeile als Karte (`.games-table`, `data-label`). Je Mannschaft und Begegnung **höchstens 8** Spieler (`setSquad`,
   `PUT /api/fixtures/:id/squad`, in `fixture_lineups` als `half = 0`); Halbzeit-Aufstellung, Einzelspiel-Aufstellung (`setLineup`)
   und Auswahl am Tablet (`lineupForm`, `game.squads`) nur aus dem Kader. Gespielte bleiben Pflicht; Entfernte → ihre offenen
   Spiele und die betroffene Halbzeit-Aufstellung werden freigegeben.

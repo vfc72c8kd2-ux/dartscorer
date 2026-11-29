@@ -149,13 +149,28 @@ function createService(db, emitter) {
     const out = new Map();
     // Belegt: Spieler aller Vorschläge (Schreiber nicht – die richten sich nach den Vorschlägen)
     const occupy = (g) => { players(g).forEach((p) => taken.add(p)); taken.add('g' + g.id); };
+    // Mannschaftsspiele (Liga): Board 1 und 2 im Wechsel – ungerade Spiele aufs erste, gerade aufs zweite Board.
+    // Je Board immer das nächste Spiel der Reihe nach (ist dessen Spieler noch beschäftigt, wartet das Board).
+    const teamBoards = boards.slice(0, 2);
+    const teamBoardOf = (g) => teamBoards[(g.game_no - 1) % teamBoards.length]?.id;
+    const teamNext = new Set();
+    {
+      const first = new Map();
+      for (const g of games) {
+        if (!g.is_team || g.board_id || g.status === 'live') continue;
+        const key = `${g.fixture_id}:${teamBoardOf(g)}`;
+        if (!first.has(key) || g.game_no < first.get(key).game_no) first.set(key, g);
+      }
+      for (const g of first.values()) teamNext.add(g.id);
+    }
+    const fitsBoard = (g, b) => !g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id);
     for (const b of boards) {
       const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
       if (queued) { out.set(b.id, queued); occupy(queued); }
     }
     for (const b of boards) {
       if (out.has(b.id) || games.some((g) => g.board_id === b.id && g.status === 'live')) continue;
-      const valid = free.filter((x) => !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
+      const valid = free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
       if (!valid.length) continue;
       const g = valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best));
       out.set(b.id, g);
@@ -664,6 +679,11 @@ function createService(db, emitter) {
     if (!g || !g.fixture_id || g.marker_locked || g.status === 'finished' || !g.a1 || !g.b1) return;
     const f = getFx(g.fixture_id);
     const c = getComp(f.competition_id);
+    // Mannschaften: Es schreibt eine Mannschaft, keine bestimmte Person (siehe enrichGame)
+    if (c.mode === 'team') {
+      if (g.marker_id) { q('UPDATE games SET marker_id=NULL WHERE id=?').run(gameId); events.emit('game', gameId); }
+      return;
+    }
     const own = new Set([g.a1, g.a2, g.b1, g.b2].filter(Boolean));
     // Wer zurückgezogen hat, ist nicht mehr da und schreibt auch nicht
     withdrawnPlayers(c.id).forEach((p) => own.add(p));
@@ -709,6 +729,7 @@ function createService(db, emitter) {
   /** Schreiber von Hand setzen (null = wieder automatisch). */
   function setMarker(id, playerId) {
     const g = getGame(id);
+    if (g.is_team) throw userError('Bei Mannschaften schreibt die Mannschaft: ungerade Spiele der Gast, gerade Spiele der Heimverein.');
     if (playerId) {
       const pid = Number(playerId);
       getPlayer(pid);
@@ -873,8 +894,14 @@ function createService(db, emitter) {
     const isTeam = g.competition_mode === 'team';
     const need = g.kind === 'double' ? 2 : 1;
     const lineupDone = sides[0].length === need && sides[1].length === need;
+    // Liga-Regel: ungerade Spiele schreibt die Gastmannschaft, gerade die Heimmannschaft
+    const markerSide = isTeam && g.game_no ? (g.game_no % 2 === 1 ? 1 : 0) : null;
+    const teamMarker = markerSide == null ? null
+      : `${[g.team1_name, g.team2_name][markerSide] || ''} (${markerSide === 1 ? 'Gast' : 'Heim'})`.trim();
     return {
       ...g,
+      marker_name: teamMarker ?? g.marker_name,
+      marker_side: markerSide,
       sides,
       names: sides.map((s, i) => (s.length ? s.map((p) => p.name).join(' / ') : isTeam ? [g.team1_name, g.team2_name][i] : 'offen')),
       is_team: isTeam,
@@ -998,10 +1025,11 @@ function createService(db, emitter) {
     if (!g.is_team) throw userError('Aufstellungen gibt es nur bei Mannschaftsspielen.');
     if (g.visits.length) throw userError('Das Spiel hat bereits begonnen.');
     const n = g.kind === 'double' ? 2 : 1;
-    const a = (data.a || []).map(Number).filter(Boolean);
-    const b = (data.b || []).map(Number).filter(Boolean);
-    if (a.length !== n || b.length !== n) throw userError(`Bitte ${n === 2 ? 'je zwei Spieler' : 'je einen Spieler'} pro Mannschaft wählen.`);
-    if (new Set([...a, ...b]).size !== 2 * n) throw userError('Ein Spieler kann nicht mehrfach im selben Spiel stehen.');
+    // Fehlt eine Seite in der Anfrage, bleibt sie, wie sie ist (Auswahl direkt in der Spieleliste, Seite für Seite)
+    const a = 'a' in data ? (data.a || []).map(Number).filter(Boolean) : [g.a1, g.a2].filter(Boolean);
+    const b = 'b' in data ? (data.b || []).map(Number).filter(Boolean) : [g.b1, g.b2].filter(Boolean);
+    if (![0, n].includes(a.length) || ![0, n].includes(b.length)) throw userError(`Bitte ${n === 2 ? 'je zwei Spieler' : 'je einen Spieler'} pro Mannschaft wählen.`);
+    if (new Set([...a, ...b]).size !== a.length + b.length) throw userError('Ein Spieler kann nicht mehrfach im selben Spiel stehen.');
     const roster = (teamId) => new Set(q('SELECT player_id FROM team_players WHERE team_id=?').all(teamId).map((r) => r.player_id));
     const ra = roster(g.team1_id);
     const rb = roster(g.team2_id);
@@ -1010,9 +1038,10 @@ function createService(db, emitter) {
     const [sqA, sqB] = [squadOf(g.fixture_id, 0), squadOf(g.fixture_id, 1)];
     if ((sqA && !a.every((p) => sqA.includes(p))) || (sqB && !b.every((p) => sqB.includes(p)))) throw userError('Ein Spieler steht nicht im Spieltagskader.');
     tx(db, () => {
-      q(`UPDATE games SET a1=?, a2=?, b1=?, b2=?, status='pending' WHERE id=?`).run(a[0], a[1] ?? null, b[0], b[1] ?? null, id);
+      q(`UPDATE games SET a1=?, a2=?, b1=?, b2=?, status=? WHERE id=?`).run(a[0] ?? null, a[1] ?? null, b[0] ?? null, b[1] ?? null, a.length && b.length ? 'pending' : 'waiting', id);
       if (g.marker_locked && [...a, ...b].includes(g.marker_id)) q('UPDATE games SET marker_locked=0 WHERE id=?').run(id);
-      assignMarker(id);
+      if (a.length && b.length) assignMarker(id);
+      replanBusyMarkers(0);
       syncFixture(g.fixture_id);
     });
     emitGame(id);
@@ -1111,6 +1140,35 @@ function createService(db, emitter) {
     });
     for (const g of games) emitGame(g.id);
     return { squad: squadOf(fxId, side), lineups: fixtureLineups(fxId) };
+  }
+
+  /**
+   * Heim und Gast einer Mannschaftsbegegnung tauschen (der offizielle Spielplan kann anders aussehen als der ausgeloste).
+   * Nur solange kein Spiel begonnen hat. Kader und Aufstellungen bleiben bei ihrer Mannschaft; die 2. Halbzeit wird
+   * neu besetzt, weil dort der Gast eine Position weiterrückt.
+   */
+  function swapHomeAway(fxId) {
+    const f = getFx(fxId);
+    if (!f) throw notFound('Begegnung');
+    const c = getComp(f.competition_id);
+    if (c.mode !== 'team') throw userError('Heim und Gast tauschen gibt es nur bei Mannschaften.');
+    if (f.entrant1_id == null || f.entrant2_id == null) throw userError('Die Mannschaften dieser Begegnung stehen noch nicht fest.');
+    const games = gamesOf(fxId);
+    if (games.some((g) => g.status === 'live' || g.status === 'finished')) throw userError('Die Begegnung hat schon begonnen – Heim und Gast lassen sich nicht mehr tauschen.');
+    tx(db, () => {
+      q('UPDATE fixtures SET entrant1_id=?, entrant2_id=?, src1=?, src2=? WHERE id=?').run(f.entrant2_id, f.entrant1_id, f.src2, f.src1, fxId);
+      for (const g of games) q('UPDATE games SET a1=?, a2=?, b1=?, b2=? WHERE id=?').run(g.b1, g.b2, g.a1, g.a2, g.id);
+      // Kader und Aufstellungen wandern mit ihrer Mannschaft auf die andere Seite
+      // in zwei Schritten, sonst kollidiert der Schlüssel (fixture_id, half, side) beim Umschreiben
+      q('UPDATE fixture_lineups SET side = side + 2 WHERE fixture_id=?').run(fxId);
+      q('UPDATE fixture_lineups SET side = 3 - side WHERE fixture_id=?').run(fxId);
+    });
+    // 2. Halbzeit neu besetzen (Weiterrücken hängt davon ab, wer Gast ist)
+    const l2 = fixtureLineups(fxId)[2] || {};
+    for (const side of [0, 1]) if (l2[side]) setHalfLineup(fxId, { half: 2, side, ...l2[side] });
+    for (const g of games) emitGame(g.id);
+    events.emit('competition', c.id);
+    return getCompetition(c.id).fixtures.find((x) => x.id === fxId);
   }
 
   function setHalfLineup(fxId, data = {}) {
@@ -1611,7 +1669,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, fixtureHighlights, deleteGame, tvSettings, saveTvSettings,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings,
   };
 }
 

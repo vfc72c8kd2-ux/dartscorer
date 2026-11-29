@@ -262,10 +262,13 @@ Gilt für **Android-Tablets mit Chrome**.
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
 **Ligaspieltag mit Mannschaften** (Format `EEEEDDEEEEDD`): Verwaltung → Liga → beim Spieltag **„Spielbericht / Aufstellung“**.
-Zuerst unter **Spieltagskader** je Mannschaft **Spieler 1 bis 8** auswählen und **„In den Spielbericht übernehmen“** tippen:
-Spieler 1–4 werden zu Einzel 1–4 der 1. Halbzeit. Dann unter **1. Halbzeit** noch die beiden Doppel auswählen und speichern. Die Tablets zeigen dann die
-Spiele mit den richtigen Spielern. Zur Halbzeit dasselbe unter **2. Halbzeit** (die Gastmannschaft rückt automatisch eine
-Position weiter). Am Ende **„Ergebnis für 3K kopieren“** und in 3K übertragen. Die **Highlights** (180er, 171er,
+Oben steht, wer **Heim** und wer **Gast** ist. Stimmt das nicht mit dem offiziellen Spielplan überein: **„Heim/Gast tauschen“**
+(nur bevor das erste Spiel begonnen hat). Danach unter **Spieltagskader** je Mannschaft **Spieler 1 bis 8** auswählen und **„In den Spielbericht übernehmen“** tippen:
+Spieler 1–4 werden zu Einzel 1–4. Alle weiteren Spiele (Doppel, 2. Halbzeit) besetzt ihr direkt in der **Spieleliste**
+darunter: bei jedem Spiel die Spieler auswählen, es wird sofort gespeichert. Die Tablets zeigen dann die Spiele mit den
+richtigen Spielern: **ungerade Spiele an Board 1, gerade an Board 2** (die ersten beiden Boards der Liste). Geschrieben wird
+nach Liga-Regel: ungerade Spiele schreibt die **Gastmannschaft**, gerade die **Heimmannschaft**; Tablet und Live zeigen das an.
+Am Ende **„Ergebnis für 3K kopieren“** und in 3K übertragen. Die **Highlights** (180er, 171er,
 Highfinishes ab 100, Shortlegs bis 18 Darts) stehen je Spieler zusammengezählt unten im Spielbericht und im kopierten Text.
 
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
