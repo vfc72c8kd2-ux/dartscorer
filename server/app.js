@@ -100,6 +100,11 @@ function createApp(db) {
   app.put('/api/games/:id/bullfinish', anyUser, wrap((req) => svc.setBullFinish(id(req), req.body)));
   app.put('/api/games/:id/marker', admin, wrap((req) => svc.setMarker(id(req), req.body.player_id)));
   app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
+  // Mannschaft: Aufstellung für eine Halbzeit (Einzel-Positionen + Doppel), besetzt die Spiele der Halbzeit
+  app.put('/api/fixtures/:id/lineup', anyUser, wrap((req) => svc.setHalfLineup(id(req), req.body || {})));
+  // Mannschaft: Spieltagskader (höchstens 8 Spieler je Mannschaft)
+  app.put('/api/fixtures/:id/squad', anyUser, wrap((req) => svc.setSquad(id(req), req.body || {})));
+  app.get('/api/fixtures/:id/highlights', anyUser, wrap((req) => svc.fixtureHighlights(id(req))));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
   app.put('/api/games/:id/result', admin, wrap((req) => svc.setResult(id(req), req.body || {})));
   app.delete('/api/games/:id/result', admin, wrap((req) => svc.clearResult(id(req))));

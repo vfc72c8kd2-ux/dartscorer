@@ -78,7 +78,19 @@ wie hier gearbeitet wird.
   (Tabelle hinten), 2 = danach (Tabelle bleibt, K.-o.-Plätze sind vergeben). Zurückgezogene schreiben nicht.
   Aufheben entfernt die Walkover-Wertungen (gesperrt, wenn Folgespiele begonnen haben).
 - Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
-  in K.-o.-Runden ungerade Spielanzahl nötig.
+  in K.-o.-Runden ungerade Spielanzahl nötig. **Liga des Vereins: `EEEEDDEEEEDD`**, offiziell über 3K.
+- **Spieltagskader** (Nutzerwunsch, Kader teils 20 Spieler): Auswahlfelder **Spieler 1–8** (Reihenfolge wird gespeichert), Knopf
+  **„In den Spielbericht übernehmen“** = Kader speichern + Spieler 1–4 als Einzel 1–4 der 1. HZ, **Doppel leer** (Variante A; Halbzeit-
+  Aufstellung erlaubt leere Doppel, nicht halb besetzte). Je Mannschaft und Begegnung **höchstens 8** Spieler (`setSquad`,
+  `PUT /api/fixtures/:id/squad`, in `fixture_lineups` als `half = 0`); Halbzeit-Aufstellung, Einzelspiel-Aufstellung (`setLineup`)
+  und Auswahl am Tablet (`lineupForm`, `game.squads`) nur aus dem Kader. Gespielte bleiben Pflicht; Entfernte → ihre offenen
+  Spiele und die betroffene Halbzeit-Aufstellung werden freigegeben.
+- **Aufstellung je Halbzeit** (Nutzerwunsch; `setHalfLineup`, `PUT /api/fixtures/:id/lineup`, Tabelle `fixture_lineups`,
+  nur wenn beide Halbzeiten gleich aufgebaut sind, `halfPlan`): je Mannschaft Einzel-Positionen + Doppelpaare; 1. HZ i gegen i,
+  2. HZ Gast rückt einen weiter (Heim 1 – Gast 4, Heim 2 – Gast 1 …). Doppel werden mit den Einzeln festgelegt. Jede Seite einzeln
+  speicherbar; begonnene Spiele unveränderbar. Spielbericht: „Ergebnis für 3K kopieren“ (Text in die Zwischenablage),
+  darunter **Highlights der Begegnung** (`fixtureHighlights` = `recordsOf` der Begegnung) für 3K: Kategorien **180 und 171er (171–177)
+  getrennt** (Nutzerwunsch), Highfinish ≥ 100, Shortleg ≤ 18, Bullfinish; je Spieler eine Zeile mit Anzahl (`highlightLines` in admin.js).
 
 **Ergebnis von Hand** (Admin, nur Wettbewerbsspiele; `setResult`/`clearResult`, `PUT/DELETE /api/games/:id/result`):
 Spalten `games.manual_legs1/2`; `computeState` übernimmt sie (finished, winner, legsWon, `state.manual`), Aufnahmen bleiben

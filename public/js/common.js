@@ -83,12 +83,17 @@ function statusBadge(status) {
 /** Formular für die Aufstellung eines Mannschaftsspiels (Verwaltung und Scorer). */
 function lineupForm(game, teams, onSaved, onCancel) {
   const n = game.kind === 'double' ? 2 : 1;
-  const roster = (tid) => (teams.find((t) => t.id === tid) || { players: [] }).players;
-  const sel = (tid, cur) => h('select', { required: true },
+  // Ist ein Spieltagskader festgelegt, stehen nur diese Spieler zur Auswahl (alphabetisch)
+  const roster = (tid, side) => {
+    const all = (teams.find((t) => t.id === tid) || { players: [] }).players;
+    const squad = game.squads?.[side];
+    return (squad ? all.filter((p) => squad.includes(p.id)) : all).slice().sort((x, y) => x.name.localeCompare(y.name, 'de'));
+  };
+  const sel = (tid, side, cur) => h('select', { required: true },
     h('option', { value: '' }, 'Spieler wählen…'),
-    roster(tid).map((p) => h('option', { value: p.id, selected: p.id === cur }, p.name)));
-  const a = Array.from({ length: n }, (_, i) => sel(game.team1_id, game.sides[0][i]?.id));
-  const b = Array.from({ length: n }, (_, i) => sel(game.team2_id, game.sides[1][i]?.id));
+    roster(tid, side).map((p) => h('option', { value: p.id, selected: p.id === cur }, p.name)));
+  const a = Array.from({ length: n }, (_, i) => sel(game.team1_id, 0, game.sides[0][i]?.id));
+  const b = Array.from({ length: n }, (_, i) => sel(game.team2_id, 1, game.sides[1][i]?.id));
   const form = h('form',
     h('h2', `Aufstellung für Spiel ${game.game_no} (${game.kind === 'double' ? 'Doppel' : 'Einzel'})`),
     h('div.fields',

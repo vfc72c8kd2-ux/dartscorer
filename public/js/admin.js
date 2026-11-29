@@ -792,13 +792,16 @@ function withdrawDialog(c) {
 
 /** Spielbericht einer Mannschaftsbegegnung: Spiele, Aufstellung, Boards. */
 async function fixtureDialog(fxId, compId) {
-  const [c, teams, boards] = await Promise.all([api('GET', `/api/competitions/${compId}`), api('GET', '/api/teams'), api('GET', '/api/boards')]);
+  const [c, teams, boards, hl] = await Promise.all([api('GET', `/api/competitions/${compId}`), api('GET', '/api/teams'), api('GET', '/api/boards'),
+    api('GET', `/api/fixtures/${fxId}/highlights`).catch(() => null)]);
   const f = c.fixtures.find((x) => x.id === fxId);
+  // Name einer Seite oder „offen“, solange diese Mannschaft das Spiel noch nicht besetzt hat
+  const sideName = (g, i) => (g.sides[i].length ? g.names[i] : h('span.muted', 'offen'));
   const rows = f.games.map((g) => h('tr',
     h('td.num', g.game_no), h('td', g.kind === 'double' ? 'Doppel' : 'Einzel'),
-    h('td', { class: g.winner_side === 0 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[0]),
+    h('td', { class: g.winner_side === 0 ? 'win' : '' }, sideName(g, 0)),
     h('td.num', { style: 'text-align:center;font-weight:800' }, g.status === 'live' || g.status === 'finished' ? `${g.legs1}:${g.legs2}` : '–'),
-    h('td', { class: g.winner_side === 1 ? 'win' : '' }, g.needs_lineup ? h('span.muted', 'offen') : g.names[1]),
+    h('td', { class: g.winner_side === 1 ? 'win' : '' }, sideName(g, 1)),
     h('td', statusBadge(g.status)),
     h('td', g.marker_name ? g.marker_name : h('span.muted', 'offen')),
     h('td', g.status === 'finished' ? (g.board_name || '') : boardSelect(g, boards)),
@@ -809,10 +812,170 @@ async function fixtureDialog(fxId, compId) {
   openDialog(h('div',
     h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`), h('button.small', { onclick: closeDialog }, 'Schließen')),
     h('p', h('strong', { style: 'font-size:1.4rem' }, `${f.score1} : ${f.score2}`), h('span.muted', `  Legs ${f.legs1}:${f.legs2}`)),
+    c.half_plan && f.games.length ? halfLineups(c, f, teams, () => fixtureDialog(fxId, compId)) : '',
+    h('div.row.spread', { style: 'margin-top:1rem' }, h('h3', { style: 'margin:0' }, 'Spiele'),
+      h('button.small', { type: 'button', onclick: () => copyReport(f, hl) }, 'Ergebnis für 3K kopieren')),
     h('div.table-wrap', h('table.report',
       h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Schreiber'), h('th', 'Board'), h('th'))),
       h('tbody', rows))),
+    hl ? highlightsBlock(f, hl) : '',
   ), true);
+}
+
+/** Highlights der Begegnung: je Kategorie eine Zeile pro Wert mit Spieler, Mannschaft und Spiel-Nr. */
+// Kategorien wie bei 3K: 180 und 171er (171–177) getrennt; je Spieler eine Zeile mit Anzahl
+const HL_NOTE = '171er = Aufnahmen von 171 bis 177, Highfinish ab 100, Shortleg bis 18 Darts.';
+function highlightLines(f, hl) {
+  const team = (side) => (side === 0 ? f.name1 : f.name2);
+  const hs = hl.highscore || [];
+  const kinds = [
+    ['180', hs.filter((e) => e.value === 180), false],
+    ['171er', hs.filter((e) => e.value < 180), true],
+    ['Highfinish', hl.highfinish || [], true],
+    ['Shortleg', hl.shortgame || [], true],
+    ['Bullfinish', hl.bullfinish || [], true],
+  ];
+  return kinds.map(([label, list, showValues]) => {
+    const byPlayer = new Map();
+    for (const e of list) {
+      const key = `${e.name}|${e.side}`;
+      if (!byPlayer.has(key)) byPlayer.set(key, { name: e.name, team: team(e.side), values: [] });
+      byPlayer.get(key).values.push(e.value);
+    }
+    const rows = [...byPlayer.values()].map((r) => {
+      // gleiche Werte zusammenfassen: „141, 100 (2×)“; Shortleg aufsteigend, sonst absteigend
+      const counts = new Map();
+      for (const v of r.values) counts.set(v, (counts.get(v) || 0) + 1);
+      const vals = [...counts.keys()].sort((a, b) => (label === 'Shortleg' ? a - b : b - a))
+        .map((v) => `${v}${label === 'Shortleg' ? ' Darts' : ''}${counts.get(v) > 1 ? ` (${counts.get(v)}×)` : ''}`).join(', ');
+      return { name: r.name, team: r.team, count: r.values.length, detail: showValues ? vals : '' };
+    }).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'de'));
+    return [label, rows];
+  });
+}
+function highlightsBlock(f, hl) {
+  const groups = highlightLines(f, hl);
+  const any = groups.some(([, rows]) => rows.length);
+  return h('div', { style: 'margin-top:1rem' },
+    h('h3', { style: 'margin:0 0 .4rem' }, 'Highlights'),
+    any ? h('div.table-wrap', h('table.report',
+      h('thead', h('tr', h('th', 'Art'), h('th', 'Spieler'), h('th.hl-team', 'Mannschaft'), h('th.r', 'Anzahl'), h('th', 'Werte'))),
+      h('tbody', groups.flatMap(([label, rows]) => rows.map((r) => h('tr',
+        h('td', label), h('td', h('strong', r.name), h('span.hl-team-sub', r.team)), h('td.hl-team', r.team),
+        h('td.r.num', h('strong', `${r.count}×`)), h('td.num', r.detail)))))))
+      : h('p.muted', { style: 'margin:0' }, 'Noch keine Highlights.'),
+    h('p.muted.small-note', HL_NOTE));
+}
+
+/**
+ * Aufstellung je Halbzeit: jede Mannschaft trägt Einzel-Positionen und Doppelpaare ein, daraus werden die Spiele besetzt.
+ * 1. Halbzeit Position gegen gleiche Position, 2. Halbzeit rückt die Gastmannschaft eine Position weiter.
+ */
+function halfLineups(c, f, teams, reload) {
+  const plan = c.half_plan;
+  const g0 = f.games[0];
+  const teamIds = [g0.team1_id, g0.team2_id];
+  const names = [f.name1, f.name2];
+  const fullRoster = (tid) => [...(teams.find((t) => t.id === tid) || { players: [] }).players].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  // Mit Spieltagskader nur dessen Spieler, sonst der ganze Kader der Mannschaft
+  const roster = (tid) => { const side = teamIds.indexOf(tid); const sq = f.squads?.[side]; return sq ? fullRoster(tid).filter((p) => sq.includes(p.id)) : fullRoster(tid); };
+  const select = (tid, cur, label) => h('select', { 'aria-label': label },
+    h('option', { value: '' }, 'Spieler wählen'),
+    roster(tid).map((p) => h('option', { value: p.id, selected: p.id === cur }, p.name)));
+  // Spieltagskader: Spieler 1–8 als Auswahlfelder aus dem ganzen Kader
+  const squadBlock = () => h('div.lineup-half',
+    h('h3', { style: 'margin:0' }, 'Spieltagskader'),
+    h('p.muted', { style: 'margin:0;font-size:.85rem' }, 'Wer spielt heute? Höchstens 8 Spieler je Mannschaft. Danach stehen in allen Auswahlfeldern nur noch diese Spieler. „In den Spielbericht übernehmen“ setzt Spieler 1 bis 4 als Einzel 1 bis 4 der 1. Halbzeit.'),
+    h('div.lineup-grid', [0, 1].map((side) => {
+      const saved = f.squads?.[side];
+      const slots = Array.from({ length: 8 }, (_, i) => h('select', { 'aria-label': `Spieler ${i + 1}` },
+        h('option', { value: '' }, i < 4 ? 'Spieler wählen' : 'frei lassen'),
+        fullRoster(teamIds[side]).map((p) => h('option', { value: p.id, selected: saved?.[i] === p.id }, p.name))));
+      // Schon gewählte Spieler in den anderen Feldern ausgrauen
+      const sync = () => {
+        const chosen = slots.map((x) => x.value);
+        slots.forEach((x, i) => [...x.options].forEach((o) => { o.disabled = !!o.value && chosen.some((v, k) => k !== i && v === o.value); }));
+      };
+      slots.forEach((x) => x.addEventListener('change', sync));
+      sync();
+      const players = () => slots.map((x) => x.value).filter(Boolean);
+      const saveSquad = () => api('PUT', `/api/fixtures/${f.id}/squad`, { side, players: players() });
+      const save = async () => {
+        try { await saveSquad(); toast(`Spieltagskader ${names[side]} gespeichert`, true); reload(); } catch (e) { toast(e.message); }
+      };
+      const takeOver = async () => {
+        const first4 = slots.slice(0, plan.singles).map((x) => x.value);
+        if (first4.some((v) => !v)) { toast(`Bitte Spieler 1 bis ${plan.singles} auswählen.`); return; }
+        try {
+          await saveSquad();
+          // vorhandene Doppel der 1. Halbzeit behalten, sonst leer lassen
+          const old = f.lineups?.[1]?.[side];
+          const keep = (old?.doubles || []).map((d) => (d.every((p) => first4.includes(String(p)) || players().includes(String(p))) ? d : []));
+          await api('PUT', `/api/fixtures/${f.id}/lineup`, { half: 1, side, singles: first4, doubles: keep });
+          toast(`${names[side]}: Spieler 1 bis ${plan.singles} als Einzel der 1. Halbzeit übernommen`, true);
+          reload();
+        } catch (e) { toast(e.message); }
+      };
+      return h('div.lineup-side',
+        h('div.row.spread', h('strong', names[side]), saved ? h('span.badge.finished', `${saved.length} gemeldet`) : h('span.badge.pending', 'offen')),
+        slots.map((sel, i) => h('label.lineup-row', h('span', `Spieler ${i + 1}`), sel)),
+        h('div.row', { style: 'gap:.5rem;flex-wrap:wrap' },
+          h('button.small', { type: 'button', onclick: save }, 'Kader speichern'),
+          h('button.small.primary', { type: 'button', onclick: takeOver }, 'In den Spielbericht übernehmen')));
+    })));
+  const block = (half) => {
+    const forms = [0, 1].map((side) => {
+      const saved = f.lineups?.[half]?.[side];
+      const pre = saved || f.lineups?.[1]?.[side] || null;   // 2. Halbzeit: vorausgefüllt mit der ersten
+      const singles = Array.from({ length: plan.singles }, (_, i) => select(teamIds[side], pre?.singles[i], `Einzel ${i + 1}`));
+      const doubles = Array.from({ length: plan.doubles }, (_, j) => [0, 1].map((k) => select(teamIds[side], pre?.doubles[j]?.[k], `Doppel ${j + 1}, Spieler ${k + 1}`)));
+      const save = async () => {
+        try {
+          await api('PUT', `/api/fixtures/${f.id}/lineup`, { half, side, singles: singles.map((x) => x.value), doubles: doubles.map((d) => d.map((x) => x.value)) });
+          toast(`Aufstellung ${names[side]}, ${half}. Halbzeit gespeichert`, true);
+          reload();
+        } catch (e) { toast(e.message); }
+      };
+      return h('div.lineup-side',
+        h('div.row.spread', h('strong', names[side]), !saved ? h('span.badge.pending', 'offen')
+          : saved.doubles.some((d) => d.length < 2) ? h('span.badge.pending', 'Doppel offen') : h('span.badge.finished', 'eingetragen')),
+        singles.map((sel, i) => h('label.lineup-row', h('span', `Einzel ${i + 1}`), sel)),
+        doubles.map((pair, j) => h('label.lineup-row', h('span', `Doppel ${j + 1}`), h('span.lineup-pair', pair[0], pair[1]))),
+        h('button.small.primary', { type: 'button', onclick: save }, saved ? 'Aufstellung ändern' : 'Aufstellung speichern'));
+    });
+    return h('div.lineup-half',
+      h('h3', { style: 'margin:0' }, `${half}. Halbzeit`),
+      h('p.muted', { style: 'margin:0;font-size:.85rem' }, half === 1
+        ? 'Einzel: Position 1 gegen 1, 2 gegen 2 …'
+        : `Einzel: Die Gastmannschaft rückt eine Position weiter (Heim 1 gegen Gast ${plan.singles}, Heim 2 gegen Gast 1 …).`),
+      h('div.lineup-grid', forms));
+  };
+  return h('div.lineup-wrap', h('h3', { style: 'margin:0' }, 'Aufstellung'), squadBlock(), block(1), block(2));
+}
+
+/** Spielbericht als Text, um ihn bei 3K zu übertragen (Zwischenablage, sonst Text zum Markieren). */
+async function copyReport(f, hl) {
+  const lines = [`${f.name1} – ${f.name2}`, ''];
+  for (const g of f.games) {
+    const played = g.status === 'live' || g.status === 'finished';
+    const n = (i) => (g.sides[i].length ? g.names[i] : 'offen');
+    lines.push(`${g.game_no}. ${g.kind === 'double' ? 'Doppel' : 'Einzel'}: ${n(0)} – ${n(1)}  ${played ? `${g.legs1}:${g.legs2}` : '–'}`);
+  }
+  lines.push('', `Endstand: ${f.score1}:${f.score2} (Legs ${f.legs1}:${f.legs2})`);
+  if (hl) {
+    const groups = highlightLines(f, hl).filter(([, rows]) => rows.length);
+    lines.push('', `Highlights (${HL_NOTE.replace(/\.$/, '')}):`);
+    if (!groups.length) lines.push('keine');
+    for (const [label, rows] of groups) {
+      lines.push(`${label}:`);
+      for (const r of rows) lines.push(`  ${r.name} (${r.team}): ${r.count}×${r.detail ? ` (${r.detail})` : ''}`);
+    }
+  }
+  const text = lines.join('\n');
+  try { await navigator.clipboard.writeText(text); toast('Spielbericht kopiert', true); } catch {
+    openDialog(h('div.stack', h('h2', { style: 'margin:0' }, 'Spielbericht'), h('textarea', { rows: 16, style: 'width:100%;font-family:var(--font-outlier)' }, text),
+      h('div.row', { style: 'justify-content:flex-end' }, h('button', { type: 'button', onclick: closeDialog }, 'Schließen'))), true);
+  }
 }
 
 /** Einzelnes Spiel (Übersicht/Ergebnisse). */

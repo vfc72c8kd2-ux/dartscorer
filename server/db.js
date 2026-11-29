@@ -195,6 +195,14 @@ function openDb(file) {
   if (!gameCols.includes('manual_legs1')) db.exec('ALTER TABLE games ADD COLUMN manual_legs1 INTEGER');
   if (!gameCols.includes('manual_legs2')) db.exec('ALTER TABLE games ADD COLUMN manual_legs2 INTEGER');
   if (!gameCols.includes('marker_locked')) db.exec('ALTER TABLE games ADD COLUMN marker_locked INTEGER NOT NULL DEFAULT 0');
+  // Mannschaftsbegegnung: Aufstellung je Halbzeit (Positionen der Einzel + Doppelpaare) als JSON
+  db.exec(`CREATE TABLE IF NOT EXISTS fixture_lineups (
+    fixture_id INTEGER NOT NULL REFERENCES fixtures(id) ON DELETE CASCADE,
+    half       INTEGER NOT NULL,
+    side       INTEGER NOT NULL,
+    data       TEXT NOT NULL,
+    PRIMARY KEY (fixture_id, half, side)
+  )`);
   // Spieler zieht zurück: 1 = in der Tabelle hinten, 2 = erst nach der Gruppenphase (Tabelle bleibt)
   const entCols = db.prepare('PRAGMA table_info(entrants)').all().map((c) => c.name);
   if (!entCols.includes('withdrawn')) db.exec('ALTER TABLE entrants ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0');

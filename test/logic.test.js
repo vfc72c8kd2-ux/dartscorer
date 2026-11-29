@@ -992,3 +992,98 @@ test('Jeder gegen jeden, 6 Spieler auf 3 Boards: alle spielen gleichzeitig, Spie
   assert.strictEqual(played, 15);
   assert.strictEqual(svc.getCompetition(c.id).status, 'finished');
 });
+
+test('Mannschaft: Aufstellung je Halbzeit, 2. Halbzeit rückt der Gast eine Position weiter', () => {
+  const { svc, player } = setup();
+  const heim = ['H1', 'H2', 'H3', 'H4', 'H5'].map(player);
+  const gast = ['G1', 'G2', 'G3', 'G4', 'G5'].map(player);
+  const t1 = svc.saveTeam({ name: 'Heim', playerIds: heim });
+  const t2 = svc.saveTeam({ name: 'Gast', playerIds: gast });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: t1.id }, { team_id: t2.id }]);
+  let comp = svc.startCompetition(c.id);
+  assert.deepStrictEqual(comp.half_plan, { size: 6, singles: 4, doubles: 2, pattern: 'EEEEDD' });
+  const f = comp.fixtures[0];
+  const heimSide = comp.entrants.find((e) => e.id === f.entrant1_id).team_id === t1.id ? 0 : 1;
+  const [H, G] = heimSide === 0 ? [heim, gast] : [gast, heim];   // H = Spieler der Seite 0, G = Seite 1
+  const lineup = (ps) => ({ singles: ps.slice(0, 4), doubles: [[ps[0], ps[4]], [ps[1], ps[2]]] });
+  // Nur eine Seite eingetragen: Spiele noch nicht spielbereit
+  let r = svc.setHalfLineup(f.id, { half: 1, side: 0, ...lineup(H) });
+  assert.ok(r.games.slice(0, 6).every((g) => g.status === 'waiting'));
+  r = svc.setHalfLineup(f.id, { half: 1, side: 1, ...lineup(G) });
+  const g1 = r.games;
+  for (let i = 0; i < 4; i++) assert.deepStrictEqual([g1[i].a1, g1[i].b1], [H[i], G[i]], `Einzel ${i + 1}: Position ${i + 1} gegen ${i + 1}`);
+  assert.deepStrictEqual([g1[4].a1, g1[4].a2, g1[4].b1, g1[4].b2], [H[0], H[4], G[0], G[4]], 'Doppel 1');
+  assert.deepStrictEqual([g1[5].a1, g1[5].a2, g1[5].b1, g1[5].b2], [H[1], H[2], G[1], G[2]], 'Doppel 2');
+  assert.ok(g1.slice(0, 6).every((g) => g.status === 'pending'));
+  assert.ok(g1.slice(6).every((g) => g.status === 'waiting'), '2. Halbzeit noch offen');
+  // 2. Halbzeit: Heim 1 – Gast 4, Heim 2 – Gast 1, Heim 3 – Gast 2, Heim 4 – Gast 3
+  svc.setHalfLineup(f.id, { half: 2, side: 0, ...lineup(H) });
+  r = svc.setHalfLineup(f.id, { half: 2, side: 1, ...lineup(G) });
+  const pairs = r.games.slice(6, 10).map((g) => [H.indexOf(g.a1) + 1, G.indexOf(g.b1) + 1]);
+  assert.deepStrictEqual(pairs, [[1, 4], [2, 1], [3, 2], [4, 3]]);
+  // Prüfungen
+  assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side: 0, singles: [H[0], H[0], H[2], H[3]], doubles: lineup(H).doubles }), /nur ein Einzel/);
+  assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side: 0, singles: [G[0], H[1], H[2], H[3]], doubles: lineup(H).doubles }), /gehört nicht/);
+  // Begonnenes Spiel lässt sich nicht mehr umstellen, unverändert neu speichern geht
+  svc.addVisit(g1[0].id, { score: 60 });
+  assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side: 0, singles: [H[4], H[1], H[2], H[3]], doubles: lineup(H).doubles }), /bereits begonnen/);
+  svc.setHalfLineup(f.id, { half: 1, side: 0, ...lineup(H) });
+  assert.deepStrictEqual(svc.getCompetition(c.id).fixtures[0].lineups[1][0], lineup(H));
+});
+
+test('Spielbericht: Highlights einer Begegnung (Highscore, Highfinish, Shortleg)', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B'].map(player);
+  const c = svc.saveCompetition({ name: 'K', format: 'ko', start_score: 501, legs_to_win: 1, ko_legs_to_win: 1 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const f = svc.startCompetition(c.id).fixtures[0];
+  const g = f.games[0];
+  for (const s of [180, 26, 180, 45, 141]) svc.addVisit(g.id, { score: s, darts: 3 });
+  const hl = svc.fixtureHighlights(f.id);
+  const thrower = svc.getGame(g.id).sides[0][0].name;
+  assert.deepStrictEqual(hl.highscore.map((e) => [e.name, e.value, e.game_no, e.side]), [[thrower, 180, 1, 0], [thrower, 180, 1, 0]]);
+  assert.deepStrictEqual(hl.highfinish.map((e) => [e.value, e.side]), [[141, 0]]);
+  assert.deepStrictEqual(hl.shortgame.map((e) => [e.value, e.game_no]), [[9, 1]]);
+  assert.strictEqual(hl.bullfinish.length, 0);
+});
+
+test('Mannschaft: Spieltagskader (höchstens 8) begrenzt die Auswahl', () => {
+  const { svc, player } = setup();
+  const heim = Array.from({ length: 10 }, (_, i) => player('H' + i));
+  const gast = Array.from({ length: 5 }, (_, i) => player('G' + i));
+  const t1 = svc.saveTeam({ name: 'Heim', playerIds: heim });
+  const t2 = svc.saveTeam({ name: 'Gast', playerIds: gast });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: t1.id }, { team_id: t2.id }]);
+  const comp = svc.startCompetition(c.id);
+  const f = comp.fixtures[0];
+  const side = comp.entrants.find((e) => e.id === f.entrant1_id).team_id === t1.id ? 0 : 1;
+  // höchstens 8
+  assert.throws(() => svc.setSquad(f.id, { side, players: heim.slice(0, 9) }), /höchstens 8/);
+  const kader = heim.slice(0, 6);
+  svc.setSquad(f.id, { side, players: kader });
+  assert.deepStrictEqual(svc.getCompetition(c.id).fixtures[0].squads[side], kader);
+  assert.deepStrictEqual(svc.getGame(f.games[0].id).squads[side], kader, 'Spiel kennt den Kader (Tablet-Auswahl)');
+  // Aufstellung nur aus dem Kader
+  const outsider = heim[8];
+  const lu = (ps) => ({ singles: ps.slice(0, 4), doubles: [[ps[0], ps[4]], [ps[1], ps[5]]] });
+  assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side, ...lu([outsider, ...kader.slice(1)]) }), /Spieltagskader/);
+  svc.setHalfLineup(f.id, { half: 1, side, ...lu(kader) });
+  // Kader verkleinert: Halbzeit-Aufstellung mit dem Entfernten fällt weg, seine Spiele sind wieder offen
+  svc.setSquad(f.id, { side, players: kader.slice(1) });
+  const after = svc.getCompetition(c.id).fixtures[0];
+  assert.ok(!after.lineups[1]?.[side], 'Halbzeit-Aufstellung muss neu eingetragen werden');
+  const col = side === 0 ? 'a1' : 'b1';
+  assert.strictEqual(svc.getGame(f.games[0].id)[col], null, 'Spiel 1 wieder offen');
+  assert.strictEqual(svc.getGame(f.games[1].id)[col], kader[1], 'andere Spiele bleiben besetzt');
+  // doppelt im Kader → Fehler
+  assert.throws(() => svc.setSquad(f.id, { side, players: [kader[1], kader[1]] }), /doppelt/);
+  // „In den Spielbericht übernehmen“: Einzel aus Spieler 1–4, Doppel leer
+  const k2 = kader.slice(1);
+  svc.setHalfLineup(f.id, { half: 1, side, singles: k2.slice(0, 4), doubles: [] });
+  const gs = svc.getCompetition(c.id).fixtures[0].games;
+  assert.deepStrictEqual(gs.slice(0, 4).map((g) => g[col]), k2.slice(0, 4), 'Einzel 1–4 = Spieler 1–4');
+  assert.ok(gs.slice(4, 6).every((g) => g[col] === null && g.status === 'waiting'), 'Doppel bleiben offen');
+  assert.throws(() => svc.setHalfLineup(f.id, { half: 1, side, singles: k2.slice(0, 4), doubles: [[k2[0]], []] }), /beide Spieler/);
+});

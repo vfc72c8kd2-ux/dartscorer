@@ -259,6 +259,23 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   am Tablet (beim Antippen) oder in der Verwaltung im **Spielbericht** eingetragen; die Spiele einer Begegnung
   können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine
   ungerade Anzahl Spiele pro Begegnung nötig.
+- **Spieltagskader:** Im Spielbericht wählt jede Mannschaft zuerst **Spieler 1 bis 8** (je ein Auswahlfeld aus dem ganzen
+  Kader, freie Felder erlaubt, keiner doppelt). **„In den Spielbericht übernehmen“** speichert den Kader und setzt Spieler 1–4
+  als Einzel 1–4 der 1. Halbzeit; die Doppel bleiben offen („Doppel offen“), bis sie ausgewählt werden. Danach zeigen alle Auswahlfelder (Halbzeit-Aufstellung, einzelne Spiele, Tablet) nur noch diese
+  Spieler. Wer schon gespielt hat, bleibt im Kader; wird jemand entfernt, werden seine offenen Spiele und die betroffene
+  Halbzeit-Aufstellung wieder freigegeben.
+- **Aufstellung je Halbzeit** (wenn beide Halbzeiten gleich aufgebaut sind, z. B. Liga-Format `EEEEDDEEEEDD`): Im
+  Spielbericht trägt jede Mannschaft pro Halbzeit **Einzel-Position 1–4 und die Doppelpaare** ein; daraus werden die
+  6 Spiele der Halbzeit automatisch besetzt. 1. Halbzeit: Position 1 gegen 1, 2 gegen 2 …; 2. Halbzeit rückt die
+  Gastmannschaft eine Position weiter (Heim 1 – Gast 4, Heim 2 – Gast 1, Heim 3 – Gast 2, Heim 4 – Gast 3).
+  Die 2. Halbzeit ist mit der ersten vorausgefüllt. Begonnene Spiele bleiben, wie sie sind. Einzelne Spiele lassen sich
+  weiterhin über „Aufstellung“ von Hand umbesetzen.
+- **Ergebnis für 3K kopieren:** Im Spielbericht kopiert der Knopf alle Spiele mit Spielern und Legs plus Endstand als
+  Text in die Zwischenablage, zum Übertragen in 3K.
+- **Highlights im Spielbericht** (wie bei 3K): **180** und **171er** (171–177) getrennt, Highfinish (ab 100), Shortleg
+  (bis 18 Darts) und Bullfinish – **je Spieler zusammengezählt** („Anna Becker 3×“, bei 171er/Highfinish/Shortleg mit den
+  Werten) und mit Mannschaft (im Doppel zählt, wer geworfen hat). Sie stehen unter den Spielen und
+  sind im kopierten Text für 3K enthalten (`GET /api/fixtures/:id/highlights`).
 
 ## Schreiber
 

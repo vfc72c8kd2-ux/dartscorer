@@ -254,8 +254,10 @@ function createService(db, emitter) {
       placeholder1: byeRank.has(f.id) && f.src2 === 'BYE' ? byeRank.get(f.id) : otherWinner(f, f.src1) ? 'Weiterer Gruppensieger' : placeholder(f.src1, byId),
       placeholder2: byeRank.has(f.id) && f.src1 === 'BYE' ? byeRank.get(f.id) : otherWinner(f, f.src2) ? 'Weiterer Gruppensieger' : placeholder(f.src2, byId),
       games: games.filter((g) => g.fixture_id === f.id),
+      lineups: c.mode === 'team' ? fixtureLineups(f.id) : undefined,
+      squads: c.mode === 'team' ? [squadOf(f.id, 0), squadOf(f.id, 1)] : undefined,
     }));
-    const result = { ...c, group_legs: parseGroupLegs(c.group_legs), entrants, fixtures, rounds: roundsByStage(id) };
+    const result = { ...c, group_legs: parseGroupLegs(c.group_legs), entrants, fixtures, rounds: roundsByStage(id), half_plan: c.mode === 'team' ? halfPlan(c.game_schema) : null };
     if (c.format === 'roundrobin') result.standings = S.standings(entrants, fixtures.filter((f) => f.stage === 'league'));
     if (c.format === 'groups_ko') result.groups = groupTables(c, entrants, fixtures);
     return result;
@@ -876,6 +878,8 @@ function createService(db, emitter) {
       sides,
       names: sides.map((s, i) => (s.length ? s.map((p) => p.name).join(' / ') : isTeam ? [g.team1_name, g.team2_name][i] : 'offen')),
       is_team: isTeam,
+      // Spieltagskader je Seite (Spieler-IDs) oder null, wenn keiner festgelegt ist
+      squads: isTeam && g.fixture_id ? [squadOf(g.fixture_id, 0), squadOf(g.fixture_id, 1)] : undefined,
       needs_lineup: isTeam && !lineupDone,
       label: stageLabel(g),
     };
@@ -1003,6 +1007,8 @@ function createService(db, emitter) {
     const rb = roster(g.team2_id);
     if (!a.every((p) => ra.has(p))) throw userError(`Spieler gehört nicht zu ${g.team1_name}.`);
     if (!b.every((p) => rb.has(p))) throw userError(`Spieler gehört nicht zu ${g.team2_name}.`);
+    const [sqA, sqB] = [squadOf(g.fixture_id, 0), squadOf(g.fixture_id, 1)];
+    if ((sqA && !a.every((p) => sqA.includes(p))) || (sqB && !b.every((p) => sqB.includes(p)))) throw userError('Ein Spieler steht nicht im Spieltagskader.');
     tx(db, () => {
       q(`UPDATE games SET a1=?, a2=?, b1=?, b2=?, status='pending' WHERE id=?`).run(a[0], a[1] ?? null, b[0], b[1] ?? null, id);
       if (g.marker_locked && [...a, ...b].includes(g.marker_id)) q('UPDATE games SET marker_locked=0 WHERE id=?').run(id);
@@ -1011,6 +1017,170 @@ function createService(db, emitter) {
     });
     emitGame(id);
     return getGame(id);
+  }
+
+  // =====================================================================
+  // Aufstellung je Halbzeit (Mannschaft, z. B. Liga-Format EEEEDDEEEEDD)
+  //   1. Halbzeit: Heim Position i gegen Gast Position i, Doppel 1 gegen Doppel 1 …
+  //   2. Halbzeit: die Gastmannschaft rückt eine Position weiter: Heim 1 – Gast 4, Heim 2 – Gast 1 …
+  //   Jede Mannschaft trägt ihre Aufstellung für sich ein; die Spiele der Halbzeit werden daraus besetzt.
+  // =====================================================================
+  /** Aufbau einer Halbzeit, wenn beide Halbzeiten gleich aufgebaut sind (sonst null). */
+  function halfPlan(schema) {
+    const s = String(schema || '');
+    if (!s || s.length % 2) return null;
+    const half = s.slice(0, s.length / 2);
+    if (half !== s.slice(s.length / 2)) return null;
+    return { size: half.length, singles: [...half].filter((t) => t === 'E').length, doubles: [...half].filter((t) => t === 'D').length, pattern: half };
+  }
+
+  function fixtureLineups(fxId) {
+    const out = {};
+    for (const r of q('SELECT half, side, data FROM fixture_lineups WHERE fixture_id=? AND half>0').all(fxId)) {
+      (out[r.half] ||= {})[r.side] = JSON.parse(r.data);
+    }
+    return out;
+  }
+
+  /** Spieler eines Spiels der Halbzeit für eine Seite: k = Nummer des Einzels bzw. Doppels in der Halbzeit. */
+  function lineupPlayers(lineup, kind, k, half, side, plan) {
+    if (kind === 'double') return lineup.doubles[k];
+    // 2. Halbzeit: Gast rückt einen weiter (Heim 1 gegen Gast 4, Heim 2 gegen Gast 1 …)
+    const pos = half === 2 && side === 1 ? (k - 1 + plan.singles) % plan.singles : k;
+    return [lineup.singles[pos]];
+  }
+
+  // Spieltagskader: höchstens 8 Spieler je Mannschaft und Begegnung (in fixture_lineups als half = 0)
+  const SQUAD_MAX = 8;
+  function squadOf(fxId, side) {
+    const r = q('SELECT data FROM fixture_lineups WHERE fixture_id=? AND half=0 AND side=?').get(fxId, side);
+    return r ? JSON.parse(r.data).players : null;
+  }
+
+  function teamOfSide(f, side) {
+    const eid = side === 0 ? f.entrant1_id : f.entrant2_id;
+    const teamId = eid ? q('SELECT team_id FROM entrants WHERE id=?').get(eid)?.team_id : null;
+    if (!teamId) throw userError('Die Mannschaften dieser Begegnung stehen noch nicht fest.');
+    return { id: teamId, name: q('SELECT name FROM teams WHERE id=?').get(teamId).name };
+  }
+
+  function setSquad(fxId, data = {}) {
+    const f = getFx(fxId);
+    if (!f) throw notFound('Begegnung');
+    const c = getComp(f.competition_id);
+    if (c.mode !== 'team') throw userError('Einen Spieltagskader gibt es nur bei Mannschaften.');
+    const side = Number(data.side);
+    if (![0, 1].includes(side)) throw userError('Ungültige Mannschaft.');
+    const team = teamOfSide(f, side);
+    const players = (data.players || []).map(Number).filter(Boolean);
+    if (!players.length) throw userError('Bitte mindestens einen Spieler für den Spieltag auswählen.');
+    if (new Set(players).size !== players.length) throw userError('Ein Spieler steht doppelt im Spieltagskader.');
+    if (players.length > SQUAD_MAX) throw userError(`Für einen Spieltag können höchstens ${SQUAD_MAX} Spieler gemeldet werden.`);
+    const roster = new Set(q('SELECT player_id FROM team_players WHERE team_id=?').all(team.id).map((r) => r.player_id));
+    if (!players.every((p) => roster.has(p))) throw userError(`Ein Spieler gehört nicht zur Mannschaft ${team.name}.`);
+    // Wer schon in einem Spiel steht, das begonnen hat, muss im Kader bleiben
+    const games = gamesOf(fxId);
+    const used = new Set(games.filter((g) => g.status === 'live' || g.status === 'finished')
+      .flatMap((g) => (side === 0 ? [g.a1, g.a2] : [g.b1, g.b2])).filter(Boolean));
+    const missing = [...used].filter((p) => !players.includes(p));
+    if (missing.length) {
+      const n = q('SELECT name FROM players WHERE id=?').get(missing[0]).name;
+      throw userError(`${n} hat an diesem Spieltag schon gespielt und muss im Kader bleiben.`);
+    }
+    tx(db, () => {
+      q(`INSERT INTO fixture_lineups (fixture_id, half, side, data) VALUES (?,0,?,?)
+         ON CONFLICT(fixture_id, half, side) DO UPDATE SET data=excluded.data`).run(fxId, side, JSON.stringify({ players }));
+      // Halbzeit-Aufstellungen und offene Spiele mit Spielern, die nicht mehr im Kader sind, wieder freigeben
+      for (const half of [1, 2]) {
+        const r = q('SELECT data FROM fixture_lineups WHERE fixture_id=? AND half=? AND side=?').get(fxId, half, side);
+        if (!r) continue;
+        const l = JSON.parse(r.data);
+        if (![...l.singles, ...l.doubles.flat()].every((p) => players.includes(p))) {
+          q('DELETE FROM fixture_lineups WHERE fixture_id=? AND half=? AND side=?').run(fxId, half, side);
+        }
+      }
+      for (const g of games) {
+        if (g.status === 'live' || g.status === 'finished') continue;
+        const cur = (side === 0 ? [g.a1, g.a2] : [g.b1, g.b2]).filter(Boolean);
+        if (cur.length && !cur.every((p) => players.includes(p))) {
+          q(`UPDATE games SET ${side === 0 ? 'a1=NULL, a2=NULL' : 'b1=NULL, b2=NULL'}, status='waiting' WHERE id=?`).run(g.id);
+        }
+      }
+      syncFixture(fxId);
+      replanBusyMarkers(0);
+    });
+    for (const g of games) emitGame(g.id);
+    return { squad: squadOf(fxId, side), lineups: fixtureLineups(fxId) };
+  }
+
+  function setHalfLineup(fxId, data = {}) {
+    const f = getFx(fxId);
+    if (!f) throw notFound('Begegnung');
+    const c = getComp(f.competition_id);
+    if (c.mode !== 'team') throw userError('Aufstellungen je Halbzeit gibt es nur bei Mannschaften.');
+    const plan = halfPlan(c.game_schema);
+    if (!plan) throw userError('Aufstellung je Halbzeit geht nur, wenn beide Halbzeiten gleich aufgebaut sind (z. B. EEEEDDEEEEDD).');
+    const half = Number(data.half);
+    const side = Number(data.side);
+    if (![1, 2].includes(half) || ![0, 1].includes(side)) throw userError('Ungültige Halbzeit oder Mannschaft.');
+    const teamId = side === 0 ? q('SELECT team_id FROM entrants WHERE id=?').get(f.entrant1_id)?.team_id
+      : q('SELECT team_id FROM entrants WHERE id=?').get(f.entrant2_id)?.team_id;
+    if (!teamId) throw userError('Die Mannschaften dieser Begegnung stehen noch nicht fest.');
+    const team = q('SELECT name FROM teams WHERE id=?').get(teamId);
+    const roster = new Set(q('SELECT player_id FROM team_players WHERE team_id=?').all(teamId).map((r) => r.player_id));
+    const singles = (data.singles || []).map(Number);
+    const doubles = (data.doubles || []).map((d) => (d || []).map(Number));
+    if (singles.length !== plan.singles || singles.some((p) => !p)) throw userError(`Bitte alle ${plan.singles} Einzel-Positionen besetzen.`);
+    if (new Set(singles).size !== singles.length) throw userError('Ein Spieler kann in einer Halbzeit nur ein Einzel spielen.');
+    // Doppel dürfen noch leer sein (z. B. nach „In den Spielbericht übernehmen“), aber nicht halb besetzt
+    while (doubles.length < plan.doubles) doubles.push([]);
+    for (let j = 0; j < doubles.length; j++) {
+      const d = doubles[j].filter(Boolean);
+      if (d.length === 1) throw userError(`Doppel ${j + 1}: Bitte beide Spieler wählen oder beide leer lassen.`);
+      doubles[j] = d;
+    }
+    if (doubles.length !== plan.doubles) throw userError(`Es gibt nur ${plan.doubles} Doppel pro Halbzeit.`);
+    if (doubles.some((d) => d.length === 2 && d[0] === d[1])) throw userError('Ein Doppel braucht zwei verschiedene Spieler.');
+    const inDoubles = doubles.flat();
+    if (new Set(inDoubles).size !== inDoubles.length) throw userError('Ein Spieler kann in einer Halbzeit nur ein Doppel spielen.');
+    if (![...singles, ...inDoubles].every((p) => roster.has(p))) throw userError(`Ein Spieler gehört nicht zur Mannschaft ${team.name}.`);
+    const squad = squadOf(fxId, side);
+    if (squad && ![...singles, ...inDoubles].every((p) => squad.includes(p))) throw userError(`Ein Spieler steht nicht im Spieltagskader von ${team.name}.`);
+    const lineup = { singles, doubles };
+    // Spiele dieser Halbzeit in Reihenfolge; Nummern laufen 1 … 2 × Halbzeitgröße
+    const games = gamesOf(fxId).filter((g) => g.game_no > (half - 1) * plan.size && g.game_no <= half * plan.size);
+    const counter = { single: 0, double: 0 };
+    const changes = games.map((g) => {
+      const k = counter[g.kind]++;
+      const ps = lineupPlayers(lineup, g.kind, k, half, side, plan);
+      return { g, ps };
+    });
+    // Begonnene Spiele dürfen sich nicht mehr ändern
+    for (const { g, ps } of changes) {
+      const cur = side === 0 ? [g.a1, g.a2] : [g.b1, g.b2];
+      const same = !ps.length || (ps.every((p, i) => cur[i] === p) && (ps.length === 2 || !cur[1]));
+      if (g.status === 'live' || g.status === 'finished') {
+        if (!same) throw userError(`Spiel ${g.game_no} hat bereits begonnen – dort kann die Aufstellung nicht mehr geändert werden.`);
+      }
+    }
+    tx(db, () => {
+      q(`INSERT INTO fixture_lineups (fixture_id, half, side, data) VALUES (?,?,?,?)
+         ON CONFLICT(fixture_id, half, side) DO UPDATE SET data=excluded.data`).run(fxId, half, side, JSON.stringify(lineup));
+      for (const { g, ps } of changes) {
+        if (g.status === 'live' || g.status === 'finished') continue;
+        const cols = side === 0 ? 'a1=?, a2=?' : 'b1=?, b2=?';
+        q(`UPDATE games SET ${cols} WHERE id=?`).run(ps[0] ?? null, ps[1] ?? null, g.id);
+        const n = q('SELECT * FROM games WHERE id=?').get(g.id);
+        q('UPDATE games SET status=? WHERE id=?').run(n.a1 && n.b1 ? 'pending' : 'waiting', g.id);
+        if (n.marker_locked && [n.a1, n.a2, n.b1, n.b2].includes(n.marker_id)) q('UPDATE games SET marker_locked=0 WHERE id=?').run(g.id);
+        if (n.a1 && n.b1) assignMarker(g.id);
+      }
+      syncFixture(fxId);
+      replanBusyMarkers(0);
+    });
+    for (const { g } of changes) emitGame(g.id);
+    events.emit('boards');
+    return { lineups: fixtureLineups(fxId), games: gamesOf(fxId).map((g) => getGame(g.id)) };
   }
 
   /** Spielstand neu berechnen, in die Zeile schreiben und Begegnung aktualisieren. */
@@ -1142,7 +1312,16 @@ function createService(db, emitter) {
    */
   function records(compId) {
     getComp(compId);
-    const games = q(`SELECT g.* FROM games g JOIN fixtures f ON f.id=g.fixture_id WHERE f.competition_id=? AND g.status IN ('live','finished')`).all(compId);
+    return recordsOf(q(`SELECT g.* FROM games g JOIN fixtures f ON f.id=g.fixture_id WHERE f.competition_id=? AND g.status IN ('live','finished')`).all(compId));
+  }
+
+  /** Highlights einer Begegnung (Spielbericht, z. B. zum Übertragen nach 3K): wie die Bestleistungen, mit Spiel-Nr. und Seite. */
+  function fixtureHighlights(fxId) {
+    if (!getFx(fxId)) throw notFound('Begegnung');
+    return recordsOf(q(`SELECT * FROM games WHERE fixture_id=? AND status IN ('live','finished') ORDER BY game_no`).all(fxId));
+  }
+
+  function recordsOf(games) {
     const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
     const out = { shortgame: [], highscore: [], highfinish: [], bullfinish: [] };
     for (const g of games) {
@@ -1159,7 +1338,7 @@ function createService(db, emitter) {
         legDarts.set(key, (legDarts.get(key) || 0) + v.darts);
         const s = sides[v.slot];
         const pid = s.length > 1 ? s[(k + v.leg - 1) % 2] : s[0];
-        const entry = { player_id: pid, name: names.get(pid), game_id: g.id };
+        const entry = { player_id: pid, name: names.get(pid), game_id: g.id, game_no: g.game_no, side: v.slot };
         if (!v.bust && v.score >= 171) out.highscore.push({ ...entry, value: v.score });
         const finished = !v.bust && visits.filter((x) => x.leg === v.leg && x.slot === v.slot && x.id <= v.id && !x.bust).reduce((n, x) => n + x.score, 0) === g.start_score;
         if (finished) {
@@ -1168,7 +1347,7 @@ function createService(db, emitter) {
           const dartsUsed = legDarts.get(key);
           if (dartsUsed <= 18) {
             const team = sides[v.slot];
-            out.shortgame.push({ player_id: team[0], name: team.map((p) => names.get(p)).join(' / '), game_id: g.id, value: dartsUsed });
+            out.shortgame.push({ player_id: team[0], name: team.map((p) => names.get(p)).join(' / '), game_id: g.id, game_no: g.game_no, side: v.slot, value: dartsUsed });
           }
         }
       }
@@ -1432,7 +1611,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, deleteGame, tvSettings, saveTvSettings,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, fixtureHighlights, deleteGame, tvSettings, saveTvSettings,
   };
 }
 

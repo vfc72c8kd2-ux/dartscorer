@@ -261,6 +261,13 @@ Gilt für **Android-Tablets mit Chrome**.
 
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
+**Ligaspieltag mit Mannschaften** (Format `EEEEDDEEEEDD`): Verwaltung → Liga → beim Spieltag **„Spielbericht / Aufstellung“**.
+Zuerst unter **Spieltagskader** je Mannschaft **Spieler 1 bis 8** auswählen und **„In den Spielbericht übernehmen“** tippen:
+Spieler 1–4 werden zu Einzel 1–4 der 1. Halbzeit. Dann unter **1. Halbzeit** noch die beiden Doppel auswählen und speichern. Die Tablets zeigen dann die
+Spiele mit den richtigen Spielern. Zur Halbzeit dasselbe unter **2. Halbzeit** (die Gastmannschaft rückt automatisch eine
+Position weiter). Am Ende **„Ergebnis für 3K kopieren“** und in 3K übertragen. Die **Highlights** (180er, 171er,
+Highfinishes ab 100, Shortlegs bis 18 Darts) stehen je Spieler zusammengezählt unten im Spielbericht und im kopierten Text.
+
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 
 **QR-Code am Tablet:** Beim nächsten Spiel zeigt jedes Tablet einen großen QR-Code. Wer ihn mit dem Handy scannt
