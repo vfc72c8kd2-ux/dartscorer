@@ -3,7 +3,6 @@
 
 const root = document.getElementById('app');
 const connBadge = document.getElementById('conn');
-const FAV_KEY = 'dm_live_favs';
 const live = new Map();     // id -> Spiel mit state
 const CHECK_MS = 5000;      // so lange steht „CHECK“ nach einem gewonnenen Leg
 const checks = new Map();   // id -> { slot, score, darts, leg, visitId, timer }
@@ -11,8 +10,6 @@ const checks = new Map();   // id -> { slot, score, darts, leg, visitId, timer }
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.body.classList.add('tv');
 let nextUp = [];           // je Board die nächste Begegnung (wie am Tablet)
-let favs = new Set();
-try { favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY)) || []); } catch { /* egal */ }
 
 const es = liveStream({
   snapshot: (s) => {
@@ -74,20 +71,12 @@ function refreshNext() {
 const pick = (o, keys) => Object.fromEntries(keys.map((k) => [k, o[k]]));
 const boardSort = (a, b) => (a.board_name || '~').localeCompare(b.board_name || '~', 'de', { numeric: true }) || a.id - b.id;
 
-function toggleFav(id) {
-  if (favs.has(id)) favs.delete(id); else favs.add(id);
-  try { localStorage.setItem(FAV_KEY, JSON.stringify([...favs])); } catch { /* egal */ }
-  render();
-}
-
 function render(changedId) {
   if (TV) return renderTV(changedId);
   const games = [...live.values()];
-  // Gruppieren: Mannschaftsbegegnung / Wettbewerb / freie Spiele; Favoriten zuerst
+  // Gruppieren: Mannschaftsbegegnung / Wettbewerb / freie Spiele
   const groups = new Map();
-  if (games.some((g) => favs.has(g.id))) groups.set('fav', { title: 'Favoriten', games: [] });
   for (const g of games.sort(boardSort)) {
-    if (favs.has(g.id)) { groups.get('fav').games.push(g); continue; }
     const key = g.is_team ? `f${g.fixture_id}` : g.competition_id ? `c${g.competition_id}` : 'free';
     if (!groups.has(key)) {
       groups.set(key, g.is_team
@@ -267,7 +256,7 @@ function card(g, flash) {
     h('div.lc-head',
       h('span.board', g.board_name || '–'),
       h('span.bo', TV ? [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name} ${g.fx_score1}:${g.fx_score2}`, g.label !== 'Freies Spiel' && g.label, bestOf(g)].filter(Boolean).join(', ') : bestOf(g)),
-      TV ? h('span') : h('button.star' + (favs.has(g.id) ? '.on' : ''), { title: 'Favorit', onclick: () => toggleFav(g.id) }, favs.has(g.id) ? '★' : '☆')),
+      h('span')),
     !TV && g.label !== 'Freies Spiel' && h('div.lc-label', g.label),
     g.marker_name && h('div.lc-marker', 'Schreiber: ', h('b', g.marker_name)),
     !g.marker_name && g.fixture_id && h('div.lc-marker', 'Schreiber: ', h('b', 'selbst')),
