@@ -266,7 +266,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   Spielplan, im Spielbericht **„Heim/Gast tauschen“** – geht nur, solange kein Spiel der Begegnung begonnen hat. Kader und
   gewählte Spieler bleiben bei ihrer Mannschaft.
 - **Spieltagskader:** Im Spielbericht wählt jede Mannschaft zuerst **Spieler 1 bis 8** (je ein Auswahlfeld aus dem ganzen
-  Kader, freie Felder erlaubt, keiner doppelt). **„In den Spielbericht übernehmen“** speichert den Kader und setzt Spieler 1–4
+  Kader, freie Felder erlaubt, keiner doppelt). Ein gemeinsamer Knopf für beide Mannschaften: **„Kader speichern“** bzw. **„In den Spielbericht übernehmen“** speichert den Kader und setzt Spieler 1–4
   als Einzel 1–4 der 1. Halbzeit (Spiele 1–4); alle anderen Spiele werden in der Spieleliste besetzt. Danach zeigen alle Auswahlfelder (Spieleliste, Tablet) nur noch diese Spieler. Wer schon gespielt hat, bleibt im Kader; wird jemand entfernt, werden seine offenen Spiele und die betroffene
   Halbzeit-Aufstellung wieder freigegeben.
 - **Spieler je Spiel:** In der Spieleliste des Spielberichts wählt man bei jedem offenen Spiel die Spieler direkt aus

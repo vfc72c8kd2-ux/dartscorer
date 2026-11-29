@@ -87,7 +87,7 @@ wie hier gearbeitet wird.
   beim Start ausgelost. Tausch nur vor dem ersten Wurf der Begegnung; tauscht Entrants, a/b der Spiele und `fixture_lineups.side`
   (zweistufig wegen Primärschlüssel), besetzt die 2. HZ neu (Weiterrücken hängt vom Gast ab).
 - **Spieltagskader** (Nutzerwunsch, Kader teils 20 Spieler): Auswahlfelder **Spieler 1–8** (Reihenfolge wird gespeichert), Knopf
-  **„In den Spielbericht übernehmen“** = Kader speichern + Spieler 1–4 als Einzel 1–4 der 1. HZ, **Doppel leer** (Variante A; Halbzeit-
+  **„In den Spielbericht übernehmen“** (je ein gemeinsamer Knopf für beide Mannschaften, wie „Kader speichern“; Mannschaften ohne Auswahl werden übersprungen) = Kader speichern + Spieler 1–4 als Einzel 1–4 der 1. HZ, **Doppel leer** (Variante A; Halbzeit-
   Aufstellung erlaubt leere Doppel, nicht halb besetzte). **Spielbericht zeigt nur Kader + Spieleliste** (Nutzerwunsch „zu unübersichtlich“):
   Halbzeit-Blöcke entfernt, Spieler je Spiel direkt in der Zeile wählen (`setLineup` auch nur für eine Seite, `{a}` oder `{b}`, `[]` = leeren),
   am Handy jede Zeile als Karte (`.games-table`, `data-label`). Je Mannschaft und Begegnung **höchstens 8** Spieler (`setSquad`,

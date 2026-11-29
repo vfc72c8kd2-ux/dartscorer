@@ -911,12 +911,12 @@ function halfLineups(c, f, teams, reload) {
     h('option', { value: '' }, 'Spieler wählen'),
     roster(tid).map((p) => h('option', { value: p.id, selected: p.id === cur }, p.name)));
   // Spieltagskader: Spieler 1–8 als Auswahlfelder aus dem ganzen Kader
-  const squadBlock = () => h('div.lineup-half',
-    h('h3', { style: 'margin:0' }, 'Spieltagskader'),
-    h('p.muted', { style: 'margin:0;font-size:.85rem' }, 'Wer spielt heute? Höchstens 8 Spieler je Mannschaft. Danach stehen in allen Auswahlfeldern nur noch diese Spieler. „In den Spielbericht übernehmen“ setzt Spieler 1 bis 4 als Einzel 1 bis 4 der 1. Halbzeit.'),
-    h('div.lineup-grid', [0, 1].map((side) => {
+  // Spieltagskader: Spieler 1–8 als Auswahlfelder aus dem ganzen Kader. Ein gemeinsamer Knopf speichert
+  // beide Mannschaften (sonst gingen beim Neuladen die Eingaben der anderen Mannschaft verloren).
+  const squadBlock = () => {
+    const sides = [0, 1].map((side) => {
       const saved = f.squads?.[side];
-      const slots = Array.from({ length: 8 }, (_, i) => h('select', { 'aria-label': `Spieler ${i + 1}` },
+      const slots = Array.from({ length: 8 }, (_, i) => h('select', { 'aria-label': `${names[side]}, Spieler ${i + 1}` },
         h('option', { value: '' }, i < 4 ? 'Spieler wählen' : 'frei lassen'),
         fullRoster(teamIds[side]).map((p) => h('option', { value: p.id, selected: saved?.[i] === p.id }, p.name))));
       // Schon gewählte Spieler in den anderen Feldern ausgrauen
@@ -927,30 +927,51 @@ function halfLineups(c, f, teams, reload) {
       slots.forEach((x) => x.addEventListener('change', sync));
       sync();
       const players = () => slots.map((x) => x.value).filter(Boolean);
-      const saveSquad = () => api('PUT', `/api/fixtures/${f.id}/squad`, { side, players: players() });
-      const save = async () => {
-        try { await saveSquad(); toast(`Spieltagskader ${names[side]} gespeichert`, true); reload(); } catch (e) { toast(e.message); }
-      };
-      const takeOver = async () => {
-        const first4 = slots.slice(0, plan.singles).map((x) => x.value);
-        if (first4.some((v) => !v)) { toast(`Bitte Spieler 1 bis ${plan.singles} auswählen.`); return; }
-        try {
-          await saveSquad();
-          // vorhandene Doppel der 1. Halbzeit behalten, sonst leer lassen
-          const old = f.lineups?.[1]?.[side];
-          const keep = (old?.doubles || []).map((d) => (d.every((p) => first4.includes(String(p)) || players().includes(String(p))) ? d : []));
-          await api('PUT', `/api/fixtures/${f.id}/lineup`, { half: 1, side, singles: first4, doubles: keep });
-          toast(`${names[side]}: Spieler 1 bis ${plan.singles} als Einzel der 1. Halbzeit übernommen`, true);
-          reload();
-        } catch (e) { toast(e.message); }
-      };
-      return h('div.lineup-side',
+      const first = () => slots.slice(0, plan.singles).map((x) => x.value);
+      const el = h('div.lineup-side',
         h('div.row.spread', h('strong', names[side]), saved ? h('span.badge.finished', `${saved.length} gemeldet`) : h('span.badge.pending', 'offen')),
-        slots.map((sel, i) => h('label.lineup-row', h('span', `Spieler ${i + 1}`), sel)),
-        h('div.row', { style: 'gap:.5rem;flex-wrap:wrap' },
-          h('button.small', { type: 'button', onclick: save }, 'Kader speichern'),
-          h('button.small.primary', { type: 'button', onclick: takeOver }, 'In den Spielbericht übernehmen')));
-    })));
+        slots.map((sel, i) => h('label.lineup-row', h('span', `Spieler ${i + 1}`), sel)));
+      return { side, players, first, el };
+    });
+    // Nur Mannschaften mit mindestens einem gewählten Spieler werden gespeichert
+    const filled = () => sides.filter((x) => x.players().length);
+    const saveSquads = async (list) => {
+      for (const x of list) await api('PUT', `/api/fixtures/${f.id}/squad`, { side: x.side, players: x.players() });
+    };
+    const save = async () => {
+      const list = filled();
+      if (!list.length) { toast('Bitte zuerst Spieler auswählen.'); return; }
+      try {
+        await saveSquads(list);
+        toast(`Spieltagskader gespeichert: ${list.map((x) => names[x.side]).join(' und ')}`, true);
+        reload();
+      } catch (e) { toast(e.message); reload(); }
+    };
+    const takeOver = async () => {
+      const list = filled();
+      if (!list.length) { toast('Bitte zuerst Spieler auswählen.'); return; }
+      const missing = list.find((x) => x.first().some((v) => !v));
+      if (missing) { toast(`${names[missing.side]}: Bitte Spieler 1 bis ${plan.singles} auswählen.`); return; }
+      try {
+        await saveSquads(list);
+        for (const x of list) {
+          // vorhandene Doppel der 1. Halbzeit behalten, wenn die Spieler noch im Kader sind, sonst leer lassen
+          const ps = x.players();
+          const keep = (f.lineups?.[1]?.[x.side]?.doubles || []).map((d) => (d.every((p) => ps.includes(String(p))) ? d : []));
+          await api('PUT', `/api/fixtures/${f.id}/lineup`, { half: 1, side: x.side, singles: x.first(), doubles: keep });
+        }
+        toast(`Spieler 1 bis ${plan.singles} als Einzel der 1. Halbzeit übernommen: ${list.map((x) => names[x.side]).join(' und ')}`, true);
+        reload();
+      } catch (e) { toast(e.message); reload(); }
+    };
+    return h('div.lineup-half',
+      h('h3', { style: 'margin:0' }, 'Spieltagskader'),
+      h('p.muted', { style: 'margin:0;font-size:.85rem' }, 'Wer spielt heute? Höchstens 8 Spieler je Mannschaft. Danach stehen in allen Auswahlfeldern nur noch diese Spieler. „In den Spielbericht übernehmen“ setzt bei beiden Mannschaften Spieler 1 bis 4 als Einzel 1 bis 4 der 1. Halbzeit.'),
+      h('div.lineup-grid', sides.map((x) => x.el)),
+      h('div.row', { style: 'gap:.5rem;flex-wrap:wrap' },
+        h('button', { type: 'button', onclick: save }, 'Kader speichern'),
+        h('button.primary', { type: 'button', onclick: takeOver }, 'In den Spielbericht übernehmen')));
+  };
   // Halbzeit-Blöcke gibt es nicht mehr (Nutzerwunsch): Spieler werden direkt in der Spieleliste gewählt
   return h('div.lineup-wrap', squadBlock());
 }

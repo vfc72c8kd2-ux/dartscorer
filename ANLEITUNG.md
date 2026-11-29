@@ -263,8 +263,8 @@ Gilt für **Android-Tablets mit Chrome**.
 
 **Ligaspieltag mit Mannschaften** (Format `EEEEDDEEEEDD`): Verwaltung → Liga → beim Spieltag **„Spielbericht / Aufstellung“**.
 Oben steht, wer **Heim** und wer **Gast** ist. Stimmt das nicht mit dem offiziellen Spielplan überein: **„Heim/Gast tauschen“**
-(nur bevor das erste Spiel begonnen hat). Danach unter **Spieltagskader** je Mannschaft **Spieler 1 bis 8** auswählen und **„In den Spielbericht übernehmen“** tippen:
-Spieler 1–4 werden zu Einzel 1–4. Alle weiteren Spiele (Doppel, 2. Halbzeit) besetzt ihr direkt in der **Spieleliste**
+(nur bevor das erste Spiel begonnen hat). Danach unter **Spieltagskader** je Mannschaft **Spieler 1 bis 8** auswählen und darunter einmal **„In den Spielbericht übernehmen“** tippen
+(gilt für beide Mannschaften): Spieler 1–4 werden zu Einzel 1–4. Alle weiteren Spiele (Doppel, 2. Halbzeit) besetzt ihr direkt in der **Spieleliste**
 darunter: bei jedem Spiel die Spieler auswählen, es wird sofort gespeichert. Die Tablets zeigen dann die Spiele mit den
 richtigen Spielern: **ungerade Spiele an Board 1, gerade an Board 2** (die ersten beiden Boards der Liste). Geschrieben wird
 nach Liga-Regel: ungerade Spiele schreibt die **Gastmannschaft**, gerade die **Heimmannschaft**; Tablet und Live zeigen das an.
