@@ -379,7 +379,8 @@ function competitionTable(comps) {
   ));
 }
 
-function competitionDialog(c) {
+async function competitionDialog(c) {
+  const boards = await api('GET', '/api/boards').catch(() => []);
   const locked = c.status && c.status !== 'draft';
   const isLeague = c.kind === 'league';
   const v = (k, d) => (c[k] ?? d);
@@ -393,7 +394,15 @@ function competitionDialog(c) {
       h('div.field', h('label', isLeague ? 'Saisonstart' : 'Datum'), h('input', { type: 'date', name: 'date', value: v('date', '') })),
       h('div.field', h('label', 'Ort'), h('input', { name: 'location', value: v('location', '') })),
     ),
-    locked && h('p.muted', 'Nach dem Start können nur Name, Datum und Ort geändert werden.'),
+    // Boards: auf welchen Boards dieser Wettbewerb gespielt wird (auch nach dem Start änderbar)
+    boards.length > 1 && h('div.field',
+      h('label', 'Gespielt wird auf'),
+      h('div.row.board-pick', { style: 'gap:1rem;flex-wrap:wrap' }, boards.map((b) => h('label.check',
+        h('input', { type: 'checkbox', 'data-board': b.id, checked: !c.boards || c.boards.includes(b.id) }), b.name))),
+      h('p.muted', { style: 'font-size:.82rem;margin:.2rem 0 0' }, isLeague
+        ? 'Mannschaften spielen auf den ersten beiden gewählten Boards im Wechsel. Andere Boards bekommen keine Spiele dieser Liga.'
+        : 'Nur auf diesen Boards werden die Spiele als nächstes Spiel angezeigt, z. B. wenn ihr nur wenige seid.')),
+    locked && h('p.muted', 'Nach dem Start können nur Name, Datum, Ort und Boards geändert werden.'),
     h('div.fields',
       fld('mode', 'Spielart', select('mode', v('mode', 'single'), [['single', 'Einzel'], ['double', 'Doppel'], ['team', 'Mannschaft']], locked)),
       !isLeague && fld('format', 'Modus', select('format', v('format', 'ko'), [['ko', FORMAT.ko], ['groups_ko', FORMAT.groups_ko], ['roundrobin', FORMAT.roundrobin]], locked)),
@@ -446,7 +455,14 @@ function competitionDialog(c) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      const saved = await api(c.id ? 'PUT' : 'POST', c.id ? `/api/competitions/${c.id}` : '/api/competitions', formData(form));
+      const data = formData(form);
+      const picks = [...form.querySelectorAll('input[data-board]')];
+      if (picks.length) {
+        const on = picks.filter((x) => x.checked).map((x) => Number(x.dataset.board));
+        if (!on.length) { toast('Bitte mindestens ein Board auswählen.'); return; }
+        data.boards = on;
+      }
+      const saved = await api(c.id ? 'PUT' : 'POST', c.id ? `/api/competitions/${c.id}` : '/api/competitions', data);
       closeDialog();
       const target = `#/competitions/${saved.id}`;
       // Bei neuer Adresse zeichnet hashchange die Seite – nicht doppelt rendern
@@ -490,6 +506,7 @@ async function viewCompetition(id) {
       : `${groupLegsLabel(c)} / ${koLegsLabel(c)}`,
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
     c.bull_after && `Ausbullen ab ${c.bull_after} Darts`,
+    c.boards && `nur ${boards.filter((b) => c.boards.includes(b.id)).map((b) => b.name).join(', ')}`,
     c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
     h('div.row.spread',

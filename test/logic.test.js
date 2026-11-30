@@ -1170,3 +1170,35 @@ test('Mannschaft (Liga): Board 1 und 2 im Wechsel, Schreiber = Gast bei ungerade
   assert.strictEqual(on(b1), f.games[2].id);
   assert.strictEqual(on(b2), f.games[1].id);
 });
+
+test('Boards je Wettbewerb: nur gewählte Boards bekommen Spiele, auch nach dem Start änderbar', () => {
+  const { svc, player } = setup();
+  const [b1, b2, b3] = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i, sort: i }).id);
+  const ps = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'Klein', kind: 'tournament', format: 'roundrobin', boards: [b1, b2], ...S301 });
+  assert.deepStrictEqual(svc.getCompetition(c.id).boards, [b1, b2]);
+  assert.throws(() => svc.saveCompetition({ name: 'X', kind: 'tournament', boards: [] }, c.id), /mindestens ein Board/);
+  svc.setEntrants(c.id, ps.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  let next = svc.liveNext();
+  assert.deepStrictEqual(next.map((n) => n.board_id).sort(), [b1, b2], 'Board 3 bekommt nichts');
+  // nach dem Start auf alle Boards erweitern
+  svc.saveCompetition({ name: 'Klein', boards: [b1, b2, b3] }, c.id);
+  assert.strictEqual(svc.getCompetition(c.id).boards, null, 'alle gewählt = alle Boards');
+  next = svc.liveNext();
+  assert.deepStrictEqual(next.map((n) => n.board_id).sort(), [b1, b2, b3]);
+  // Liga mit Mannschaften: die ersten beiden gewählten Boards im Wechsel
+  svc.saveCompetition({ name: 'Klein', boards: [b1] }, c.id);   // Turnier nur noch an Board 1
+  const H = ['H1', 'H2', 'H3', 'H4'].map(player), G = ['G1', 'G2', 'G3', 'G4'].map(player);
+  const tH = svc.saveTeam({ name: 'Heim', playerIds: H }), tG = svc.saveTeam({ name: 'Gast', playerIds: G });
+  const l = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1, boards: [b2, b3] });
+  svc.setEntrants(l.id, [{ team_id: tH.id }, { team_id: tG.id }]);
+  const f = svc.startCompetition(l.id).fixtures[0];
+  const homeIsH = f.games[0].team1_id === tH.id;
+  for (let i = 0; i < 2; i++) svc.setLineup(f.games[i].id, { a: [homeIsH ? H[i] : G[i]], b: [homeIsH ? G[i] : H[i]] });
+  next = svc.liveNext();
+  const on = (b) => next.find((n) => n.board_id === b)?.game_id;
+  assert.strictEqual(on(b2), f.games[0].id, 'Spiel 1 auf dem ersten gewählten Board');
+  assert.ok(on(b3) === f.games[1].id, 'Spiel 2 auf dem zweiten gewählten Board');
+  assert.strictEqual(next.find((n) => n.board_id === b1)?.competition_name, 'Klein', 'Board 1 bleibt beim Turnier');
+});

@@ -208,6 +208,8 @@ function openDb(file) {
   if (!entCols.includes('withdrawn')) db.exec('ALTER TABLE entrants ADD COLUMN withdrawn INTEGER NOT NULL DEFAULT 0');
   // Spiel kampflos gewertet (Gegner hat zurückgezogen) – wird beim Aufheben des Rückzugs wieder entfernt
   if (!gameCols.includes('walkover')) db.exec('ALTER TABLE games ADD COLUMN walkover INTEGER NOT NULL DEFAULT 0');
+  // Boards, auf denen ein Wettbewerb gespielt wird (JSON-Liste von Board-IDs; leer = alle Boards)
+  if (!compCols.includes('boards')) db.exec('ALTER TABLE competitions ADD COLUMN boards TEXT');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }

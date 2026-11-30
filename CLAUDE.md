@@ -80,7 +80,7 @@ wie hier gearbeitet wird.
 - Mannschaften: Spielplan pro Begegnung als `E`/`D`-Folge (z. B. `EEEEDDEEEE`), Aufstellung pro Spiel am Tablet oder im Spielbericht;
   in K.-o.-Runden ungerade Spielanzahl nötig. **Liga des Vereins: `EEEEDDEEEEDD`**, offiziell über 3K.
 - **Liga mit Mannschaften: Board 1/2 im Wechsel** (Nutzerwunsch, Liga spielt an 2 Boards): `boardNext` legt ungerade Spiele aufs
-  erste, gerade aufs zweite Board der Liste (`teamBoardOf`, `fitsBoard`), je Board strikt das nächste Spiel der Reihe nach (sonst wartet es).
+  erste, gerade aufs zweite Board der Liste (bzw. der Board-Auswahl der Liga) (`teamBoardOf`, `fitsBoard`), je Board strikt das nächste Spiel der Reihe nach (sonst wartet es).
   **Schreiber = Mannschaft, keine Person:** ungerade Spiele Gast, gerade Heim (`enrichGame` → `marker_name` „Team (Gast)“,
   `marker_side`; `assignMarker` setzt bei `mode='team'` keinen Spieler, `setMarker` verboten).
 - **Heim/Gast tauschen** (Nutzerwunsch; `swapHomeAway`, `POST /api/fixtures/:id/swap`, Admin): Heim = `entrant1` (Seite 0),
@@ -129,6 +129,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   auf 3 Boards): Schreiber blockieren kein Board, sie werden danach eingeteilt; ist niemand frei, hat das Spiel keinen
   Schreiber und Tablet/Live zeigen „Schreiber: selbst“ (vorher blieb ein Board leer). Die Auswahl in `boardNext` hängt
   bewusst nicht von den Schreibern ab (sonst ändert das Einteilen die Vorschläge).
+- **Boards je Wettbewerb** (Nutzerwunsch, z. B. nur 4 Spieler auf 2 Boards): `competitions.boards` (JSON-Liste, `null` = alle;
+  `cleanBoards`/`parseBoards`), im Formular „Gespielt wird auf“ (Häkchen), **auch nach dem Start änderbar**. `boardNext` schlägt Spiele
+  nur auf erlaubten Boards vor (`onBoard`); Von-Hand-Zuweisung und „Andere Partie wählen“ bleiben frei.
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.

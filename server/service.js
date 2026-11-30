@@ -151,8 +151,15 @@ function createService(db, emitter) {
     const occupy = (g) => { players(g).forEach((p) => taken.add(p)); taken.add('g' + g.id); };
     // Mannschaftsspiele (Liga): Board 1 und 2 im Wechsel – ungerade Spiele aufs erste, gerade aufs zweite Board.
     // Je Board immer das nächste Spiel der Reihe nach (ist dessen Spieler noch beschäftigt, wartet das Board).
-    const teamBoards = boards.slice(0, 2);
-    const teamBoardOf = (g) => teamBoards[(g.game_no - 1) % teamBoards.length]?.id;
+    // Boards je Wettbewerb (Einstellung „Boards“; nicht mehr vorhandene ignorieren, keine übrig = alle)
+    const allowed = new Map();
+    for (const c of q(`SELECT id, boards FROM competitions WHERE status='running'`).all()) {
+      const ids = parseBoards(c.boards)?.filter((x) => boards.some((b) => b.id === x));
+      if (ids?.length) allowed.set(c.id, new Set(ids));
+    }
+    const boardsOf = (compId) => (allowed.has(compId) ? boards.filter((b) => allowed.get(compId).has(b.id)) : boards);
+    const onBoard = (g, b) => !g.competition_id || !allowed.has(g.competition_id) || allowed.get(g.competition_id).has(b.id);
+    const teamBoardOf = (g) => { const tb = boardsOf(g.competition_id).slice(0, 2); return tb[(g.game_no - 1) % tb.length]?.id; };
     const teamNext = new Set();
     {
       const first = new Map();
@@ -163,7 +170,7 @@ function createService(db, emitter) {
       }
       for (const g of first.values()) teamNext.add(g.id);
     }
-    const fitsBoard = (g, b) => !g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id);
+    const fitsBoard = (g, b) => onBoard(g, b) && (!g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id));
     for (const b of boards) {
       const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
       if (queued) { out.set(b.id, queued); occupy(queued); }
@@ -272,7 +279,7 @@ function createService(db, emitter) {
       lineups: c.mode === 'team' ? fixtureLineups(f.id) : undefined,
       squads: c.mode === 'team' ? [squadOf(f.id, 0), squadOf(f.id, 1)] : undefined,
     }));
-    const result = { ...c, group_legs: parseGroupLegs(c.group_legs), entrants, fixtures, rounds: roundsByStage(id), half_plan: c.mode === 'team' ? halfPlan(c.game_schema) : null };
+    const result = { ...c, group_legs: parseGroupLegs(c.group_legs), boards: parseBoards(c.boards), entrants, fixtures, rounds: roundsByStage(id), half_plan: c.mode === 'team' ? halfPlan(c.game_schema) : null };
     if (c.format === 'roundrobin') result.standings = S.standings(entrants, fixtures.filter((f) => f.stage === 'league'));
     if (c.format === 'groups_ko') result.groups = groupTables(c, entrants, fixtures);
     return result;
@@ -306,6 +313,19 @@ function createService(db, emitter) {
     return out;
   }
 
+  /** Board-Auswahl eines Wettbewerbs: null = alle Boards, sonst JSON-Liste vorhandener Board-IDs. */
+  function cleanBoards(v) {
+    if (v == null || v === '') return null;
+    const list = (Array.isArray(v) ? v : String(v).split(',')).map(Number).filter(Boolean);
+    const all = listBoardsRaw().map((b) => b.id);
+    const ids = [...new Set(list)].filter((x) => all.includes(x));
+    if (!ids.length) throw userError('Bitte mindestens ein Board auswählen.');
+    return ids.length === all.length ? null : JSON.stringify(ids);
+  }
+  function parseBoards(v) {
+    try { const a = JSON.parse(v); return Array.isArray(a) && a.length ? a : null; } catch { return null; }
+  }
+
   function saveCompetition(data, id) {
     const name = String(data.name || '').trim();
     if (!name) throw userError('Name ist erforderlich.');
@@ -332,11 +352,15 @@ function createService(db, emitter) {
       game_schema: schema || 'EEEEDDEEEE',
       date: data.date || null,
       location: String(data.location || '').trim() || null,
+      boards: cleanBoards(data.boards),
     };
     if (id) {
       const c = getComp(id);
       if (c.status !== 'draft') {
-        q('UPDATE competitions SET name=?, date=?, location=? WHERE id=?').run(vals.name, vals.date, vals.location, id);
+        // Name, Datum, Ort und Boards bleiben auch nach dem Start änderbar (z. B. ein Board fällt aus)
+        q('UPDATE competitions SET name=?, date=?, location=?, boards=? WHERE id=?').run(vals.name, vals.date, vals.location, vals.boards, id);
+        replanBusyMarkers(0);
+        events.emit('boards');
       } else {
         if (c.mode !== vals.mode) q('DELETE FROM entrants WHERE competition_id=?').run(id);
         const cols = Object.keys(vals);

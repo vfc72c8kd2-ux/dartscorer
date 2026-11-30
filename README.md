@@ -259,7 +259,10 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   am Tablet (beim Antippen) oder in der Verwaltung im **Spielbericht** eingetragen; die Spiele einer Begegnung
   können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine
   ungerade Anzahl Spiele pro Begegnung nötig.
-- **Boards im Wechsel:** Mannschaftsspiele laufen auf den **ersten beiden Boards** der Board-Liste: ungerade Spiele auf
+- **Boards je Turnier/Liga:** In den Einstellungen („Bearbeiten“) unter **„Gespielt wird auf“** die Boards anhaken. Nur diese
+  bekommen Spiele des Wettbewerbs als „Nächstes Spiel“ (z. B. nur 4 Spieler, also nur 2 Boards). Geht auch nach dem Start;
+  alle angehakt = alle Boards. Von Hand (Spielaufruf, „Andere Partie wählen“ am Tablet) lässt sich jedes Board nutzen.
+- **Boards im Wechsel:** Mannschaftsspiele laufen auf den **ersten beiden Boards** der Board-Liste (bzw. der in der Liga gewählten Boards): ungerade Spiele auf
   Board 1, gerade auf Board 2. Jedes Board bekommt sein nächstes Spiel der Reihe nach (Board 1: Spiel 1, 3, 5 …); stecken
   dessen Spieler noch im anderen Spiel, wartet das Board. Weitere Boards bleiben für Mannschaftsspiele frei.
 - **Heim und Gast:** Heim ist die zuerst genannte Mannschaft (beim Liga-Start ausgelost). Passt das nicht zum offiziellen
