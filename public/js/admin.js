@@ -676,23 +676,36 @@ function fixtureRow(f, { c, boards }) {
   const g = !isTeam ? f.games[0] : null;
   const canPlay = g && (g.status === 'pending' || g.status === 'live');
   const label = (n) => f[`name${n}`] || (f.status === 'bye' && f[`src${n}`] === 'BYE' ? 'Freilos' : f[`placeholder${n}`] || 'offen');
-  return h('div',
-    h('div.match-meta', statusBadge(f.status),
+  // Einheitliche Karte (Nutzerwunsch „unübersichtlich“): Kopfzeile Status, Board, Schreiber; Mitte die Paarung;
+  // Fußzeile Hinweis + Knöpfe. Jede Zeile hat eine feste Höhe, damit alle Karten gleich aussehen.
+  const note = (g && g.manual_legs1 != null && (g.walkover ? 'Kampflos (Rückzug)' : 'Von Hand eingetragen'))
+    || (isTeam && f.games.some((x) => x.walkover) && 'Kampflos (Rückzug)')
+    || (isTeam && show && `Legs ${f.legs1}:${f.legs2}`) || '';
+  return h('div.fx',
+    h('div.fx-head', statusBadge(f.status),
       isTeam && f.games.length > 0 && h('span', `${f.games.filter((x) => x.status === 'finished').length}/${f.games.length} Spiele`),
       g && g.status !== 'finished' && boardSelect(g, boards),
-      g && g.status === 'finished' && g.board_name && h('span', g.board_name),
-      g && g.marker_name && h('span', `Schreiber: ${g.marker_name}`),
-      canPlay && h('a', { href: `/scorer#game=${g.id}`, target: '_blank', style: 'margin-left:auto' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten'),
-      g && resultButton(g, { style: canPlay ? '' : 'margin-left:auto' }),
-      isTeam && f.games.length > 0 && h('button.small', { style: 'margin-left:auto', onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung')),
-    h('div.match',
-      h('div', { class: w1 ? 'win' : f.name1 ? '' : 'tbd' }, label(1), show && h('span.avg', ` Ø ${avgOf(f.points1, f.darts1)}`)),
-      h('div.score', show ? `${f.score1} : ${f.score2}` : 'vs'),
-      h('div.p2', { class: w2 ? 'win' : f.name2 ? '' : 'tbd' }, show && h('span.avg', `Ø ${avgOf(f.points2, f.darts2)} `), label(2)),
-    ),
-    isTeam && show && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, `Legs ${f.legs1}:${f.legs2}`),
-    g && g.manual_legs1 != null && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, g.walkover ? 'Kampflos gewertet (Rückzug)' : 'Ergebnis von Hand eingetragen'),
-    isTeam && f.games.some((x) => x.walkover) && h('div.muted', { style: 'font-size:.75rem;text-align:center' }, 'Kampflos gewertet (Rückzug)'),
+      g && g.status === 'finished' && g.board_name && h('span', g.board_name)),
+    g && g.marker_name && g.status !== 'finished' && h('div.fx-marker', { title: `Schreiber: ${g.marker_name}` }, 'Schreiber: ', h('b', g.marker_name)),
+    // Anzeigetafel: je Spieler eine Zeile (Name, Average, Legs) – lange Namen haben die ganze Breite
+    h('div.fx-board', [1, 2].flatMap((n) => {
+      const won = n === 1 ? w1 : w2;
+      const cls = won ? '.win' : f[`name${n}`] ? '' : '.tbd';
+      return [
+        h('span.fx-name' + cls, { title: label(n) }, label(n)),
+        h('span.fx-avg', show ? `Ø ${avgOf(f[`points${n}`], f[`darts${n}`])}` : ''),
+        h('span.fx-score' + (won ? '.win' : ''), show ? f[`score${n}`] : ''),
+      ];
+    })),
+    (() => {
+      // Fußzeile nur, wenn es etwas zu zeigen gibt (beendete Spiele ohne Hinweis brauchen keine)
+      const items = [
+        canPlay && h('a.fx-link', { href: `/scorer#game=${g.id}`, target: '_blank' }, g.status === 'live' ? 'Im Scorer öffnen' : 'Im Scorer starten'),
+        g && resultButton(g),
+        isTeam && f.games.length > 0 && h('button.small', { onclick: () => fixtureDialog(f.id, c.id) }, 'Spielbericht / Aufstellung'),
+      ].filter(Boolean);
+      return note || items.length ? h('div.fx-foot', h('span.fx-note', note), items) : '';
+    })(),
   );
 }
 

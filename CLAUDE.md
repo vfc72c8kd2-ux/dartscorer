@@ -214,6 +214,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 Quadrat vor dem Namen in der Kopfzeile und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
 Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Grün = Checkout möglich).
 
+**Spielplan in der Verwaltung** (Nutzerwunsch „unübersichtlich, manchmal großer Kasten“): jede Begegnung als einheitliche Karte
+`.fx` (`fixtureRow`): Kopf = Status, Board; darunter eigene Zeile „Schreiber: …“ (nicht bei beendeten); Paarung als **Anzeigetafel**
+(`.fx-board`, Nutzerwunsch wegen langer Namen): je Spieler eine Zeile Name (… gekürzt, voller Name als `title`) · Ø · Legs;
+Fuß = Hinweis links, „Im Scorer …“ + „Ergebnis eintragen“ rechts (Fuß entfällt, wenn leer).
+
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 
 ## Offene Punkte / Ideen
