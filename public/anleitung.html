@@ -448,7 +448,16 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <li>Die Daten liegen in <code>/var/lib/dartscorer/dartscorer.db</code>.</li>
 <li><strong>Sicherungen</strong> entstehen stündlich (nur bei Änderungen) in <code>/var/lib/dartscorer/backups</code>; die letzten 60 bleiben.</li>
 <li>Der Server startet nach Stromausfall oder Neustart <strong>von selbst</strong>.</li>
+<li>Am Ende zeigt das Update die <strong>Version</strong> an, z. B. <code>Version v1.0</code> oder <code>v1.0-3-g83ff28a</code> (= 3 Änderungen nach 1.0).</li>
 </ul>
+<p><strong>Neue Version macht Probleme? Zurück auf die letzte gute Version:</strong></p>
+<div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
+git<span class="w"> </span>tag
+git<span class="w"> </span>checkout<span class="w"> </span>v1.0
+sudo<span class="w"> </span>systemctl<span class="w"> </span>restart<span class="w"> </span>dartscorer
+</code></pre></div>
+<p><code>git tag</code> listet alle Versionen; statt <code>v1.0</code> die gewünschte eintragen. Die Daten bleiben dabei erhalten.
+Später holt <code>./deploy/update.sh</code> wieder den neuesten Stand.</p>
 <p>Weitere Einzelheiten stehen in der <code>README.md</code>.</p>
 </main>
 </body>

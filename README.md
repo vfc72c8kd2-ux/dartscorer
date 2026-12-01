@@ -356,7 +356,13 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Echtzeit  | Server-Sent Events `/api/live/stream` |
 | Frontend  | Vanilla JS ohne Build-Schritt (`public/`) |
 
-Tests: `npm test`
+Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
+(`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).
+
+**Versionen:** Jeder Stand, der nach `main` geht und im Vereinsheim laufen soll, bekommt eine Versionsmarke (Git-Tag `v1.0`,
+`v1.1` …). `./deploy/update.sh` zeigt am Ende die Version an. Zurück auf eine ältere Version (Daten bleiben):
+`git fetch --tags && git checkout v1.0 && sudo systemctl restart dartscorer`; das nächste `./deploy/update.sh` wechselt
+wieder auf `main` und holt den neuesten Stand.
 
 Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 

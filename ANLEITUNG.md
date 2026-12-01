@@ -359,5 +359,18 @@ Alle Befehle im Terminal des Pi, im Ordner `dartscorer` (vorher `cd dartscorer`)
 - Die Daten liegen in `/var/lib/dartscorer/dartscorer.db`.
 - **Sicherungen** entstehen stündlich (nur bei Änderungen) in `/var/lib/dartscorer/backups`; die letzten 60 bleiben.
 - Der Server startet nach Stromausfall oder Neustart **von selbst**.
+- Am Ende zeigt das Update die **Version** an, z. B. `Version v1.0` oder `v1.0-3-g83ff28a` (= 3 Änderungen nach 1.0).
+
+**Neue Version macht Probleme? Zurück auf die letzte gute Version:**
+
+```bash
+git fetch --tags
+git tag
+git checkout v1.0
+sudo systemctl restart dartscorer
+```
+
+`git tag` listet alle Versionen; statt `v1.0` die gewünschte eintragen. Die Daten bleiben dabei erhalten.
+Später holt `./deploy/update.sh` wieder den neuesten Stand.
 
 Weitere Einzelheiten stehen in der `README.md`.

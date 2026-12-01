@@ -21,6 +21,10 @@ wie hier gearbeitet wird.
   Sitzungszweig `claude/…`, dann nach `dev` pushen); der Nutzer testet `dev` am Laptop (`git checkout dev`). **`main`** = Stand
   für den Spielbetrieb: Installation und `deploy/update.sh` (holt den Zweig, auf dem der Rechner steht) nutzen `main`; erst
   nach Test und ausdrücklichem Okay `dev` → `main` (Fast-Forward). Kleine, beschreibende Commits.
+  **Versionen:** Stände auf `main` für den Spielbetrieb bekommen einen Tag (`v1.0` = Stand 30.11.2026, danach `v1.1` …; beim
+  Übernehmen nach `main` fragen, ob eine neue Version vergeben werden soll). `update.sh` zeigt `git describe --tags`, wechselt aus
+  einem älteren Stand (detached HEAD) zurück auf `main`. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test`)
+  bei Push auf `main`/`dev`/`claude/**` und PRs.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
   Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes
   Morgenpapier mit feiner Faser (`--grain`), weiße Flächen mit weichem Schatten, Radius 14/10 px, gegossene Plastikknöpfe
