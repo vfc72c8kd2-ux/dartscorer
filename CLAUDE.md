@@ -15,10 +15,12 @@ wie hier gearbeitet wird.
   Playwright durchklicken; Screenshots dem Nutzer schicken. Bei Oberflächen-Änderungen immer ansehen, nicht nur testen.
 - **README** bei neuen Funktionen/Regeln mitpflegen.
 - **Erst fragen, dann speichern (Nutzerwunsch, 26.11.2026):** Fragen nur beantworten, ohne etwas am Projekt zu ändern.
-  Gewünschte Änderungen bauen und testen, dann **vor jedem Commit/Push fragen**, ob sie in den Entwicklungszweig sollen;
+  Gewünschte Änderungen bauen und testen, dann **vor jedem Commit/Push fragen**, ob sie nach `dev` sollen;
   für `main` noch einmal extra fragen. Nie ungefragt committen oder pushen.
-- **Git:** Der Stand von PR #1 (`claude/pensive-tesla-93hmoc`) ist in `main` übernommen (25.11.2026, auf Wunsch des Nutzers);
-  Installation und `deploy/update.sh` nutzen `main`. Neue Änderungen als eigene kleine PRs von `main`. Kleine, beschreibende Commits.
+- **Git (Nutzerwunsch, 01.12.2026):** Zwei Zweige. **`dev`** = Baustelle: neue Änderungen kommen zuerst hierher (über den
+  Sitzungszweig `claude/…`, dann nach `dev` pushen); der Nutzer testet `dev` am Laptop (`git checkout dev`). **`main`** = Stand
+  für den Spielbetrieb: Installation und `deploy/update.sh` (holt den Zweig, auf dem der Rechner steht) nutzen `main`; erst
+  nach Test und ausdrücklichem Okay `dev` → `main` (Fast-Forward). Kleine, beschreibende Commits.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
   Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes
   Morgenpapier mit feiner Faser (`--grain`), weiße Flächen mit weichem Schatten, Radius 14/10 px, gegossene Plastikknöpfe
