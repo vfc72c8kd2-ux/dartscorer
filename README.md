@@ -359,6 +359,11 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Echtzeit  | Server-Sent Events `/api/live/stream` |
 | Frontend  | Vanilla JS ohne Build-Schritt (`public/`) |
 
+**Von außen erreichbar:** Sind `/live` und `/turnier` über das Internet erreichbar (z. B. Cloudflare-Tunnel, nur diese Pfade
+freigeben: `^/((live|turnier)(\.html)?$|api/(live|public)(/|$)|(css|js|fonts|icons|shared)/)`), unter **Boards → „Von außen
+erreichbar“** die Adresse eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin (Einstellung `public_url`,
+`PUT /api/settings/public`, lesbar über `GET /api/public/tv`).
+
 Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).
 

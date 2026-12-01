@@ -1202,3 +1202,13 @@ test('Boards je Wettbewerb: nur gewählte Boards bekommen Spiele, auch nach dem 
   assert.ok(on(b3) === f.games[1].id, 'Spiel 2 auf dem zweiten gewählten Board');
   assert.strictEqual(next.find((n) => n.board_id === b1)?.competition_name, 'Klein', 'Board 1 bleibt beim Turnier');
 });
+
+test('Internetadresse für den QR-Code: wird bereinigt und gespeichert, leer = Adresse im Vereinsheim', () => {
+  const { svc } = setup();
+  assert.strictEqual(svc.tvSettings().public_url, '');
+  assert.strictEqual(svc.savePublicUrl({ public_url: 'dart.meinverein.de/' }).public_url, 'https://dart.meinverein.de');
+  assert.strictEqual(svc.savePublicUrl({ public_url: ' https://dart.meinverein.de ' }).public_url, 'https://dart.meinverein.de');
+  assert.throws(() => svc.savePublicUrl({ public_url: 'https://dart verein.de' }), /Adresse wie/);
+  assert.strictEqual(svc.tvSettings().public_url, 'https://dart.meinverein.de', 'ungültige Eingabe ändert nichts');
+  assert.strictEqual(svc.savePublicUrl({ public_url: '' }).public_url, '');
+});

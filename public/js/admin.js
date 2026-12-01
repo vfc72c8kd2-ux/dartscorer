@@ -272,6 +272,25 @@ function tvCard(tv) {
     h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
 }
 
+/** Internetadresse für Live und Statistiken (QR-Code auf den Tablets zeigt dann dorthin). */
+function publicUrlCard(tv) {
+  const url = h('input', { type: 'url', placeholder: 'https://dart.meinverein.de', value: tv.public_url || '' });
+  const save = async () => {
+    try {
+      const r = await api('PUT', '/api/settings/public', { public_url: url.value });
+      url.value = r.public_url || '';
+      toast(r.public_url ? 'Gespeichert – die QR-Codes zeigen jetzt auf die Internetadresse' : 'Gespeichert – die QR-Codes zeigen wieder auf die Adresse im Vereinsheim', true);
+    } catch (e) { toast(e.message); }
+  };
+  return h('div.card',
+    h('h2', { style: 'margin:0' }, 'Von außen erreichbar'),
+    h('p.muted', 'Sind Live und Statistiken auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel), hier die Adresse ',
+      'eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin und funktionieren auch im Gastnetz und mit mobilen Daten. ',
+      'Leer lassen = QR-Code zeigt auf die Adresse im Vereinsheim.'),
+    h('label', 'Internetadresse', url),
+    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
+}
+
 async function viewBoards() {
   const [boards, games, players, tv] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players'), api('GET', '/api/public/tv')]);
   const open = games.filter((g) => g.status !== 'live');
@@ -286,6 +305,7 @@ async function viewBoards() {
         h('button.small.danger', { onclick: () => deleteBoard(b) }, '×')))))
       : h('div.card.empty', 'Noch keine Boards angelegt.'),
     tvCard(tv),
+    publicUrlCard(tv),
     h('div.card',
       h('h2', 'Spielaufruf'),
       open.length ? h('div.table-wrap', h('table',

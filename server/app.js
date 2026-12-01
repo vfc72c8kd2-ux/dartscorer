@@ -119,6 +119,7 @@ function createApp(db) {
   // ---------- Statistiken (öffentlich, nur lesend) ----------
   app.get('/api/public/tv', wrap(() => svc.tvSettings()));
   app.put('/api/settings/tv', admin, wrap((req) => svc.saveTvSettings(req.body || {})));
+  app.put('/api/settings/public', admin, wrap((req) => svc.savePublicUrl(req.body || {})));
   app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
   app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));

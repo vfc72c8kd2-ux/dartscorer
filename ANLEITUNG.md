@@ -283,7 +283,10 @@ Turnier schon läuft. Die anderen Boards zeigen dann keine Spiele dieses Turnier
 **Ergebnis von Hand** (z. B. ein Spiel fällt aus): Verwaltung → Turnier → beim Spiel **„Ergebnis eintragen“**.
 
 **QR-Code am Tablet:** Beim nächsten Spiel zeigt jedes Tablet einen großen QR-Code. Wer ihn mit dem Handy scannt
-(Kamera-App), sieht Tabellen, Spiele und Statistik des Turniers. Das Handy muss dafür im Vereins-WLAN sein.
+(Kamera-App), sieht Tabellen, Spiele und Statistik des Turniers. Das Handy muss dafür im Vereins-WLAN sein –
+außer Live und Statistiken sind auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel): Dann unter
+**Boards → „Von außen erreichbar“** die Internetadresse eintragen (z. B. `https://dart.meinverein.de`). Die QR-Codes
+zeigen ab dem nächsten Neuladen der Tablets dorthin und funktionieren auch im Gastnetz und mit mobilen Daten.
 
 **„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).
 Dann tragen die beiden Spieler die Punkte selbst am Tablet ein.

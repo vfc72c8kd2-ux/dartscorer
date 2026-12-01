@@ -18,6 +18,13 @@ let wakeLock = null;
 let aborting = null; // Spiel-ID, die dieses Gerät gerade abbricht
 // Eingabeart, auf dem Tablet gespeichert: 'total' = ganze Aufnahme, 'darts' = Pfeil für Pfeil
 const MODE_KEY = 'dm_input_mode';
+// Internetadresse für den QR-Code (Verwaltung → Boards → „Von außen erreichbar“); leer = Adresse im Vereinsheim
+let publicUrl = (() => { try { return localStorage.getItem('dm_public_url') || ''; } catch { return ''; } })();
+fetch('/api/public/tv').then((r) => (r.ok ? r.json() : null)).then((s) => {
+  if (!s) return;
+  publicUrl = s.public_url || '';
+  try { localStorage.setItem('dm_public_url', publicUrl); } catch { /* egal */ }
+}).catch(() => {});
 let inputMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'darts' ? 'darts' : 'total'; } catch { return 'total'; } })();
 let dartBuf = [];     // bereits eingegebene Pfeile der laufenden Aufnahme
 let dartMult = 1;     // gewählter Ring für den nächsten Pfeil (1, 2 = Double, 3 = Triple)
@@ -263,7 +270,7 @@ function renderNext(g, data, busyBoard, offline) {
  * und sehen Tabellen, Spiele und Statistik – ohne den Link zu kennen. Adresse = die, über die das Tablet den Pi erreicht.
  */
 function turnierQr(g) {
-  const url = `${location.origin}/turnier#/c/${g.competition_id}`;
+  const url = `${publicUrl || location.origin}/turnier#/c/${g.competition_id}`;
   const box = h('div.qr-code', { role: 'img', 'aria-label': `QR-Code: ${url}` });
   try {
     const qr = qrcode(0, 'M');

@@ -1524,7 +1524,20 @@ function createService(db, emitter) {
   /** Fernseher: Link für Ligaspiele bei 3K Live (oder einer anderen externen Live-Seite). */
   function tvSettings() {
     const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
-    return { extern_url: get('tv_extern_url'), extern_label: get('tv_extern_label') || 'Ligaspiel (3K Live)' };
+    return { extern_url: get('tv_extern_url'), extern_label: get('tv_extern_label') || 'Ligaspiel (3K Live)', public_url: get('public_url') };
+  }
+
+  /**
+   * Internetadresse, unter der Live und Statistiken von außen erreichbar sind (z. B. über einen Cloudflare-Tunnel).
+   * Der QR-Code auf den Tablets zeigt dann dorthin statt auf die Adresse im Vereinsheim. Leer = Adresse im Vereinsheim.
+   */
+  function savePublicUrl(data) {
+    let url = String(data.public_url || '').trim().replace(/\/+$/, '');
+    if (url && !/^https?:\/\//i.test(url)) url = `https://${url}`;
+    if (url && !/^https?:\/\/[a-z0-9.-]+(:\d+)?(\/[^\s]*)?$/i.test(url)) throw userError('Bitte eine Adresse wie https://dart.meinverein.de eintragen.');
+    q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run('public_url', url);
+    events.emit('tv');
+    return tvSettings();
   }
 
   function saveTvSettings(data) {
@@ -1693,7 +1706,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings,
+    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings, savePublicUrl,
   };
 }
 
