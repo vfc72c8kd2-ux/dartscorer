@@ -232,6 +232,9 @@ Gilt für **Android-Tablets mit Chrome**.
 7. Ab jetzt den Scorer über das Symbol **„Dart Scorer“** (blau-weiße Dartscheibe) starten – läuft im Vollbild.
 8. In den **Tablet-Einstellungen** die Bildschirm-Abschaltung auf **„nie“** (bzw. die längste Zeit) stellen.
 
+> **Vollbild auch ohne App:** Der Scorer schaltet sich beim ersten Antippen von selbst in den Vollbildmodus, auch im
+> normalen Chrome. Abschalten (z. B. am eigenen Handy): im Spiel **Menü** → **„Vollbild ausschalten“**.
+>
 > Klappt Schritt 1–4 nicht: Die App **„Fully Kiosk Browser“** aus dem Play Store installieren und
 > `http://<Pi-Adresse>/scorer` als Startseite eintragen.
 
@@ -304,6 +307,7 @@ Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
 | Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
 | Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
+| Vollbild | schaltet sich beim ersten Antippen ein; oben **Menü** → **Vollbild ausschalten** bzw. **einschalten** (gilt für dieses Gerät) |
 | Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
 | Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |

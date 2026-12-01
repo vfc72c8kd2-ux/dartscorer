@@ -157,7 +157,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **Pfeil für Pfeil** (Double/Triple vorwählen, dann Zahl; 25, Bull, 0; ⌫ letzter Pfeil; OK = Rest der Pfeile 0).
   Automatisch eingetragen nach 3 Pfeilen, bei Checkout (Dart-Anzahl und Bull-Finish ergeben sich) und bei Bust
   (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
-- **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Partie
+- **Vollbild beim ersten Antippen** (Nutzerwunsch, Adresszeile störte ohne installierte App): `enterFullscreen` in scorer.js
+  (`pointerdown` im Capture, `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
+  abschaltbar im Menü („Vollbild aus-/einschalten“, localStorage `dm_fullscreen`).
+- **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
   abbrechen); Spielerfelder nur Rest, Ø, Darts, letzte 3 Aufnahmen (180er/Checkout-Quote in der Auswertung am Ende); kein
   „am Wurf“-Schild (grüner Rahmen genügt); flache Tasten, Schnelltasten umrandet.
 - **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).

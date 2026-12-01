@@ -166,6 +166,9 @@ deshalb einmalig je Tablet freischalten:
 4. Ab jetzt den Scorer über das Symbol **„Dart Scorer“** starten. Das Board bleibt gespeichert.
    Nebeneffekt der Freischaltung: Der Bildschirm bleibt während eines Spiels automatisch an.
 
+Auch ohne Installation läuft der Scorer im Vollbild: Beim ersten Antippen schaltet er sich selbst um (Browser verlangen
+dafür eine Berührung). Abschaltbar je Gerät im Spiel unter **Menü → „Vollbild ausschalten“**.
+
 Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-Adresse als Startseite.
 
 **iPad (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“.

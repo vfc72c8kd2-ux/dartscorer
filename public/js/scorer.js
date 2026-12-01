@@ -532,6 +532,7 @@ function openMenu() {
       h('button', { onclick: () => { close(); toggleInputMode(); } },
         inputMode === 'darts' ? 'Eingabe: ganze Aufnahme' : 'Eingabe: jeden Pfeil einzeln'),
       h('button', { onclick: () => { close(); location.hash = ''; } }, 'Zur Spieleliste'),
+      h('button', { onclick: () => { close(); toggleFullscreen(); } }, autoFullscreen ? 'Vollbild ausschalten' : 'Vollbild einschalten'),
       h('button.danger', { onclick: () => { close(); abortGame(); } }, 'Partie abbrechen'),
       h('button.primary', { onclick: close }, 'Zurück zum Spiel')),
   );
@@ -827,6 +828,28 @@ document.addEventListener('keydown', (e) => {
   else if (e.key === 'Backspace') backspace();
   else if (e.key === 'Enter') submit(Number(input || 0));
 });
+
+// ---------- Vollbild ----------
+// Beim ersten Antippen in den Vollbildmodus wechseln (Browser erlauben das nur nach einer Berührung). So läuft der
+// Scorer auch ohne installierte App ohne Adresszeile. Je Tablet im Menü abschaltbar (localStorage dm_fullscreen).
+const FS_KEY = 'dm_fullscreen';
+let autoFullscreen = (() => { try { return localStorage.getItem(FS_KEY) !== 'off'; } catch { return true; } })();
+function enterFullscreen() {
+  if (!autoFullscreen || document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (matchMedia('(display-mode: fullscreen)').matches) return;   // installierte App ist schon Vollbild
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch { /* nicht unterstützt */ }
+}
+document.addEventListener('pointerdown', enterFullscreen, true);
+function toggleFullscreen() {
+  autoFullscreen = !autoFullscreen;
+  try { localStorage.setItem(FS_KEY, autoFullscreen ? 'on' : 'off'); } catch { /* egal */ }
+  if (autoFullscreen) enterFullscreen();
+  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  toast(autoFullscreen ? 'Vollbild eingeschaltet' : 'Vollbild ausgeschaltet', true);
+}
 
 // Bildschirm wach halten
 async function requestWake() {
