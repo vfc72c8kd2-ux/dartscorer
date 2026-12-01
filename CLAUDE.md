@@ -142,7 +142,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - **QR-Code zur Turnierseite** (Wunsch) auf der „Nächstes Spiel“-Anzeige des Tablets (nur Wettbewerbsspiele):
-  `location.origin + /turnier#/c/<id>`, rechts im Querformat bzw. unten im Hochformat, weißer Kasten. Erzeugt im Browser mit
+  `location.origin + /turnier#/c/<id>` bzw. die **Internetadresse** aus Boards → „Von außen erreichbar“ (`settings.public_url`,
+  `savePublicUrl`, ergänzt `https://`, ohne Schrägstrich am Ende; Tablet merkt sie in localStorage `dm_public_url`; Nutzer hat eine
+  Domain bei Cloudflare, Tunnel gibt nur `/live`, `/turnier`, `/api/live|public`, Dateien frei), rechts im Querformat bzw. unten im Hochformat, weißer Kasten. Erzeugt im Browser mit
   `public/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT, Kazuhiko Arase – eingebundene Datei, keine npm-Abhängigkeit).
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
@@ -177,6 +179,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
   normale Live-Seite: **Kästen „Nächstes Spiel“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „Nächstes Spiel“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
+- Kopfzeile der Live-Seite nur noch „Turniere & Statistiken“ (Links „Verwaltung“ und „TV-Modus“ entfernt, Nutzerwunsch: von außen
+  per Tunnel nicht erreichbar; Fernseher öffnet `/tv` direkt).
 - Nach einem Checkout 5 Sekunden „Check“ auf der Kachel, dann das neue Leg.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
