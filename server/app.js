@@ -4,10 +4,11 @@ const { EventEmitter } = require('node:events');
 const express = require('express');
 const { createService } = require('./service');
 const { createAuth } = require('./auth');
+const { createKopie } = require('./kopie');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 
-function createApp(db) {
+function createApp(db, { kopieOptions = {} } = {}) {
   const events = new EventEmitter();
   events.setMaxListeners(0);
   const svc = createService(db, events);
@@ -32,6 +33,15 @@ function createApp(db) {
   const id = (req) => Number(req.params.id);
   const anyUser = auth.requireRole();
   const admin = auth.requireRole('admin');
+  const kopie = createKopie({ db, svc, events, ...kopieOptions });
+  // für Cloudflare-Aufrufe (asynchron)
+  const wrapAsync = (fn) => async (req, res) => {
+    try { res.json(await fn(req, res)); } catch (e) {
+      const status = e.status || 500;
+      if (status === 500) console.error(e);
+      res.status(status).json({ error: e.message });
+    }
+  };
 
   // ---------- Anmeldung ----------
   app.get('/api/auth/me', (req, res) => res.json({ user: req.user, setupNeeded: auth.userCount() === 0 }));
@@ -120,6 +130,11 @@ function createApp(db) {
   app.get('/api/public/tv', wrap(() => svc.tvSettings()));
   app.put('/api/settings/tv', admin, wrap((req) => svc.saveTvSettings(req.body || {})));
   app.put('/api/settings/public', admin, wrap((req) => svc.savePublicUrl(req.body || {})));
+  // Kopie der Statistiken bei Cloudflare (springt ein, wenn der Vereinsrechner aus ist)
+  app.get('/api/settings/kopie', admin, wrap(() => kopie.status()));
+  app.post('/api/settings/kopie', admin, wrapAsync((req) => kopie.setup(req.body || {})));
+  app.post('/api/settings/kopie/upload', admin, wrapAsync(() => kopie.upload({ force: true })));
+  app.delete('/api/settings/kopie', admin, wrapAsync(() => kopie.disable()));
   app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
   app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));
@@ -174,7 +189,7 @@ function createApp(db) {
   app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
   app.use(express.static(PUBLIC, { index: false }));
 
-  return { app, svc, auth, events };
+  return { app, svc, auth, events, kopie };
 }
 
 module.exports = { createApp };

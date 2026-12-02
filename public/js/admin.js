@@ -291,6 +291,62 @@ function publicUrlCard(tv) {
     h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
 }
 
+/**
+ * Kopie der Statistiken bei Cloudflare: Ist der Vereinsrechner aus, zeigt die Internetadresse die letzte Kopie.
+ * Einmal einrichten mit einem API-Schlüssel, danach lädt der Rechner die Kopie automatisch hoch.
+ */
+function kopieCard(tv) {
+  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Kopie bei Cloudflare'));
+  const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const busy = (btn, text) => { btn.disabled = true; btn.textContent = text; };
+  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
+  const draw = (st) => {
+    const intro = h('p.muted', 'Ist der Vereinsrechner aus, sind Tabellen und Statistiken unter der Internetadresse trotzdem erreichbar: ',
+      'Cloudflare zeigt dann die letzte Kopie. Live gibt es nur, solange der Rechner läuft. Die Kopie wird automatisch ',
+      'etwa eine Minute nach jeder Änderung hochgeladen.');
+    if (!st.configured) {
+      const token = h('input', { type: 'password', autocomplete: 'off', placeholder: 'API-Schlüssel von Cloudflare einfügen' });
+      const go = h('button.primary', {
+        onclick: async () => {
+          busy(go, 'Wird eingerichtet …');
+          try { draw(await api('POST', '/api/settings/kopie', { token: token.value })); toast('Eingerichtet – die Kopie ist bei Cloudflare', true); } catch (e) { toast(e.message); draw(await api('GET', '/api/settings/kopie')); }
+        },
+      }, 'Einrichten');
+      show(intro,
+        !tv.public_url && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Internetadresse eintragen und speichern.'),
+        h('ol.muted', { style: 'margin:.2rem 0 .8rem;padding-left:1.2rem;line-height:1.6' },
+          h('li', 'Bei Cloudflare anmelden, oben rechts auf das Profil tippen, dann „My Profile“, „API Tokens“ und „Create Token“.'),
+          h('li', 'Bei der Vorlage „Edit Cloudflare Workers“ auf „Use template“ tippen.'),
+          h('li', 'Unter „Permissions“ mit „Add more“ eine Zeile ergänzen: „Zone“, „Zone“, „Read“.'),
+          h('li', 'Unter „Account Resources“ euer Konto und unter „Zone Resources“ eure Domain wählen, dann „Continue to summary“ und „Create Token“.'),
+          h('li', 'Den angezeigten Schlüssel kopieren, hier einfügen und „Einrichten“ antippen.')),
+        h('label', 'API-Schlüssel', token),
+        st.error && h('p', { style: 'color:var(--color-live)' }, st.error),
+        h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, go));
+      return;
+    }
+    const now = h('button', {
+      onclick: async () => {
+        busy(now, 'Wird hochgeladen …');
+        try { draw(await api('POST', '/api/settings/kopie/upload')); toast('Kopie hochgeladen', true); } catch (e) { toast(e.message); draw(await api('GET', '/api/settings/kopie')); }
+      },
+    }, 'Jetzt hochladen');
+    const off = h('button.danger', {
+      onclick: async () => {
+        if (!confirm('Kopie bei Cloudflare ausschalten? Ist der Vereinsrechner aus, ist die Internetadresse dann nicht mehr erreichbar.')) return;
+        try { const r = await api('DELETE', '/api/settings/kopie'); if (r.warning) toast(r.warning); else toast('Ausgeschaltet', true); draw(r); } catch (e) { toast(e.message); }
+      },
+    }, 'Ausschalten');
+    show(intro,
+      h('p', 'Eingerichtet für ', h('strong', st.host), '. ',
+        st.last_upload ? `Zuletzt hochgeladen: ${when(st.last_upload)} (${Math.max(1, Math.round(st.size / 1024))} KB).` : 'Noch nichts hochgeladen.'),
+      st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
+      h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' }, off, now));
+  };
+  api('GET', '/api/settings/kopie').then(draw).catch((e) => box.append(h('p', e.message)));
+  return box;
+}
+
 async function viewBoards() {
   const [boards, games, players, tv] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players'), api('GET', '/api/public/tv')]);
   const open = games.filter((g) => g.status !== 'live');
@@ -306,6 +362,7 @@ async function viewBoards() {
       : h('div.card.empty', 'Noch keine Boards angelegt.'),
     tvCard(tv),
     publicUrlCard(tv),
+    kopieCard(tv),
     h('div.card',
       h('h2', 'Spielaufruf'),
       open.length ? h('div.table-wrap', h('table',

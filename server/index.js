@@ -8,7 +8,8 @@ const PORT = Number(process.env.PORT) || 3000;
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'dartscorer.db');
 
 const db = openDb(DB_FILE);
-const { app, auth } = createApp(db);
+const { app, auth, kopie } = createApp(db);
+kopie.start(); // Kopie bei Cloudflare nach dem Start erneuern (falls eingerichtet)
 
 // Optional: erstes Admin-Konto per Umgebungsvariablen anlegen
 if (auth.userCount() === 0 && process.env.ADMIN_PASSWORD) {

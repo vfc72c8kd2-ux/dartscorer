@@ -288,6 +288,11 @@ außer Live und Statistiken sind auch über das Internet erreichbar (z. B. per C
 **Boards → „Von außen erreichbar“** die Internetadresse eintragen (z. B. `https://dart.meinverein.de`). Die QR-Codes
 zeigen ab dem nächsten Neuladen der Tablets dorthin und funktionieren auch im Gastnetz und mit mobilen Daten.
 
+**Statistiken auch bei ausgeschaltetem Rechner:** Unter **Boards → „Kopie bei Cloudflare“** einmal den Schlüssel von
+Cloudflare einfügen (die Schritte stehen dort). Danach legt der Rechner nach jeder Änderung automatisch eine Kopie der
+Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Internetadresse diese Kopie mit dem Hinweis
+„Stand vom …“. Live gibt es nur, solange der Rechner läuft.
+
 **„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).
 Dann tragen die beiden Spieler die Punkte selbst am Tablet ein.
 

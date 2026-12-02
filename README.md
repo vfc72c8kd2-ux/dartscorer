@@ -372,6 +372,15 @@ freigeben: `^/((live|turnier)(\.html)?$|api/(live|public)(/|$)|(css|js|fonts|ico
 erreichbar“** die Adresse eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin (Einstellung `public_url`,
 `PUT /api/settings/public`, lesbar über `GET /api/public/tv`).
 
+**Kopie bei Cloudflare (Statistiken auch bei ausgeschaltetem Rechner):** Unter **Boards → „Kopie bei Cloudflare“** einmal einen
+API-Schlüssel von Cloudflare einfügen (Vorlage „Edit Cloudflare Workers“ plus „Zone, Zone, Read“; die Schritte stehen auf der Seite).
+Der Rechner legt dann bei Cloudflare einen kleinen Speicher (Workers KV, `dartscorer-kopie`) und ein Programm (Worker, Quelltext
+`deploy/cloudflare-kopie.mjs`) an und hängt es an die Internetadresse. Jede Anfrage geht weiter zuerst zum Rechner; ist er aus,
+zeigt Cloudflare die letzte Kopie von `/turnier` mit dem Hinweis „Der Vereinsrechner ist gerade aus … Stand vom …“, `/live` zeigt
+„Gerade wird nicht gespielt“. Die Kopie wird automatisch hochgeladen (eine Minute nach Änderungen, höchstens alle 5 Minuten, beim
+Start), nur geänderte Einträge; „Jetzt hochladen“ geht auch von Hand. Reicht in der kostenlosen Stufe von Cloudflare.
+„Ausschalten“ löst das Programm wieder von der Internetadresse. (`server/kopie.js`, `/api/settings/kopie`)
+
 Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).
 

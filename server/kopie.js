@@ -1,0 +1,254 @@
+'use strict';
+/*
+ * Kopie der Statistiken bei Cloudflare: Ist der Vereinsrechner aus, liefert Cloudflare die letzte Kopie
+ * von /turnier (Tabellen, Ergebnisse, Statistiken) aus. Live gibt es nur bei laufendem Rechner.
+ *
+ * Einrichten (Verwaltung → Boards → „Kopie bei Cloudflare“) mit einem API-Schlüssel (Vorlage „Edit Cloudflare
+ * Workers“). Der Rechner sucht die Domain der Internetadresse, legt einen Speicher (KV) und den Worker
+ * deploy/cloudflare-kopie.mjs an und hängt ihn an die Internetadresse. Danach lädt er die Kopie automatisch hoch:
+ * eine Minute nach Änderungen, höchstens alle 5 Minuten, und beim Start.
+ * Jede Seite liegt als eigener Eintrag im Speicher („a:“ Daten, „f:“ Dateien, „meta“ Zeitpunkt), damit der Worker
+ * je Anfrage nur wenig liest (kostenlose Stufe: 10 ms Rechenzeit je Anfrage). Hochgeladen werden nur geänderte
+ * Einträge (kostenlose Stufe: 1000 Schreibvorgänge am Tag).
+ */
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+
+const PUBLIC = path.join(__dirname, '..', 'public');
+const WORKER_FILE = path.join(__dirname, '..', 'deploy', 'cloudflare-kopie.mjs');
+const NAME = 'dartscorer-kopie';
+const API = 'https://api.cloudflare.com/client/v4';
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.woff2': 'font/woff2', '.png': 'image/png', '.svg': 'image/svg+xml', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
+};
+
+function userError(msg) { const e = new Error(msg); e.status = 400; return e; }
+
+function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBase = API, delays = {} }) {
+  const wait = { change: 60000, minGap: 300000, retry: 300000, start: 20000, ...delays };
+  const q = (sql) => db.prepare(sql);
+  const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
+  const set = (k, v) => q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v ?? '');
+  const configured = () => !!(get('kopie_token') && get('kopie_kv') && get('kopie_account'));
+
+  // ---------- Cloudflare-Schnittstelle ----------
+  async function cf(method, url, { token = get('kopie_token'), body, form } = {}) {
+    let res;
+    try {
+      res = await fetchImpl(apiBase + url, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: form || (body ? JSON.stringify(body) : undefined),
+      });
+    } catch {
+      throw userError('Cloudflare ist nicht erreichbar – hat der Vereinsrechner Internet?');
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.success === false) {
+      const msg = (data.errors || []).map((e) => e.message).join(', ') || `Fehler ${res.status}`;
+      if (res.status === 401 || res.status === 403) throw userError(`Cloudflare lehnt den Schlüssel ab (${msg}). Bitte Schlüssel und Berechtigungen prüfen.`);
+      throw userError(`Cloudflare meldet: ${msg}`);
+    }
+    return data.result;
+  }
+
+  // ---------- Kopie zusammenstellen ----------
+  function staticFiles() {
+    const files = {};
+    const add = (urlPath, file) => {
+      const type = TYPES[path.extname(file)];
+      if (!type || !fs.existsSync(file)) return;
+      files[urlPath] = { t: type, b: fs.readFileSync(file).toString('base64') };
+    };
+    add('/turnier', path.join(PUBLIC, 'turnier.html'));
+    add('/turnier.html', path.join(PUBLIC, 'turnier.html'));
+    for (const dir of ['css', 'fonts', 'icons']) {
+      for (const f of fs.readdirSync(path.join(PUBLIC, dir))) add(`/${dir}/${f}`, path.join(PUBLIC, dir, f));
+    }
+    for (const f of ['common.js', 'turnier.js']) add(`/js/${f}`, path.join(PUBLIC, 'js', f));
+    return files;
+  }
+
+  /** Alle Daten, die /turnier abfragt (gleiche Pfade wie die öffentliche Schnittstelle). */
+  function buildApi() {
+    const api = {};
+    const put = (p, fn) => { try { api[p] = JSON.stringify(fn()); } catch { /* fehlt dann in der Kopie */ } };
+    const comps = svc.publicCompetitions();
+    api['/api/public/competitions'] = JSON.stringify(comps);
+    put('/api/public/tv', () => svc.tvSettings());
+    for (const c of comps) {
+      let full;
+      try { full = svc.publicCompetition(c.id); } catch { continue; }
+      api[`/api/public/competitions/${c.id}`] = JSON.stringify(full);
+      put(`/api/public/competitions/${c.id}/records`, () => svc.records(c.id));
+      for (const phase of ['alle', 'gruppe', 'ko']) put(`/api/public/competitions/${c.id}/stats?phase=${phase}`, () => svc.playerStats(c.id, phase));
+      for (const f of full.fixtures || []) {
+        for (const g of f.games || []) if (g.status === 'live' || g.status === 'finished') put(`/api/public/games/${g.id}`, () => svc.gameDetail(g.id));
+      }
+    }
+    return api;
+  }
+
+  /** Alle Einträge der Kopie: key → { value, base64?, metadata? } */
+  function build() {
+    const entries = {};
+    for (const [p, v] of Object.entries(buildApi())) entries[`a:${p}`] = { value: v };
+    for (const [p, f] of Object.entries(staticFiles())) entries[`f:${p}`] = { value: f.b, base64: true, metadata: { t: f.t } };
+    return entries;
+  }
+
+  const digest = (e) => crypto.createHash('sha1').update(e.value).update(JSON.stringify(e.metadata || {})).digest('base64');
+
+  // ---------- Hochladen ----------
+  let timer = null;
+  let lastAttempt = 0;
+  let running = null;
+
+  async function upload({ force = false } = {}) {
+    if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
+    if (running) return running;
+    running = (async () => {
+      lastAttempt = Date.now();
+      try {
+        await ensureWorker();
+        const entries = build();
+        const known = force ? {} : JSON.parse(get('kopie_keys') || '{}');
+        const now = {};
+        const changed = [];
+        for (const [key, e] of Object.entries(entries)) {
+          now[key] = digest(e);
+          if (known[key] !== now[key]) changed.push({ key, ...e });
+        }
+        const gone = Object.keys(JSON.parse(get('kopie_keys') || '{}')).filter((k) => !(k in now));
+        if (!changed.length && !gone.length) return status();
+        const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
+        changed.push({ key: 'meta', value: JSON.stringify({ at: new Date().toISOString() }) });
+        for (let i = 0; i < changed.length; i += 5000) await cf('PUT', `${base}/bulk`, { body: changed.slice(i, i + 5000) });
+        if (gone.length) await cf('POST', `${base}/bulk/delete`, { body: gone });
+        set('kopie_keys', JSON.stringify(now));
+        set('kopie_last', new Date().toISOString());
+        set('kopie_size', String(Object.values(entries).reduce((n, e) => n + e.value.length, 0)));
+        set('kopie_count', String(changed.length - 1));
+        set('kopie_error', '');
+        return status();
+      } catch (e) {
+        set('kopie_error', e.message);
+        throw e;
+      } finally {
+        running = null;
+      }
+    })();
+    return running;
+  }
+
+  /** Worker-Programm hochladen, wenn es neu ist oder sich nach einem Update geändert hat. */
+  async function ensureWorker(force = false) {
+    const code = fs.readFileSync(WORKER_FILE, 'utf8');
+    const hash = crypto.createHash('sha256').update(code).update(get('kopie_kv')).digest('hex');
+    if (!force && hash === get('kopie_worker_hash')) return;
+    const meta = {
+      main_module: 'worker.mjs',
+      compatibility_date: '2024-11-01',
+      bindings: [{ type: 'kv_namespace', name: 'KOPIE', namespace_id: get('kopie_kv') }],
+    };
+    const form = new FormData();
+    form.append('metadata', new Blob([JSON.stringify(meta)], { type: 'application/json' }), 'metadata.json');
+    form.append('worker.mjs', new Blob([code], { type: 'application/javascript+module' }), 'worker.mjs');
+    await cf('PUT', `/accounts/${get('kopie_account')}/workers/scripts/${NAME}`, { form });
+    set('kopie_worker_hash', hash);
+  }
+
+  /** Nach Änderungen etwas warten (mehrere Würfe → ein Hochladen), höchstens alle 2 Minuten. */
+  function schedule(delay = wait.change) {
+    if (!configured()) return;
+    const earliest = lastAttempt + wait.minGap - Date.now();
+    const ms = Math.max(delay, earliest, 0);
+    if (timer) return;
+    timer = setTimeout(() => {
+      timer = null;
+      upload().catch(() => { schedule(wait.retry); });
+    }, ms);
+    if (timer.unref) timer.unref();
+  }
+
+  // ---------- Einrichten ----------
+  async function setup({ token } = {}) {
+    token = String(token || '').trim();
+    if (!token) throw userError('Bitte den API-Schlüssel von Cloudflare einfügen.');
+    const publicUrl = svc.tvSettings().public_url;
+    if (!publicUrl) throw userError('Bitte zuerst oben die Internetadresse eintragen und speichern.');
+    const host = new URL(publicUrl).hostname.toLowerCase();
+    // Domain (Zone) zur Internetadresse suchen: dart.meinverein.de → meinverein.de
+    const labels = host.split('.');
+    let zone = null;
+    for (let i = 0; i <= labels.length - 2 && !zone; i++) {
+      const name = labels.slice(i).join('.');
+      const found = await cf('GET', `/zones?name=${encodeURIComponent(name)}`, { token });
+      zone = (found || [])[0] || null;
+    }
+    if (!zone) throw userError(`Die Domain von ${host} wurde in deinem Cloudflare-Konto nicht gefunden. Darf der Schlüssel die Domain lesen?`);
+    const account = zone.account.id;
+    // Speicher (KV) anlegen oder wiederverwenden
+    const spaces = await cf('GET', `/accounts/${account}/storage/kv/namespaces?per_page=100`, { token });
+    let kv = (spaces || []).find((n) => n.title === NAME);
+    if (!kv) kv = await cf('POST', `/accounts/${account}/storage/kv/namespaces`, { token, body: { title: NAME } });
+    set('kopie_token', token);
+    set('kopie_account', account);
+    set('kopie_zone', zone.id);
+    set('kopie_kv', kv.id);
+    set('kopie_host', host);
+    set('kopie_keys', '');
+    try {
+      await ensureWorker(true);
+      // Worker an die Internetadresse hängen
+      const pattern = `${host}/*`;
+      const routes = await cf('GET', `/zones/${zone.id}/workers/routes`);
+      const route = (routes || []).find((r) => r.pattern === pattern);
+      if (route && route.script !== NAME) await cf('PUT', `/zones/${zone.id}/workers/routes/${route.id}`, { body: { pattern, script: NAME } });
+      const id = route ? route.id : (await cf('POST', `/zones/${zone.id}/workers/routes`, { body: { pattern, script: NAME } })).id;
+      set('kopie_route', id);
+      return await upload({ force: true });
+    } catch (e) {
+      set('kopie_error', e.message);
+      throw e;
+    }
+  }
+
+  /** Ausschalten: Worker von der Internetadresse lösen (Seiten kommen dann wieder nur vom Pi) und Schlüssel vergessen. */
+  async function disable() {
+    const zone = get('kopie_zone');
+    const route = get('kopie_route');
+    let warning = '';
+    if (zone && route && get('kopie_token')) {
+      try { await cf('DELETE', `/zones/${zone}/workers/routes/${route}`); } catch (e) { warning = e.message; }
+    }
+    for (const k of ['kopie_token', 'kopie_account', 'kopie_zone', 'kopie_kv', 'kopie_host', 'kopie_route', 'kopie_keys', 'kopie_count', 'kopie_worker_hash', 'kopie_last', 'kopie_size', 'kopie_error']) set(k, '');
+    clearTimeout(timer); timer = null;
+    return { ...status(), warning };
+  }
+
+  function status() {
+    return {
+      configured: configured(),
+      host: get('kopie_host'),
+      last_upload: get('kopie_last') || null,
+      size: Number(get('kopie_size')) || 0,
+      changed: Number(get('kopie_count')) || 0,
+      error: get('kopie_error') || null,
+    };
+  }
+
+  // Änderungen an Spielen und Wettbewerben → Kopie erneuern
+  for (const ev of ['game', 'competition', 'players', 'teams', 'tv']) events.on(ev, () => schedule());
+
+  function start() {
+    if (configured()) schedule(wait.start);
+  }
+
+  return { setup, upload, disable, status, start, build, schedule };
+}
+
+module.exports = { createKopie };

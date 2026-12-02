@@ -199,6 +199,14 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - Nach einem Checkout 5 Sekunden „Check“ auf der Kachel, dann das neue Leg.
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
+- **Kopie bei Cloudflare** (Nutzerwunsch „Weg 2“: Statistiken erreichbar, auch wenn der Pi aus ist; Pi dauernd an und Server im
+  Internet verworfen): `server/kopie.js` + Worker `deploy/cloudflare-kopie.mjs`. Einrichten mit API-Schlüssel (Boards → „Kopie bei
+  Cloudflare“, `POST /api/settings/kopie`): Zone aus `public_url` suchen, KV `dartscorer-kopie` anlegen, Worker hochladen (Bindung `KOPIE`),
+  Route `<host>/*`. Worker fragt immer zuerst den Pi (Tunnel), nur bei 52x/530/Abbruch Kopie. **Je Seite ein KV-Eintrag** (`a:<Pfad?…>`,
+  `f:<Pfad>` mit Metadaten `{t}`, `meta`), weil die kostenlose Stufe nur 10 ms CPU je Anfrage erlaubt (eine große gzip-Kopie war
+  zu riskant); Hochladen per `/bulk` nur geänderter Einträge (Hash je Eintrag in `settings.kopie_keys`, 1000 Schreibvorgänge/Tag),
+  Entferntes per `/bulk/delete`; Takt: 1 min nach Änderung, höchstens alle 5 min, beim Start; Worker wird nach Updates neu hochgeladen
+  (Hash). Getestet nur mit nachgestelltem Cloudflare (`test/kopie.test.js`), am echten Konto noch nicht.
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage
