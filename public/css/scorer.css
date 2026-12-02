@@ -85,9 +85,12 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-finished table { max-width: 640px; margin: 0 auto var(--space-lg); }
 .s-finished td, .s-finished th { text-align: center; }
 
-@media (max-width: 760px), (orientation: portrait) {
+/* Schmales Handy: Schnelltasten als Streifen über dem Ziffernblock. Tablet (auch hochkant) siehe „T-Form“ am Ende. */
+@media (max-width: 760px) {
   .s-input { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
   .s-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 760px), (orientation: portrait) {
   .s-player .meta { gap: var(--space-xs); font-size: var(--text-xs); }
 }
 
@@ -250,4 +253,40 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
   .next-marker-name { font-size: clamp(1.6rem, 6vh, 2.6rem); }
   .next-actions button { min-height: 52px; }
   .next-qr { padding: var(--space-sm); }
+}
+
+/* T-Form (Testabend: Schnelltasten zu klein): oben die Spielstände, unten links die Schnelltasten groß,
+   unten rechts die Zifferntasten – im Quer- und im Hochformat (Tablet). */
+.key.quick, .key.zero, .key.undo, .key.alt { font: var(--display-weight) clamp(1.6rem, 4.2dvh, 2.4rem)/1 var(--font-display); }
+.key.quick { color: var(--color-ink); }
+.key.zero, .key.undo, .key.alt { font-size: clamp(1.2rem, 3dvh, 1.7rem); }
+.s-quick { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+@media (orientation: portrait) and (min-width: 761px) {
+  .s-players { min-height: 33dvh; }
+  .s-player { display: flex; flex-direction: column; justify-content: center; }
+  .s-player .rest { font-size: clamp(4rem, min(17vw, 12dvh), 10rem); }
+  .s-input { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .key { min-height: 0; }
+}
+/* Mehr Abstand zwischen den Tasten (Testabend: man hat sich leicht vertippt); Schnelltasten und Ziffern deutlich getrennt */
+.s-input { column-gap: var(--space-lg); padding: 0 var(--space-sm) var(--space-sm); }
+.s-quick, .s-pad { gap: var(--space-sm); }
+@media (orientation: landscape) and (max-height: 640px) {
+  .s-input { column-gap: var(--space-md); padding: 0 var(--space-xs) var(--space-xs); }
+  .s-quick, .s-pad { gap: var(--space-xs); }
+}
+@media (max-width: 760px) { .s-input { row-gap: var(--space-sm); } }
+/* Größere Schrift (Testabend: kaum lesbar): Ziffern, eingetippte Zahl, Angaben unter dem Rest */
+.s-pad > .key { font-size: clamp(2rem, 5.5dvh, 3.4rem); }
+.s-pad > .key.ok { font-size: clamp(1.8rem, 4.5dvh, 2.8rem); }
+.s-display .val { font-size: clamp(2.2rem, 6dvh, 3.6rem); }
+.s-display .hint { font-size: var(--text-lg); }
+.s-player .meta, .s-player.meta { font-size: clamp(1.05rem, 2.6dvh, 1.5rem); gap: var(--space-xs) var(--space-lg); }
+.s-player .history span { font-size: clamp(1.05rem, 2.6dvh, 1.5rem); }
+.s-player .checkout { font-size: clamp(1.2rem, 3.2dvh, 1.9rem); }
+.s-player .name { font-size: clamp(1.125rem, 2.8dvh, 1.6rem); }
+.s-player .legs { font-size: clamp(1.6rem, 4dvh, 2.4rem); }
+.s-player .legs small { font-size: clamp(.9rem, 2dvh, 1.2rem); }
+@media (orientation: landscape) and (max-height: 640px) {
+  .s-display .val { font-size: clamp(1.8rem, 7dvh, 2.6rem); }
 }
