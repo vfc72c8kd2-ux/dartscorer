@@ -133,8 +133,16 @@ function createService(db, emitter) {
    *    Die Schreiber werden danach passend eingeteilt (replanBusyMarkers); ist niemand frei, hat das
    *    Spiel keinen Schreiber und die Spieler schreiben selbst. Die Auswahl hängt bewusst nicht von den
    *    Schreibern ab, sonst würde das Einteilen der Schreiber die Vorschläge wieder verändern.
+   *  - Ein Vorschlag bleibt stehen, solange er noch passt (Testabend: Startete ein Tablet sein Spiel,
+   *    sprangen die Vorschläge der anderen Boards um, weil sich die Gruppenlast änderte – verwirrend).
    * Liefert Map boardId → Spiel (mit Namen, Schreiber …).
    */
+  const shownNext = new Map(); // boardId → zuletzt vorgeschlagene Spiel-ID
+  function forgetShownNext(competitionId) {
+    for (const [bid, gid] of shownNext) {
+      if (q('SELECT f.competition_id AS c FROM games g JOIN fixtures f ON f.id=g.fixture_id WHERE g.id=?').get(gid)?.c === competitionId) shownNext.delete(bid);
+    }
+  }
   function boardNext(boards = listBoardsRaw()) {
     const games = listGames({ status: 'live,pending,waiting' });
     // Beschäftigt: wer gerade spielt oder schreibt
@@ -171,20 +179,33 @@ function createService(db, emitter) {
       for (const g of first.values()) teamNext.add(g.id);
     }
     const fitsBoard = (g, b) => onBoard(g, b) && (!g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id));
-    for (const b of boards) {
-      const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
-      if (queued) { out.set(b.id, queued); occupy(queued); }
-    }
-    for (const b of boards) {
-      if (out.has(b.id) || games.some((g) => g.board_id === b.id && g.status === 'live')) continue;
-      const valid = free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
-      if (!valid.length) continue;
-      const g = valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best));
+    // Gewähltes Spiel belegt seine Spieler und zählt für die Gruppenlast wie ein laufendes Spiel
+    const choose = (b, g) => {
       out.set(b.id, g);
-      const l = g.stage === 'group' && load.get(`${g.competition_id}:${g.group_no}`);
+      const l = g.stage === 'group' && g.status !== 'live' && load.get(`${g.competition_id}:${g.group_no}`);
       if (l) { l.open -= g.legs_to_win; l.live += 1; }
       occupy(g);
+    };
+    for (const b of boards) {
+      const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
+      if (queued) choose(b, queued);
     }
+    const isFree = (b) => !out.has(b.id) && !games.some((g) => g.board_id === b.id && g.status === 'live');
+    const validFor = (b) => free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
+    // Bisherige Vorschläge behalten, solange sie noch möglich sind
+    for (const b of boards) {
+      if (!isFree(b) || !shownNext.has(b.id)) continue;
+      const prev = validFor(b).find((x) => x.id === shownNext.get(b.id));
+      if (prev) choose(b, prev);
+    }
+    for (const b of boards) {
+      if (!isFree(b)) continue;
+      const valid = validFor(b);
+      if (!valid.length) continue;
+      choose(b, valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best)));
+    }
+    shownNext.clear();
+    for (const [bid, g] of out) shownNext.set(bid, g.id);
     return out;
   }
 
@@ -468,7 +489,9 @@ function createService(db, emitter) {
       }
       q(`UPDATE competitions SET status='running' WHERE id=?`).run(id);
       for (const f of fixtureRows('WHERE f.competition_id=? ORDER BY f.id', id)) refreshReadiness(f.id);
-      // Erst jetzt stehen alle Spiele fest: Schreiber der nächsten Spiele an den Boards noch einmal prüfen
+      // Erst jetzt stehen alle Spiele fest: Vorschläge aus dem halb angelegten Spielplan vergessen,
+      // Schreiber der nächsten Spiele an den Boards noch einmal prüfen
+      forgetShownNext(id);
       replanBusyMarkers(0);
     });
     events.emit('competition', id);

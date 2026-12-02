@@ -1212,3 +1212,26 @@ test('Internetadresse für den QR-Code: wird bereinigt und gespeichert, leer = A
   assert.strictEqual(svc.tvSettings().public_url, 'https://dart.meinverein.de', 'ungültige Eingabe ändert nichts');
   assert.strictEqual(svc.savePublicUrl({ public_url: '' }).public_url, '');
 });
+
+test('Nächste Begegnung: Vorschläge anderer Boards bleiben stehen, wenn ein Tablet sein Spiel startet', () => {
+  // Testabend: 11 Spieler, 3 Gruppen, 3 Boards – Board 1 startete, Board 2 und 3 zeigten plötzlich andere Spiele
+  const { svc, player } = setup();
+  const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }).id);
+  const ids = Array.from({ length: 11 }, (_, i) => player('P' + i));
+  const c = svc.saveCompetition({ name: 'G', format: 'groups_ko', groups_count: 3, qualifiers: 2, start_score: 301, legs_to_win: 2, ko_legs_to_win: 3 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const shown = () => Object.fromEntries(svc.listBoards().map((b) => [b.id, b.next_game_id]));
+  for (const b of boards) {
+    const before = shown();
+    assert.ok(before[b], 'Board hat einen Vorschlag');
+    svc.setBoard(before[b], b);                 // „Spiel starten“ am Tablet
+    const held = shown();
+    svc.addVisit(before[b], { score: 60 });     // erster Wurf
+    const live = shown();
+    for (const o of boards.filter((x) => x !== b && before[x])) {
+      assert.strictEqual(held[o], before[o], `Board ${o} nach dem Holen`);
+      assert.strictEqual(live[o], before[o], `Board ${o} nach dem ersten Wurf`);
+    }
+  }
+});
