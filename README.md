@@ -238,6 +238,11 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   sie **zuerst die Gruppensieger**. Gibt es weniger Freilose als Gruppensieger, entscheidet unter ihnen, wer in der
   Gruppenphase **die wenigsten Legs abgegeben** hat, bei Gleichstand der höhere Average. (Gibt es mehr Freilose als
   Gruppensieger, gilt dasselbe für die Gruppenzweiten.) Im Baum stehen die Plätze bis dahin als „Freilos 1 (Gruppensieger)“ usw.
+- **K.-o.-Baum über Kreuz:** Spieler derselben Gruppe treffen so spät wie möglich aufeinander. Die Gruppensieger stehen in
+  verschiedenen Hälften (bei 3–4 Gruppen in verschiedenen Vierteln) und treffen sich frühestens im Finale bzw. Halbfinale,
+  ebenso Sieger und Zweiter derselben Gruppe. Beispiel zwei 5er-Gruppen, alle weiter: obere Hälfte 1. A, 2. B, 3. A,
+  4. B und 5. A, untere Hälfte 1. B, 2. A, 3. B, 4. A und 5. B; Freilose für die Plätze 1–3, in Runde 1 spielt 4. gegen 5.
+  der anderen Gruppe.
 - **Gruppen gleichmäßig abarbeiten:** Wird ein Board frei, kommt die Gruppe mit der meisten noch offenen Spielzeit
   (offene Spiele × Legs) dran (bei Gleichstand die mit weniger laufenden Spielen), innerhalb der Gruppe in Rundenreihenfolge. So werden alle
   Gruppen etwa gleichzeitig fertig – auch bei mehr Gruppen als Boards (z. B. 4 Gruppen auf 3 Boards: die Boards

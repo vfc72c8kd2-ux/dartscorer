@@ -71,6 +71,11 @@ wie hier gearbeitet wird.
 - Erste K.-o.-Runde nach Gruppen: **keine Paarung aus derselben Gruppe** (wird automatisch getauscht).
 - **Freilose nach Gruppen: Gruppensieger zuerst** (dann Zweite …); innerhalb desselben Platzes wenigste abgegebene Legs der
   Gruppenphase, Gleichstand → höherer Average (Wunsch des Nutzers; Zwischenstände „nur Average“ bzw. „Legs vor Platz“ verworfen). `S.byesByRecord` in `syncGroupStage` (K.-o. und Trostrunde).
+- **K.-o. nach Gruppen über Kreuz** (Testabend 02.12.2026: 2 × 5er, alle weiter – 1. und 2. derselben Gruppe trafen sich in Runde 2,
+  beide Gruppensieger in einer Hälfte, weil die Freilose der Reihe nach vergeben wurden): `byesByRecord` tauscht nur noch die
+  Freilos-Berechtigten auf Freilos-Plätze (möglichst mit gleichem Gruppenplatz) und verteilt dann je (Gruppenplatz, Freilos ja/nein)
+  so um, dass Duelle derselben Gruppe möglichst spät kommen (Kosten 50^(8 − Runde), Runde = höchstes Bit von Platz-XOR).
+  Der Plan beim Start (`G:g:r` nach `seedOrder`) ist schon über Kreuz; Sicherheitsnetz gegen Gruppen-Duelle in Runde 1 bleibt.
 - Best of: Gruppenphase, K.-o., optional „mehr Legs ab Achtelfinale/Viertelfinale/Halbfinale/Finale“;
   zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
 - **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit

@@ -56,22 +56,62 @@ function avoidSameGroup(pairs) {
 /**
  * K.-o. nach Gruppen: Freilose bekommen zuerst die Gruppensieger (dann die Zweiten …). Innerhalb desselben
  * Gruppenplatzes entscheiden die wenigsten abgegebenen Legs der Gruppenphase, bei Gleichstand der höhere Average.
- * slots: [{ fx, n, position, bye, entrantId }] – bye = Gegner ist ein Freilos.
+ * slots: [{ fx, n, position, bye, entrantId }] – Plätze der 1. Runde (position = Nr. der Begegnung im Plan),
+ * bye = Gegner ist ein Freilos; entrantId = Inhaber laut Plan (Gruppe/Platz, über Kreuz verteilt).
  * info(entrantId) → { legsAgainst, average, place, group }. Liefert neue Zuordnung (entrantId je Platz).
- * Ablauf: Die Besten tauschen ihren Platz mit dem bisherigen Inhaber eines Freilos-Platzes;
- * danach werden Paarungen aus derselben Gruppe durch Tausch wieder aufgelöst.
+ * Ablauf:
+ *  1. Wer laut Bilanz ein Freilos verdient, tauscht mit einem Inhaber eines Freilos-Platzes, der keins verdient.
+ *  2. Überkreuz: Spieler derselben Gruppe sollen sich so spät wie möglich treffen (nie in Runde 1, Sieger und
+ *     Zweiter einer Gruppe erst im Finale …). Dazu tauschen nur Spieler mit gleichem Gruppenplatz und gleichem
+ *     Freilos-Status ihre Plätze, solange das frühe Duelle aus derselben Gruppe vermeidet.
+ *     (Testabend 02.12.2026: vorher wurden die Freilose der Reihe nach vergeben – 1. und 2. derselben Gruppe
+ *     trafen sich in Runde 2, beide Gruppensieger standen in derselben Hälfte.)
  */
 function byesByRecord(slots, info) {
   const out = slots.map((s) => ({ ...s }));
-  const byes = out.filter((s) => s.bye).sort((a, b) => a.position - b.position);
-  if (!byes.length) return out;
-  const rank = out.map((s) => s.entrantId).filter((e) => e != null)
-    .sort((a, b) => info(a).place - info(b).place || info(a).legsAgainst - info(b).legsAgainst || info(b).average - info(a).average || a - b);
-  rank.slice(0, byes.length).forEach((want, i) => {
-    const holder = out.find((s) => s.entrantId === want);
-    if (holder !== byes[i]) [holder.entrantId, byes[i].entrantId] = [byes[i].entrantId, holder.entrantId];
-  });
-  // Paarungen ohne Freilos: niemand gegen jemanden aus derselben Gruppe
+  const filled = out.filter((s) => s.entrantId != null);
+  // 1. Freilose nach Bilanz
+  const byes = filled.filter((s) => s.bye);
+  if (byes.length) {
+    const rank = filled.map((s) => s.entrantId)
+      .sort((a, b) => info(a).place - info(b).place || info(a).legsAgainst - info(b).legsAgainst || info(b).average - info(a).average || a - b);
+    const deserve = new Set(rank.slice(0, byes.length));
+    for (const holder of byes.filter((s) => !deserve.has(s.entrantId))) {
+      // Tauschpartner: verdient ein Freilos, hat keins – möglichst mit gleichem Gruppenplatz wie der bisherige Inhaber
+      const cands = filled.filter((s) => !s.bye && deserve.has(s.entrantId));
+      const same = cands.find((s) => info(s.entrantId).place === info(holder.entrantId).place);
+      const other = same || cands.sort((a, b) => rank.indexOf(a.entrantId) - rank.indexOf(b.entrantId))[0];
+      if (other) [holder.entrantId, other.entrantId] = [other.entrantId, holder.entrantId];
+    }
+  }
+  // 2. Gruppen über Kreuz: frühe Duelle aus derselben Gruppe kosten viel, späte wenig
+  const idx = (s) => s.position * 2 + (s.n - 1);           // Platz im Turnierbaum
+  const meet = (a, b) => Math.floor(Math.log2(idx(a) ^ idx(b))) + 1; // Runde, in der sich die beiden treffen können
+  const cost = () => {
+    let c = 0;
+    for (let i = 0; i < filled.length; i++) {
+      for (let j = i + 1; j < filled.length; j++) {
+        if (info(filled[i].entrantId).group === info(filled[j].entrantId).group) c += 50 ** (8 - meet(filled[i], filled[j]));
+      }
+    }
+    return c;
+  };
+  const cls = (s) => `${info(s.entrantId).place}:${s.bye ? 1 : 0}`;
+  let best = cost();
+  for (let improved = true, guard = 0; improved && guard < 50; guard++) {
+    improved = false;
+    for (let i = 0; i < filled.length; i++) {
+      for (let j = i + 1; j < filled.length; j++) {
+        const a = filled[i];
+        const b = filled[j];
+        if (cls(a) !== cls(b) || info(a.entrantId).group === info(b.entrantId).group) continue;
+        [a.entrantId, b.entrantId] = [b.entrantId, a.entrantId];
+        const c = cost();
+        if (c < best) { best = c; improved = true; } else [a.entrantId, b.entrantId] = [b.entrantId, a.entrantId];
+      }
+    }
+  }
+  // Sicherheitsnetz: bleibt in Runde 1 eine Paarung aus derselben Gruppe, zweiten Platz mit einer anderen Paarung tauschen
   const byFx = new Map();
   for (const s of out) if (!s.bye) byFx.set(s.fx, [...(byFx.get(s.fx) || []), s]);
   const pairs = [...byFx.values()].filter((p) => p.length === 2).map((p) => p.sort((a, b) => a.n - b.n));

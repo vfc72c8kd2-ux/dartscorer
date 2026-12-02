@@ -717,8 +717,8 @@ test('Freilos-Vergabe: Gruppensieger zuerst, unter ihnen Gegenlegs, dann Average
     [16, { legsAgainst: 4, average: 80, place: 2, group: 3 }],
   ]);
   const out = schedule.byesByRecord(slots, (e) => info.get(e));
-  const byes = out.filter((s) => s.bye).map((s) => s.entrantId);
-  assert.deepStrictEqual(byes, [15, 13]);
+  const byes = out.filter((s) => s.bye).map((s) => s.entrantId).sort();
+  assert.deepStrictEqual(byes, [13, 15]);
   // Rest: keine Paarung aus derselben Gruppe
   const pairs = [2, 4].map((fx) => out.filter((s) => s.fx === fx).map((s) => info.get(s.entrantId).group));
   for (const [a, b] of pairs) assert.notStrictEqual(a, b);
@@ -1232,6 +1232,75 @@ test('Nächste Begegnung: Vorschläge anderer Boards bleiben stehen, wenn ein Ta
     for (const o of boards.filter((x) => x !== b && before[x])) {
       assert.strictEqual(held[o], before[o], `Board ${o} nach dem Holen`);
       assert.strictEqual(live[o], before[o], `Board ${o} nach dem ersten Wurf`);
+    }
+  }
+});
+
+/** Spielt die Gruppenphase mit zufälligen (aber festen) Siegern durch und liefert Gruppenplatz/Gruppe je Teilnehmer. */
+function playGroups(svc, compId, seed) {
+  let x = seed;
+  const rnd = () => { x = (x * 1103515245 + 12345) % 2147483648; return x / 2147483648; };
+  for (const f of svc.getCompetition(compId).fixtures.filter((y) => y.stage === 'group')) for (const g of f.games) win(svc, g.id, rnd() < 0.5 ? 0 : 1);
+  const comp = svc.getCompetition(compId);
+  const where = new Map();
+  for (const gr of comp.groups) gr.standings.forEach((r, i) => where.set(r.entrantId, { group: gr.group_no, place: i + 1 }));
+  return { comp, where };
+}
+
+test('K.-o. nach Gruppen über Kreuz: 2 Fünfergruppen, alle weiter (Testabend)', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const { svc, player } = setup();
+    const c = svc.saveCompetition({ name: 'T', format: 'groups_ko', groups_count: 2, qualifiers: 5, ...S301 });
+    svc.setEntrants(c.id, Array.from({ length: 10 }, (_, i) => ({ player1_id: player('P' + i) })));
+    svc.startCompetition(c.id, { shuffle: true });
+    const { comp, where } = playGroups(svc, c.id, seed);
+    const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1).sort((a, b) => a.position - b.position);
+    // Turnierbaum: je Hälfte (Begegnung 0–3 bzw. 4–7) die Plätze 1–5, Gruppen abwechselnd
+    const half = (h) => r1.slice(h * 4, h * 4 + 4).flatMap((f) => [f.entrant1_id, f.entrant2_id]).filter(Boolean).map((e) => where.get(e));
+    for (const h of [0, 1]) {
+      const ps = half(h).sort((a, b) => a.place - b.place);
+      assert.deepStrictEqual(ps.map((p) => p.place), [1, 2, 3, 4, 5], `Hälfte ${h}: je ein Spieler jedes Platzes`);
+      for (let i = 1; i < 5; i++) assert.notStrictEqual(ps[i].group, ps[i - 1].group, `Hälfte ${h}: Gruppen abwechselnd (Platz ${i}/${i + 1})`);
+    }
+    // Freilose: die Plätze 1–3; Runde 1 nur 4. gegen 5. der anderen Gruppe
+    for (const f of r1) {
+      if (f.status === 'bye') assert.ok(where.get(f.entrant1_id ?? f.entrant2_id).place <= 3);
+      else {
+        const [a, b] = [where.get(f.entrant1_id), where.get(f.entrant2_id)];
+        assert.notStrictEqual(a.group, b.group);
+        assert.deepStrictEqual([a.place, b.place].sort(), [4, 5]);
+      }
+    }
+    // Runde 2 zwischen zwei Freilos-Inhabern: nie dieselbe Gruppe
+    for (const f of comp.fixtures.filter((y) => y.stage === 'ko' && y.round === 2 && y.entrant1_id && y.entrant2_id)) {
+      assert.notStrictEqual(where.get(f.entrant1_id).group, where.get(f.entrant2_id).group, 'Runde 2 aus derselben Gruppe');
+    }
+  }
+});
+
+test('K.-o. nach Gruppen über Kreuz: verschiedene Gruppenzahlen, Sieger getrennt, Runde 1 nie dieselbe Gruppe', () => {
+  const cases = [[2, 8, 2], [2, 8, 4], [2, 6, 3], [3, 12, 2], [3, 12, 4], [3, 11, 3], [4, 16, 2], [4, 16, 3], [4, 20, 4]];
+  for (const [groups, players, qual] of cases) {
+    for (let seed = 1; seed <= 4; seed++) {
+      const { svc, player } = setup();
+      const c = svc.saveCompetition({ name: 'T', format: 'groups_ko', groups_count: groups, qualifiers: qual, consolation: true, ...S301 });
+      svc.setEntrants(c.id, Array.from({ length: players }, (_, i) => ({ player1_id: player('P' + i) })));
+      svc.startCompetition(c.id, { shuffle: true });
+      const { comp, where } = playGroups(svc, c.id, seed * 7 + groups);
+      const label = `${groups} Gruppen, ${players} Spieler, ${qual} weiter, Lauf ${seed}`;
+      for (const stage of ['ko', 'consolation']) {
+        const r1 = comp.fixtures.filter((f) => f.stage === stage && f.round === 1);
+        for (const f of r1.filter((y) => y.entrant1_id && y.entrant2_id)) {
+          assert.notStrictEqual(where.get(f.entrant1_id).group, where.get(f.entrant2_id).group, `${label}, ${stage}: Runde 1 aus derselben Gruppe`);
+        }
+      }
+      // Gruppensieger: bei 2 Gruppen in verschiedenen Hälften, bei 3–4 Gruppen in verschiedenen Vierteln
+      const r1 = comp.fixtures.filter((f) => f.stage === 'ko' && f.round === 1);
+      const size = r1.length * 2;
+      const part = size / (groups <= 2 ? 2 : 4);
+      const winners = r1.flatMap((f) => [[f.entrant1_id, f.position * 2], [f.entrant2_id, f.position * 2 + 1]])
+        .filter(([e]) => e && where.get(e).place === 1).map(([, i]) => Math.floor(i / part));
+      if (size >= 4) assert.strictEqual(new Set(winners).size, winners.length, `${label}: Gruppensieger zu früh gegeneinander`);
     }
   }
 });
