@@ -17,7 +17,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Ausbullen ab 30/45/60/… Darts** – haben beide Spieler im Leg die Grenze erreicht, fragt das Tablet, wer den
   Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „Ausbullen“ und danach „Bull“.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
-  Großes Ziffernfeld, Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), „Rest“-Eingabe,
+  Aufteilung in **T-Form** (Tablet quer und hochkant): oben die Spielstände, unten links große Schnelltasten
+  (26, 41, 45, 60, 100, 140, 180 …), unten rechts das Ziffernfeld, mit deutlichem Abstand zwischen den Tasten; „Rest“-Eingabe,
   Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Rest im Checkout-Bereich **grün**, Bogey-Zahlen (159, 162, 163, 165, 166, 168, 169) **orange** – auch in der Live-Ansicht.
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
@@ -189,8 +190,9 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    mit Runde und Schreiber. Dort kann der **Anwurf getauscht** und das **Spiel gestartet** werden;
    „Andere Partie wählen“ öffnet die Liste. Zuerst kommt ein Spiel, das die Turnierleitung dem Board
    zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
-   bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen; startet ein anderes Tablet
-   die Begegnung zuerst, springt die Anzeige automatisch weiter. Vor dem ersten Wurf zeigt das Spiel einen deutlichen
+   bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen. Ein angezeigter Vorschlag **bleibt stehen**,
+   wenn an einem anderen Board ein Spiel startet; er wechselt nur, wenn er nicht mehr möglich ist (z. B. ein anderes
+   Tablet hat die Begegnung zuerst gestartet). Vor dem ersten Wurf zeigt das Spiel einen deutlichen
    Balken „Anwurf: …“ mit „Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
 4. Die Liste (über „Andere Partie wählen“) zeigt
    - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),

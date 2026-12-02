@@ -131,7 +131,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Nächste Begegnung je Board** berechnet der Server (`boardNext` in `service.js`); Tablet und Live-Ansicht zeigen dieselbe.
   Regeln: zugewiesenes Spiel (Warteschlange) zuerst; sonst freie Spiele in fairer Gruppenreihenfolge (Last wird nach jedem
   Vorschlag fortgeschrieben → verschiedene Gruppen); niemand spielt an zwei Boards; wer gerade spielt oder schreibt, wird
-  nicht vorgeschlagen. **Alle Boards werden genutzt** (Nutzerwunsch „Variante 2“, z. B. Jeder gegen jeden mit 6 Spielern
+  nicht vorgeschlagen. **Vorschläge bleiben stehen** (Testabend 02.12.2026: startete ein Tablet, sprangen die anderen Boards
+  auf andere Spiele um): `shownNext` merkt den letzten Vorschlag je Board, er bleibt, solange er noch möglich ist; beim
+  Turnierstart vergessen (`forgetShownNext`). **Alle Boards werden genutzt** (Nutzerwunsch „Variante 2“, z. B. Jeder gegen jeden mit 6 Spielern
   auf 3 Boards): Schreiber blockieren kein Board, sie werden danach eingeteilt; ist niemand frei, hat das Spiel keinen
   Schreiber und Tablet/Live zeigen „Schreiber: selbst“ (vorher blieb ein Board leer). Die Auswahl in `boardNext` hängt
   bewusst nicht von den Schreibern ab (sonst ändert das Einteilen die Vorschläge).
@@ -165,6 +167,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
   abbrechen); Spielerfelder nur Rest, Ø, Darts, letzte 3 Aufnahmen (180er/Checkout-Quote in der Auswertung am Ende); kein
   „am Wurf“-Schild (grüner Rahmen genügt); flache Tasten, Schnelltasten umrandet.
+- **T-Form auch hochkant** (Testabend 02.12.2026, Schrift/Schnelltasten zu klein, Vertippen): oben Spielstände (hochkant ≥ ⅓ Höhe),
+  unten links Schnelltasten groß, rechts Ziffern; Tastenabstand 12 px, zwischen den Blöcken 24 px (bei ≤ 640 px Höhe 8/16 px);
+  Ziffern, Ø/Darts, letzte Aufnahmen, Checkout-Weg, Legs in `dvh`-abhängiger Größe. Nur Handy < 761 px Breite stapelt Schnelltasten über den Ziffern.
+  Blöcke am Ende von `scorer.css`.
 - **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).
 - **Rest-Vorschau** (Wunsch, `updatePreview` in `scorer.js`): getippte bzw. einzeln eingegebene, noch nicht bestätigte
   Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“), Checkout-Weg mit den übrigen Pfeilen
@@ -192,7 +198,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   bräuchte das (bei 3K nachfragen/erlauben lassen). Mauszeiger im TV-Modus nur bei Stillstand ausgeblendet.
 - **TV-Modus** `/live?tv` für den Fernseher im Vereinsheim: ganzer Bildschirm ohne Scrollen, Raster je nach Spielanzahl
   (Kachel ideal 2:1 → 1 groß, **2 nebeneinander in der Größe der 2×2-Kacheln, senkrecht mittig** (Wunsch), 3–4 als 2×2, bei **ungerader Anzahl (3, 5 …) die letzte Kachel mittig** in ihrer Reihe (Wunsch), 6 als 2×3), Schrift in `em` relativ zu einer per JS berechneten
-  Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel,
+  Kachelgröße, Rest-Größe so, dass drei Ziffern in eine Kachelhälfte passen. Turnier/Runde in der Kopfzeile der Kachel, **Darts/Avg/Legs groß** (Fuß 1,1em, Werte und Legs 2,1em; Testabend: vorher unlesbar),
   letzte Aufnahme als Zahl **neben** dem Rest (außen, ca. ⅓ der Rest-Größe; Wunsch: „zuletzt …“ darunter war schlecht lesbar).
   Rest **mittig unter dem Namen** (gleich breite Seitenspalten).
   Deutlicher Abstand zwischen den Kacheln (3 % der Bildschirmhöhe); Raster = größte Restzahl, bei Gleichstand (< 3 %)
