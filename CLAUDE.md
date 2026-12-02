@@ -171,6 +171,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   unten links Schnelltasten groß, rechts Ziffern; Tastenabstand 12 px, zwischen den Blöcken 24 px (bei ≤ 640 px Höhe 8/16 px);
   Ziffern, Ø/Darts, letzte Aufnahmen, Checkout-Weg, Legs in `dvh`-abhängiger Größe. Nur Handy < 761 px Breite stapelt Schnelltasten über den Ziffern.
   Blöcke am Ende von `scorer.css`.
+- **Tasten zählen beim Aufsetzen** (Testabend: Eingaben gingen beim schnellen Tippen verloren – zwei Finger = Zoom-Geste, verrutscht
+  = Wischen, Neuaufbau nach „OK“ unter dem Finger): `tapKey` in scorer.js (`pointerdown`, `touch-action: none` auf `.s-input .key`,
+  `click` nur noch für Tastatur mit `detail === 0`). Grüne 1/2/3 (`checkoutKey`): Ziffer sofort, Halten = Checkout; Loslassen wird
+  auch nach Neuaufbau erkannt (Listener am `window` je `pointerId`), sonst würde ein Tipp zum Checkout.
 - **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).
 - **Rest-Vorschau** (Wunsch, `updatePreview` in `scorer.js`): getippte bzw. einzeln eingegebene, noch nicht bestätigte
   Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“), Checkout-Weg mit den übrigen Pfeilen

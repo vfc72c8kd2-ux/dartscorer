@@ -442,7 +442,7 @@ function renderMatch() {
   });
 
   const display = h('div.s-display', h('span.hint', `${currentThrowerName()} wirft`), h('span.val', input || '0'));
-  const key = (label, fn, cls = '') => h('button.key' + cls, { onclick: fn }, label);
+  const key = (label, fn, cls = '') => tapKey(label, fn, cls);
   // Checkout-Bereich: Tasten 1–3 grün (nur mögliche Dart-Anzahlen); gedrückt halten = gecheckt mit n Darts
   const rem = st.players[st.turn].remaining;
   const coMin = Darts.isCheckoutPossible(rem, !!match.double_out) ? Darts.minCheckoutDarts(rem, !!match.double_out) : 99;
@@ -559,7 +559,7 @@ function toggleInputMode() {
 function dartsPanel(st) {
   const remaining = st.players[st.turn].remaining;
   const ev = Darts.evaluateDarts(remaining, dartBuf, !!match.double_out);
-  const key = (label, fn, cls = '', attrs = {}) => h('button.key' + cls, { onclick: fn, ...attrs }, label);
+  const key = (label, fn, cls = '', attrs = {}) => tapKey(label, fn, cls, attrs);
   const slots = [0, 1, 2].map((i) => h('span.dslot' + (dartBuf[i] ? '.set' : i === dartBuf.length ? '.cur' : ''),
     dartBuf[i] ? Darts.dartLabel(dartBuf[i]) : `${i + 1}.`));
   const multName = dartMult === 3 ? 'Triple' : dartMult === 2 ? 'Double' : '';
@@ -670,19 +670,45 @@ function enterRemaining() {
 
 const HOLD_MS = 450;
 
+/**
+ * Eingabetaste, die schon beim Aufsetzen des Fingers zählt (nicht erst beim Loslassen).
+ * Testabend: Beim schnellen Tippen gingen Eingaben verloren – zwei Finger gleichzeitig galten als Zoom-Geste,
+ * ein leicht verrutschter Finger als Wischen, und nach „OK“ wurden die Tasten unter dem Finger neu aufgebaut.
+ * Tastatur und Bedienhilfen lösen weiter über „click“ aus (detail = 0).
+ */
+function tapKey(label, fn, cls = '', attrs = {}) {
+  const btn = h('button.key' + cls, attrs, label);
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || btn.disabled) return;
+    e.preventDefault(); // kein Fokus-Rahmen, keine nachgeschobenen Mausereignisse
+    fn();
+  });
+  btn.addEventListener('click', (e) => { if (e.detail === 0) fn(); });
+  return btn;
+}
+
 /** Ziffern-Taste, die beim Gedrückthalten einen Checkout mit n Darts einträgt. */
 function checkoutKey(n) {
   let timer = null;
-  let held = false;
   const btn = h('button.key.co-key', { title: `Gedrückt halten: gecheckt mit ${n} Dart${n > 1 ? 's' : ''}` },
     h('span', n), h('small', `halten: Check`));
   const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
   btn.addEventListener('pointerdown', (e) => {
     if (e.button !== undefined && e.button !== 0) return;
-    held = false;
+    e.preventDefault();
+    typeDigit(n); // zählt sofort wie jede andere Taste; Halten trägt danach den Checkout ein (Eingabe wird dabei geleert)
+    // Loslassen auch dann erkennen, wenn die Taste inzwischen neu aufgebaut wurde – sonst würde ein Tipp zum Checkout
+    const pid = e.pointerId;
+    const release = (ev) => {
+      if (ev.pointerId !== pid) return;
+      cancel();
+      window.removeEventListener('pointerup', release, true);
+      window.removeEventListener('pointercancel', release, true);
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
     btn.classList.add('holding');
     timer = setTimeout(() => {
-      held = true;
       btn.classList.remove('holding');
       if (navigator.vibrate) navigator.vibrate(40);
       checkout(n);
@@ -690,10 +716,7 @@ function checkoutKey(n) {
   });
   ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, cancel));
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  btn.addEventListener('click', (e) => {
-    if (held) { e.preventDefault(); held = false; return; } // war ein Halten, kein Tippen
-    typeDigit(n);
-  });
+  btn.addEventListener('click', (e) => { if (e.detail === 0) typeDigit(n); }); // Tastatur/Bedienhilfe
   return btn;
 }
 

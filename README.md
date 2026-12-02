@@ -18,7 +18,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „Ausbullen“ und danach „Bull“.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
   Aufteilung in **T-Form** (Tablet quer und hochkant): oben die Spielstände, unten links große Schnelltasten
-  (26, 41, 45, 60, 100, 140, 180 …), unten rechts das Ziffernfeld, mit deutlichem Abstand zwischen den Tasten; „Rest“-Eingabe,
+  (26, 41, 45, 60, 100, 140, 180 …), unten rechts das Ziffernfeld, mit deutlichem Abstand zwischen den Tasten. Die Tasten zählen schon beim **Aufsetzen des Fingers**,
+  so gehen auch bei schnellem Tippen (zwei Finger gleichzeitig, verrutschter Finger) keine Eingaben verloren; „Rest“-Eingabe,
   Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Rest im Checkout-Bereich **grün**, Bogey-Zahlen (159, 162, 163, 165, 166, 168, 169) **orange** – auch in der Live-Ansicht.
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein

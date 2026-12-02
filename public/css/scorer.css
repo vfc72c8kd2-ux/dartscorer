@@ -290,3 +290,5 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 @media (orientation: landscape) and (max-height: 640px) {
   .s-display .val { font-size: clamp(1.8rem, 7dvh, 2.6rem); }
 }
+/* Tasten zählen beim Aufsetzen (tapKey in scorer.js): keine Wisch- oder Zoom-Geste auf den Tasten */
+.s-input .key { touch-action: none; }
