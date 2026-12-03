@@ -23,7 +23,11 @@ wie hier gearbeitet wird.
   nach Test und ausdrücklichem Okay `dev` → `main` (Fast-Forward). Kleine, beschreibende Commits.
   **Versionen:** Stände auf `main` für den Spielbetrieb bekommen einen Tag (`v1.0` = Stand 30.11.2026, danach `v1.1` …; beim
   Übernehmen nach `main` fragen, ob eine neue Version vergeben werden soll). `update.sh` zeigt `git describe --tags`, wechselt aus
-  einem älteren Stand (detached HEAD) zurück auf `main`. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test`)
+  einem älteren Stand (detached HEAD) zurück auf `main`. **Automatisches Update beim Hochfahren** (Nutzerwunsch 03.12.2026, „nicht ständig anmelden“):
+  `deploy/auto-update.sh` als Dienst `dartscorer-autoupdate` (oneshot, `Before=dartscorer`, eingerichtet von `autoupdate-setup.sh`,
+  das `install-pi.sh` und `update.sh` aufrufen): bis 90 s aufs Netz warten, nur Fast-Forward, Sicherung, `npm ci` nur bei geänderter
+  `package.json`, Probelauf auf Port 39123 mit DB-Kopie (`DM_PROBELAUF=1`), sonst zurück + Version überspringen. Nie bei fest
+  eingestellter älterer Version. Anzeige/Ein-Aus: Boards → „Updates“ (`server/update.js`). Folge: `main` ist beim nächsten Hochfahren live. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test`)
   bei Push auf `main`/`dev`/`claude/**` und PRs.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
   Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes

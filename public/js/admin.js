@@ -347,6 +347,37 @@ function kopieCard(tv) {
   return box;
 }
 
+/** Automatisches Update beim Hochfahren (deploy/auto-update.sh): Version, letzter Lauf, ein-/ausschalten. */
+function updateCard() {
+  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Updates'));
+  const day = (iso) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
+  const draw = (st) => {
+    const version = h('p', 'Läuft gerade: Version ', h('strong', st.version || 'unbekannt'), st.date ? ` vom ${day(st.date)}` : '', '.');
+    if (!st.installed) {
+      show(version, h('p.muted', 'Das automatische Update ist auf diesem Rechner noch nicht eingerichtet. Einmalig am Vereinsrechner im ',
+        'Programmordner ausführen: ', h('code', 'sudo ./deploy/autoupdate-setup.sh')));
+      return;
+    }
+    const toggle = h(st.enabled ? 'button.danger' : 'button.primary', {
+      onclick: async () => {
+        if (st.enabled && !confirm('Automatisches Update ausschalten? Neue Versionen kommen dann nur noch mit ./deploy/update.sh auf den Rechner.')) return;
+        try { draw(await api('PUT', '/api/settings/update', { enabled: !st.enabled })); toast(st.enabled ? 'Automatisches Update ist aus' : 'Automatisches Update ist an', true); } catch (e) { toast(e.message); }
+      },
+    }, st.enabled ? 'Ausschalten' : 'Einschalten');
+    const last = st.last;
+    show(version,
+      h('p.muted', st.enabled
+        ? 'Bei jedem Hochfahren schaut der Rechner, ob es eine neue Version gibt, und spielt sie ein. Startet sie nicht, läuft die bisherige weiter. Während des Spielbetriebs wird nichts verändert.'
+        : 'Das automatische Update ist ausgeschaltet. Neue Versionen kommen nur mit ./deploy/update.sh auf den Rechner.'),
+      last && h('p', { style: last.result === 'fehler' ? 'color:var(--color-live)' : '' }, `Letztes Hochfahren (${when(last.at)}): ${last.message}`),
+      h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, toggle));
+  };
+  api('GET', '/api/settings/update').then(draw).catch((e) => box.append(h('p', e.message)));
+  return box;
+}
+
 async function viewBoards() {
   const [boards, games, players, tv] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players'), api('GET', '/api/public/tv')]);
   const open = games.filter((g) => g.status !== 'live');
@@ -378,6 +409,7 @@ async function viewBoards() {
         })),
       )) : h('p.muted', 'Keine offenen Spiele.'),
     ),
+    updateCard(),
   );
 }
 

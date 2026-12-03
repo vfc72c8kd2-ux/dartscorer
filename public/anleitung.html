@@ -437,7 +437,11 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <tbody>
 <tr>
 <td><strong>Neue Version holen</strong> (sichert vorher die Daten)</td>
-<td><code>./deploy/update.sh</code></td>
+<td>passiert <strong>automatisch beim Hochfahren</strong>; sofort: <code>./deploy/update.sh</code></td>
+</tr>
+<tr>
+<td>Automatisches Update einrichten (einmalig)</td>
+<td><code>sudo ./deploy/autoupdate-setup.sh</code></td>
 </tr>
 <tr>
 <td>Sicherung sofort</td>
@@ -463,6 +467,11 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <li>Der Server startet nach Stromausfall oder Neustart <strong>von selbst</strong>.</li>
 <li>Am Ende zeigt das Update die <strong>Version</strong> an, z. B. <code>Version v1.0</code> oder <code>v1.0-3-g83ff28a</code> (= 3 Änderungen nach 1.0).</li>
 </ul>
+<p><strong>Automatisches Update:</strong> Bei jedem Einschalten schaut der Pi, ob es eine neue Version gibt, und spielt sie ein
+(vorher wird gesichert). Das Hochfahren dauert dadurch höchstens etwa eine Minute länger. Ohne Internet startet einfach
+die bisherige Version. Startet eine neue Version nicht richtig, nimmt der Pi von selbst wieder die vorherige.
+In der Verwaltung unter <strong>Boards → Updates</strong> steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
+dort lässt sich das automatische Update auch aus- und einschalten.</p>
 <p><strong>Neue Version macht Probleme? Zurück auf die letzte gute Version:</strong></p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags
 git<span class="w"> </span>tag

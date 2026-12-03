@@ -362,7 +362,8 @@ Alle Befehle im Terminal des Pi, im Ordner `dartscorer` (vorher `cd dartscorer`)
 
 | Aufgabe | Befehl |
 |---|---|
-| **Neue Version holen** (sichert vorher die Daten) | `./deploy/update.sh` |
+| **Neue Version holen** (sichert vorher die Daten) | passiert **automatisch beim Hochfahren**; sofort: `./deploy/update.sh` |
+| Automatisches Update einrichten (einmalig) | `sudo ./deploy/autoupdate-setup.sh` |
 | Sicherung sofort | `sudo dartscorer-backup` |
 | Läuft der Server? | `systemctl status dartscorer` |
 | Server neu starten | `sudo systemctl restart dartscorer` |
@@ -372,6 +373,12 @@ Alle Befehle im Terminal des Pi, im Ordner `dartscorer` (vorher `cd dartscorer`)
 - **Sicherungen** entstehen stündlich (nur bei Änderungen) in `/var/lib/dartscorer/backups`; die letzten 60 bleiben.
 - Der Server startet nach Stromausfall oder Neustart **von selbst**.
 - Am Ende zeigt das Update die **Version** an, z. B. `Version v1.0` oder `v1.0-3-g83ff28a` (= 3 Änderungen nach 1.0).
+
+**Automatisches Update:** Bei jedem Einschalten schaut der Pi, ob es eine neue Version gibt, und spielt sie ein
+(vorher wird gesichert). Das Hochfahren dauert dadurch höchstens etwa eine Minute länger. Ohne Internet startet einfach
+die bisherige Version. Startet eine neue Version nicht richtig, nimmt der Pi von selbst wieder die vorherige.
+In der Verwaltung unter **Boards → Updates** steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
+dort lässt sich das automatische Update auch aus- und einschalten.
 
 **Neue Version macht Probleme? Zurück auf die letzte gute Version:**
 

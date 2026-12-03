@@ -14,6 +14,7 @@
 #   3. Datenordner /var/lib/dartscorer anlegen (Datenbank + Sicherungen)
 #   4. Autostart-Dienst "dartscorer" einrichten (startet nach Neustart/Stromausfall von selbst)
 #   5. Stündliche Sicherung einrichten (nur bei Änderungen; zusätzlich auf USB-Stick, falls eingesteckt)
+#   6. Automatisches Update beim Hochfahren einrichten (abschaltbar in der Verwaltung)
 #
 # Das Skript kann gefahrlos mehrfach ausgeführt werden.
 
@@ -143,6 +144,10 @@ WantedBy=timers.target
 EOF
 
 # ---------------------------------------------------------------------------
+step "Automatisches Update beim Hochfahren einrichten"
+bash "$APP_DIR/deploy/autoupdate-setup.sh"
+
+# ---------------------------------------------------------------------------
 if [[ -n "$NEW_HOSTNAME" ]]; then
   step "Hostname auf '$NEW_HOSTNAME' setzen"
   hostnamectl set-hostname "$NEW_HOSTNAME"
@@ -189,6 +194,6 @@ echo " Daten:        $DATA_DIR/dartscorer.db"
 echo " Sicherungen:  $DATA_DIR/backups  (+ USB-Stick, falls eingesteckt)"
 echo " Status:       systemctl status dartscorer"
 echo " Protokoll:    journalctl -u dartscorer -f"
-echo " Update:       ./deploy/update.sh"
+echo " Update:       automatisch beim Hochfahren, sofort: ./deploy/update.sh"
 echo " Sicherung jetzt: sudo dartscorer-backup"
 echo "=================================================================="

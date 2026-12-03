@@ -115,7 +115,8 @@ Stromausfall von selbst wieder an) und eine stündliche Sicherung ein. Es kann g
 | Status | `systemctl status dartscorer` |
 | Protokoll ansehen | `journalctl -u dartscorer -f` |
 | Neu starten | `sudo systemctl restart dartscorer` |
-| Update auf neueste Version | `./deploy/update.sh` (sichert vorher die Datenbank) |
+| Update auf neueste Version | automatisch beim Hochfahren; sofort: `./deploy/update.sh` (sichert vorher die Datenbank) |
+| Automatisches Update einrichten | `sudo ./deploy/autoupdate-setup.sh` (macht auch `install-pi.sh` bzw. `update.sh`) |
 | Sicherung sofort | `sudo dartscorer-backup` |
 
 **Daten & Sicherungen:** Die Datenbank liegt in `/var/lib/dartscorer/dartscorer.db`. Sicherungen landen
@@ -388,6 +389,17 @@ Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev`
 `v1.1` …). `./deploy/update.sh` zeigt am Ende die Version an. Zurück auf eine ältere Version (Daten bleiben):
 `git fetch --tags && git checkout v1.0 && sudo systemctl restart dartscorer`; das nächste `./deploy/update.sh` wechselt
 wieder auf `main` und holt den neuesten Stand.
+
+**Automatisches Update beim Hochfahren** (`deploy/auto-update.sh`, Dienst `dartscorer-autoupdate`, läuft vor `dartscorer`):
+Bei jedem Start wartet der Rechner bis zu 90 Sekunden aufs Internet und schaut, ob es auf seinem Zweig (`main`) einen neueren
+Stand gibt. Wenn ja: Datenbank sichern, Stand holen (nur Fast-Forward), Abhängigkeiten nur bei geänderter `package.json`
+neu installieren, dann **Probelauf** (neue Version mit einer Kopie der Datenbank auf Port 39123, `DM_PROBELAUF=1` = ohne
+Cloudflare-Kopie). Startet sie nicht, geht es zurück auf die vorherige Version, und diese neue wird beim nächsten Hochfahren
+übersprungen (`/var/lib/dartscorer/update-uebersprungen`). Kein Internet, abweichender Stand oder fest eingestellte ältere
+Version (`git checkout v1.0`) → bisherige Version startet. Ergebnis in `/var/lib/dartscorer/update-status.json`, angezeigt in
+der Verwaltung unter **Boards → Updates** (mit laufender Version); dort auch **Ausschalten/Einschalten** (Datei
+`/var/lib/dartscorer/auto-update-aus`, `GET/PUT /api/settings/update`). Protokoll: `journalctl -u dartscorer-autoupdate`.
+Wichtig: Was auf `main` liegt, ist beim nächsten Hochfahren im Vereinsheim – Neues erst auf `dev` testen.
 
 Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 

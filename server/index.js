@@ -8,8 +8,11 @@ const PORT = Number(process.env.PORT) || 3000;
 const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'dartscorer.db');
 
 const db = openDb(DB_FILE);
-const { app, auth, kopie } = createApp(db);
-kopie.start(); // Kopie bei Cloudflare nach dem Start erneuern (falls eingerichtet)
+// Datenordner (update-status.json, auto-update-aus) – nur bei einer Datenbank-Datei
+const dataDir = DB_FILE === ':memory:' ? null : path.dirname(path.resolve(DB_FILE));
+const { app, auth, kopie } = createApp(db, { updateOptions: { dataDir } });
+// Kopie bei Cloudflare nach dem Start erneuern (falls eingerichtet) – nicht im Probelauf des automatischen Updates
+if (!process.env.DM_PROBELAUF) kopie.start();
 
 // Optional: erstes Admin-Konto per Umgebungsvariablen anlegen
 if (auth.userCount() === 0 && process.env.ADMIN_PASSWORD) {

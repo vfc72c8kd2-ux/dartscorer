@@ -5,10 +5,11 @@ const express = require('express');
 const { createService } = require('./service');
 const { createAuth } = require('./auth');
 const { createKopie } = require('./kopie');
+const { createUpdateInfo } = require('./update');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 
-function createApp(db, { kopieOptions = {} } = {}) {
+function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   const events = new EventEmitter();
   events.setMaxListeners(0);
   const svc = createService(db, events);
@@ -34,6 +35,7 @@ function createApp(db, { kopieOptions = {} } = {}) {
   const anyUser = auth.requireRole();
   const admin = auth.requireRole('admin');
   const kopie = createKopie({ db, svc, events, ...kopieOptions });
+  const updates = createUpdateInfo(updateOptions);
   // für Cloudflare-Aufrufe (asynchron)
   const wrapAsync = (fn) => async (req, res) => {
     try { res.json(await fn(req, res)); } catch (e) {
@@ -135,6 +137,9 @@ function createApp(db, { kopieOptions = {} } = {}) {
   app.post('/api/settings/kopie', admin, wrapAsync((req) => kopie.setup(req.body || {})));
   app.post('/api/settings/kopie/upload', admin, wrapAsync(() => kopie.upload({ force: true })));
   app.delete('/api/settings/kopie', admin, wrapAsync(() => kopie.disable()));
+  // Automatisches Update beim Hochfahren (deploy/auto-update.sh): Stand anzeigen, ein-/ausschalten
+  app.get('/api/settings/update', admin, wrap(() => updates.status()));
+  app.put('/api/settings/update', admin, wrap((req) => updates.setEnabled(!!(req.body || {}).enabled)));
   app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
   app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));

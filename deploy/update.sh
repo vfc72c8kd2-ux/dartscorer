@@ -27,6 +27,8 @@ npm ci --omit=dev --no-audit --no-fund --loglevel=error
 
 # Skripte könnten sich geändert haben
 sudo install -m 755 deploy/backup.sh /usr/local/bin/dartscorer-backup
+# Automatisches Update beim Hochfahren (einrichten bzw. auf dem neuesten Stand halten)
+sudo bash deploy/autoupdate-setup.sh
 
 echo "==> Dienst neu starten"
 sudo systemctl restart dartscorer
