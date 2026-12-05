@@ -98,7 +98,8 @@ wie hier gearbeitet wird.
   erste, gerade aufs zweite Board der Liste (bzw. der Board-Auswahl der Liga) (`teamBoardOf`, `fitsBoard`), je Board strikt das nächste Spiel der Reihe nach (sonst wartet es).
   **Höchstens 2 Spiele je Begegnung gleichzeitig** (laufend + angezeigt, `fxActive`/`fxRoom`; Nutzer: liefen Spiel 1 und 2 ohne Board,
   zeigte der Fernseher schon 3 und 4) – nächstes Spiel erst, wenn eines vorbei ist. Gilt auch für **im Spielbericht fest zugewiesene**
-  Spiele (Warteschlange): Ligaspiele aus der Warteschlange nur bei Platz (`fxRoom`).
+  Spiele (Warteschlange): Ligaspiele aus der Warteschlange nur bei Platz (`fxRoom`) und nur an freien Boards – wartet ein Ligaspiel
+  hinter einem laufenden, belegt es keinen Platz (sonst blieb das andere Board leer, Nutzertest 05.12.2026).
   **Schreiber = Mannschaft, keine Person:** ungerade Spiele Gast, gerade Heim (`enrichGame` → `marker_name` „Team (Gast)“,
   `marker_side`; `assignMarker` setzt bei `mode='team'` keinen Spieler, `setMarker` verboten).
 - **Heim/Gast tauschen** (Nutzerwunsch; `swapHomeAway`, `POST /api/fixtures/:id/swap`, Admin): Heim = `entrant1` (Seite 0),

@@ -197,7 +197,10 @@ function createService(db, emitter) {
       const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
       // Fest zugewiesene Ligaspiele erst zeigen, wenn die Begegnung Platz hat (Nutzer: Spiel 5/6 standen im Spielbericht
       // schon auf Board 1/2 und erschienen am Fernseher, während 3 und 4 noch liefen)
-      if (queued && (!queued.is_team || fxRoom(queued))) choose(b, queued);
+      // Wartet ein Ligaspiel hinter einem laufenden Spiel, belegt es noch keinen Platz (sonst blieb das andere Board leer:
+      // Spiel 3 im Spielbericht schon auf Board 1, Spiel 1 läuft dort → Spiel 2 an Board 2 fehlte)
+      const boardLive = games.some((g) => g.board_id === b.id && g.status === 'live');
+      if (queued && (!queued.is_team || (!boardLive && fxRoom(queued)))) choose(b, queued);
     }
     const isFree = (b) => !out.has(b.id) && !games.some((g) => g.board_id === b.id && g.status === 'live');
     const validFor = (b) => free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));

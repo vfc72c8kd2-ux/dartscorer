@@ -1341,6 +1341,24 @@ test('Liga: nächstes Spiel erst, wenn ein Spiel vorbei ist – auch wenn Spiele
   assert.deepStrictEqual(next(), [[b1, 5]], 'Board 1 frei → Spiel 5');
 });
 
+test('Liga: wartendes Spiel hinter dem laufenden blockiert das andere Board nicht', () => {
+  const { svc, player } = setup();
+  const [b1, b2] = [1, 2].map((i) => svc.saveBoard({ name: 'Board ' + i, sort: i }).id);
+  const H = ['H1', 'H2', 'H3', 'H4'].map(player), G = ['G1', 'G2', 'G3', 'G4'].map(player);
+  const tH = svc.saveTeam({ name: 'Heim', playerIds: H }), tG = svc.saveTeam({ name: 'Gast', playerIds: G });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: tH.id }, { team_id: tG.id }]);
+  const f = svc.startCompetition(c.id).fixtures[0];
+  const A = f.games[0].team1_id === tH.id ? H : G, B = A === H ? G : H;
+  for (const [side, P] of [[0, A], [1, B]]) svc.setHalfLineup(f.id, { half: 1, side, singles: P, doubles: [] });
+  const ids = f.games.map((g) => g.id);
+  // Im Spielbericht Board 1 schon für Spiel 3 eingetragen, dann Spiel 1 an Board 1 gestartet
+  svc.setBoard(ids[2], b1);
+  svc.setBoard(ids[0], b1, { force: true }); svc.addVisit(ids[0], { score: 60 });
+  const next = svc.liveNext().map((n) => [n.board_id, svc.getGame(n.game_id).game_no]);
+  assert.deepStrictEqual(next, [[b2, 2]], 'Board 2 zeigt Spiel 2');
+});
+
 test('Doppel: Werfer eines Highlights am Tablet auswählbar (180, 171er, Highfinish, Bullfinish), Shortgame zählt fürs Doppel', () => {
   const { svc, player } = setup();
   const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(player);
