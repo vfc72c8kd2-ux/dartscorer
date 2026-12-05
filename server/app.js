@@ -110,6 +110,7 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force, takeOver: !!req.body.take_over })));
   app.put('/api/games/:id/starter', anyUser, wrap((req) => svc.setStarter(id(req), req.body.starter)));
   app.put('/api/games/:id/bullfinish', anyUser, wrap((req) => svc.setBullFinish(id(req), req.body)));
+  app.put('/api/games/:id/thrower', anyUser, wrap((req) => svc.setThrower(id(req), req.body || {})));
   app.put('/api/games/:id/marker', admin, wrap((req) => svc.setMarker(id(req), req.body.player_id)));
   app.put('/api/games/:id/lineup', anyUser, wrap((req) => svc.setLineup(id(req), req.body)));
   // Mannschaft: Aufstellung für eine Halbzeit (Einzel-Positionen + Doppel), besetzt die Spiele der Halbzeit

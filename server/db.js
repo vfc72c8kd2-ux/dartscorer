@@ -189,6 +189,8 @@ function openDb(file) {
   const visitCols = db.prepare('PRAGMA table_info(visits)').all().map((c) => c.name);
   if (!visitCols.includes('bull')) db.exec('ALTER TABLE visits ADD COLUMN bull INTEGER NOT NULL DEFAULT 0');
   if (!visitCols.includes('bull_finish')) db.exec('ALTER TABLE visits ADD COLUMN bull_finish INTEGER NOT NULL DEFAULT 0');
+  // Doppel: wer die Aufnahme geworfen hat (am Tablet bei Highlights ausgewählt); leer = nach der Wurfreihenfolge
+  if (!visitCols.includes('thrower')) db.exec('ALTER TABLE visits ADD COLUMN thrower INTEGER REFERENCES players(id) ON DELETE SET NULL');
   if (!compCols.includes('ko_late_legs')) db.exec('ALTER TABLE competitions ADD COLUMN ko_late_legs INTEGER');
   if (!gameCols.includes('starter')) db.exec('ALTER TABLE games ADD COLUMN starter INTEGER NOT NULL DEFAULT 0');
   // Von Hand eingetragenes Ergebnis (Legs je Seite), z. B. wenn ein Spieler weg muss

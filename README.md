@@ -267,6 +267,9 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   „Rückzug aufheben“ nimmt die kampflosen Wertungen zurück, solange die Folgespiele noch nicht begonnen haben.
 - **Doppel:** Die Partner werfen abwechselnd; im nächsten Leg beginnt der andere Partner. Scorer und Live-Ansicht
   zeigen, wer gerade dran ist.
+- **Highlights im Doppel:** Bei 180, 171er, Highfinish (ab 100) und Bullfinish fragt das Tablet „Wer hat geworfen?“ und
+  zeigt beide Partner (vorgewählt ist, wer laut Reihenfolge dran war). Das zählt für Bestleistungen, Spielbericht und
+  Statistik; ohne Antwort gilt die Reihenfolge. Shortgames zählen fürs Doppel (`visits.thrower`, `PUT /api/games/:id/thrower`).
 - **Mannschaft:** Jede Begegnung besteht aus mehreren Einzel/Doppel-Spielen. Die Aufstellung wird pro Spiel
   am Tablet (beim Antippen) oder in der Verwaltung im **Spielbericht** eingetragen; die Spiele einer Begegnung
   können parallel auf mehreren Boards laufen. Sieg 2 Punkte, Unentschieden 1 Punkt. In K.-o.-Runden ist eine

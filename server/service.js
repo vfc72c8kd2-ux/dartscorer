@@ -178,17 +178,26 @@ function createService(db, emitter) {
       }
       for (const g of first.values()) teamNext.add(g.id);
     }
-    const fitsBoard = (g, b) => onBoard(g, b) && (!g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id));
+    // Je Mannschaftsbegegnung höchstens so viele Spiele gleichzeitig (laufend + als nächstes angezeigt) wie die Liga Boards hat
+    // (Testabend: liefen Spiel 1 und 2 ohne Board bzw. an anderen Boards, standen am Fernseher schon Spiel 3 und 4 an)
+    const fxActive = new Map();
+    for (const g of games) if (g.is_team && g.status === 'live') fxActive.set(g.fixture_id, (fxActive.get(g.fixture_id) || 0) + 1);
+    const teamCap = (g) => Math.max(1, Math.min(2, boardsOf(g.competition_id).length));
+    const fxRoom = (g) => (fxActive.get(g.fixture_id) || 0) < teamCap(g);
+    const fitsBoard = (g, b) => onBoard(g, b) && (!g.is_team || (teamNext.has(g.id) && teamBoardOf(g) === b.id && fxRoom(g)));
     // Gewähltes Spiel belegt seine Spieler und zählt für die Gruppenlast wie ein laufendes Spiel
     const choose = (b, g) => {
       out.set(b.id, g);
+      if (g.is_team && g.status !== 'live') fxActive.set(g.fixture_id, (fxActive.get(g.fixture_id) || 0) + 1);
       const l = g.stage === 'group' && g.status !== 'live' && load.get(`${g.competition_id}:${g.group_no}`);
       if (l) { l.open -= g.legs_to_win; l.live += 1; }
       occupy(g);
     };
     for (const b of boards) {
       const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
-      if (queued) choose(b, queued);
+      // Fest zugewiesene Ligaspiele erst zeigen, wenn die Begegnung Platz hat (Nutzer: Spiel 5/6 standen im Spielbericht
+      // schon auf Board 1/2 und erschienen am Fernseher, während 3 und 4 noch liefen)
+      if (queued && (!queued.is_team || fxRoom(queued))) choose(b, queued);
     }
     const isFree = (b) => !out.has(b.id) && !games.some((g) => g.board_id === b.id && g.status === 'live');
     const validFor = (b) => free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
@@ -213,12 +222,16 @@ function createService(db, emitter) {
     return q('SELECT * FROM boards ORDER BY sort, name COLLATE NOCASE, id').all();
   }
 
-  /** Für die Live-Ansicht: je Board die nächste Begegnung (öffentliche Felder). */
+  /**
+   * Für die Live-Ansicht: je Board die nächste Begegnung (öffentliche Felder). Nur für freie Boards – läuft an einem Board
+   * gerade ein Spiel, wird dort nichts angezeigt, auch kein zugewiesenes Spiel aus der Warteschlange (Nutzerwunsch:
+   * „nur anzeigen, wenn die vorherigen auf den Boards fertig sind“). Die Warteschlange selbst bleibt (boardNext, Schreiber).
+   */
   function liveNext() {
     const boards = listBoardsRaw();
     const next = boardNext(boards);
     const liveOn = new Set(q(`SELECT board_id FROM games WHERE status='live' AND board_id IS NOT NULL`).all().map((r) => r.board_id));
-    return boards.filter((b) => next.has(b.id)).map((b) => {
+    return boards.filter((b) => next.has(b.id) && !liveOn.has(b.id)).map((b) => {
       const g = next.get(b.id);
       return {
         board_id: b.id, board_name: b.name, after: liveOn.has(b.id), game_id: g.id, names: g.names,
@@ -972,7 +985,7 @@ function createService(db, emitter) {
   function getGame(id) {
     const g = gameRows('WHERE g.id=?', id)[0];
     if (!g) throw notFound('Spiel');
-    const visits = q('SELECT id, leg, slot, score, darts, bust, bull, bull_finish, client_id FROM visits WHERE game_id=? ORDER BY id').all(id);
+    const visits = q('SELECT id, leg, slot, score, darts, bust, bull, bull_finish, client_id, thrower FROM visits WHERE game_id=? ORDER BY id').all(id);
     return { ...g, visits, state: computeState(g, visits) };
   }
 
@@ -1329,7 +1342,8 @@ function createService(db, emitter) {
       if (input.base != null && Number(input.base) !== lastVisitId(g)) throw conflict('Das Spiel wurde inzwischen auf einem anderen Gerät geändert.');
       if (!g.visits.length) ensureMarker(id);
       const v = buildVisit(g, g.state, input);
-      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, bull, bull_finish, client_id) VALUES (?,?,?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, v.bull ? 1 : 0, v.bull_finish ? 1 : 0, clientId);
+      const thrower = validThrower(g, v.slot, input.thrower);
+      q('INSERT INTO visits (game_id, leg, slot, score, darts, bust, bull, bull_finish, client_id, thrower) VALUES (?,?,?,?,?,?,?,?,?,?)').run(id, v.leg, v.slot, v.score, v.darts, v.bust, v.bull ? 1 : 0, v.bull_finish ? 1 : 0, clientId, thrower);
       syncGame(id);
       return getGame(id);
     });
@@ -1362,6 +1376,27 @@ function createService(db, emitter) {
     });
     emitGame(id);
     return result;
+  }
+
+  /** Doppel: Werfer einer Aufnahme prüfen – muss zur Seite gehören, sonst null (= nach der Wurfreihenfolge). */
+  function validThrower(g, slot, playerId) {
+    if (playerId == null || playerId === '' || g.kind !== 'double') return null;
+    const pid = Number(playerId);
+    const side = slot === 0 ? [g.a1, g.a2] : [g.b1, g.b2];
+    if (!side.includes(pid)) throw userError('Dieser Spieler steht nicht in diesem Doppel.');
+    return pid;
+  }
+
+  /** Doppel: nachträglich festlegen, wer eine Aufnahme geworfen hat (Tablet fragt bei 180, 171er, Highfinish, Bullfinish). */
+  function setThrower(id, { client_id: clientId, visit_id: visitId, player_id: playerId }) {
+    const g = getGame(id);
+    const v = clientId
+      ? q('SELECT * FROM visits WHERE game_id=? AND client_id=?').get(id, String(clientId))
+      : q('SELECT * FROM visits WHERE game_id=? AND id=?').get(id, Number(visitId));
+    if (!v) throw notFound('Aufnahme');
+    q('UPDATE visits SET thrower=? WHERE id=?').run(validThrower(g, v.slot, playerId), v.id);
+    emitGame(id);
+    return getGame(id);
   }
 
   /** Checkout nachträglich als Bull-Finish markieren (Tablet: „Mit Bull gecheckt?“). */
@@ -1442,7 +1477,8 @@ function createService(db, emitter) {
         perLegCount.set(key, k + 1);
         legDarts.set(key, (legDarts.get(key) || 0) + v.darts);
         const s = sides[v.slot];
-        const pid = s.length > 1 ? s[(k + v.leg - 1) % 2] : s[0];
+        // Werfer: am Tablet ausgewählt (Doppel-Highlights), sonst nach der Wurfreihenfolge
+        const pid = s.length > 1 ? (s.includes(v.thrower) ? v.thrower : s[(k + v.leg - 1) % 2]) : s[0];
         const entry = { player_id: pid, name: names.get(pid), game_id: g.id, game_no: g.game_no, side: v.slot };
         if (!v.bust && v.score >= 171) out.highscore.push({ ...entry, value: v.score });
         const finished = !v.bust && visits.filter((x) => x.leg === v.leg && x.slot === v.slot && x.id <= v.id && !x.bust).reduce((n, x) => n + x.score, 0) === g.start_score;
@@ -1505,7 +1541,7 @@ function createService(db, emitter) {
         count.set(key, k + 1);
         legDarts.set(key, (legDarts.get(key) || 0) + v.darts);
         const s = sides[v.slot];
-        const pid = s.length > 1 ? s[(k + v.leg - 1) % 2] : s[0];
+        const pid = s.length > 1 ? (s.includes(v.thrower) ? v.thrower : s[(k + v.leg - 1) % 2]) : s[0];
         const st = get(pid);
         const pts = v.bust ? 0 : v.score;
         rem.set(key, before - pts);
@@ -1728,7 +1764,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
-    gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish,
+    gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
     listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings, savePublicUrl,
   };
 }

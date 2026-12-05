@@ -617,7 +617,47 @@ function submitDarts() {
   dartBuf = []; dartMult = 1;
   if (ev.status === 'bust') toast(`Überworfen – Bust! (${labels})`);
   else if (ev.status === 'checkout') toast(`Gecheckt: ${ev.sum} mit ${ev.count} Dart${ev.count > 1 ? 's' : ''} (${labels})`, true);
-  Outbox.addVisit(gameId, ev.sum, darts, extra);
+  const who = throwerInfo();
+  const cid = Outbox.addVisit(gameId, ev.sum, darts, extra);
+  if (ev.status !== 'bust') askThrower(who, cid, ev.sum, ev.status === 'checkout', !!extra.bull_finish);
+}
+
+// ---------- Doppel: Wer hat das Highlight geworfen? ----------
+// Bei 180, 171er, Highfinish (ab 100) und Bullfinish fragt das Tablet im Doppel, welcher Partner geworfen hat
+// (zählt für Bestleistungen, Spielbericht und Statistik). Ohne Antwort gilt die Wurfreihenfolge. Shortgames zählen fürs Doppel.
+const askedThrower = new Set();
+/** Vor dem Eintragen merken: Seite und laut Reihenfolge erwarteter Werfer. */
+function throwerInfo() {
+  const slot = match.state.turn;
+  return { gid: gameId, slot, players: match.sides[slot], def: match.state.players[slot].thrower };
+}
+function highlightLabel(score, finished, bull) {
+  const parts = [];
+  if (score === 180) parts.push('180');
+  else if (score >= 171) parts.push(`${score} (171er)`);
+  if (finished && score >= 100) parts.push(`Highfinish ${score}`);
+  if (finished && bull) parts.push(score >= 100 ? 'mit Bull' : `Bullfinish ${score}`);
+  return parts.join(', ');
+}
+function askThrower(who, clientId, score, finished, bull) {
+  if (!who || who.players.length < 2 || askedThrower.has(clientId)) return Promise.resolve();
+  const label = highlightLabel(score, finished, bull);
+  if (!label) return Promise.resolve();
+  askedThrower.add(clientId);
+  return new Promise((resolve) => {
+    const pick = (p) => {
+      Outbox.setThrower(who.gid, clientId, p.id);
+      toast(`${label}: ${p.name}`, true);
+      dialog.close();
+    };
+    dialog.replaceChildren(
+      h('h2', `${label} – wer hat geworfen?`),
+      h('p.muted', 'Zählt für die Bestleistungen und den Spielbericht.'),
+      h('div.choice.thrower-choice', who.players.map((p, k) => h('button' + (k === who.def ? '.primary' : ''), { onclick: () => pick(p) }, p.name))),
+    );
+    dialog.onclose = () => resolve();
+    dialog.showModal();
+  });
 }
 
 /** Beide haben die Dart-Grenze erreicht: Wer hat den Bullwurf gewonnen? */
@@ -729,19 +769,20 @@ function checkout(n) {
   if (v.bust) { toast('Kein gültiger Checkout.'); return; }
   input = '';
   toast(`Gecheckt: ${remaining} mit ${n} Dart${n > 1 ? 's' : ''}`, true);
+  const who = throwerInfo();
   const cid = Outbox.addVisit(gameId, remaining, n);
-  offerBullFinish(remaining, n, cid);
+  askThrower(who, cid, remaining, true, !!v.bull_finish).then(() => offerBullFinish(remaining, n, cid, who));
 }
 
 /** Nach einem Checkout kurz fragen, ob der letzte Dart im Bull war (nur wenn das möglich, aber nicht zwingend war). */
 let bullBar = null;
-function offerBullFinish(remaining, darts, clientId) {
+function offerBullFinish(remaining, darts, clientId, who) {
   if (!match.double_out || !Darts.bullFinishPossible(remaining, darts) || Darts.bullFinishRequired(remaining, darts)) return;
   if (bullBar) bullBar.remove();
   const gid = gameId;
   bullBar = h('div.bull-bar',
     h('span', `${remaining} mit Bull gecheckt?`),
-    h('button', { onclick: () => { Outbox.flagBull(gid, clientId); toast('Als Bull-Finish gespeichert', true); bullBar.remove(); bullBar = null; } }, 'Ja, Bull-Finish'),
+    h('button', { onclick: () => { Outbox.flagBull(gid, clientId); toast('Als Bull-Finish gespeichert', true); bullBar.remove(); bullBar = null; askThrower(who, clientId, remaining, true, true); } }, 'Ja, Bull-Finish'),
     h('button.bull-bar-x', { 'aria-label': 'Schließen', onclick: () => { bullBar.remove(); bullBar = null; } }, '×'));
   document.body.append(bullBar);
   const me = bullBar;
@@ -769,8 +810,11 @@ async function submit(score) {
   try { v = Game.buildVisit(match, match.state, { score, darts, bull_finish: bullFinish }); } catch (e) { toast(e.message); return; }
   input = '';
   if (v.bust) toast('Überworfen – Bust!');
+  const who = throwerInfo();
   const cid = Outbox.addVisit(gameId, score, darts, bullFinish ? { bull_finish: 1 } : {});   // zeigt sofort an, überträgt im Hintergrund
-  if (!v.bust && score === remaining && !asked) offerBullFinish(remaining, v.darts, cid);
+  if (v.bust) return;
+  await askThrower(who, cid, score, score === remaining, !!v.bull_finish);
+  if (score === remaining && !asked) offerBullFinish(remaining, v.darts, cid, who);
 }
 
 function askDarts(min, remaining) {

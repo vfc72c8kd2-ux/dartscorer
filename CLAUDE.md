@@ -96,6 +96,9 @@ wie hier gearbeitet wird.
   in K.-o.-Runden ungerade Spielanzahl nötig. **Liga des Vereins: `EEEEDDEEEEDD`**, offiziell über 3K.
 - **Liga mit Mannschaften: Board 1/2 im Wechsel** (Nutzerwunsch, Liga spielt an 2 Boards): `boardNext` legt ungerade Spiele aufs
   erste, gerade aufs zweite Board der Liste (bzw. der Board-Auswahl der Liga) (`teamBoardOf`, `fitsBoard`), je Board strikt das nächste Spiel der Reihe nach (sonst wartet es).
+  **Höchstens 2 Spiele je Begegnung gleichzeitig** (laufend + angezeigt, `fxActive`/`fxRoom`; Nutzer: liefen Spiel 1 und 2 ohne Board,
+  zeigte der Fernseher schon 3 und 4) – nächstes Spiel erst, wenn eines vorbei ist. Gilt auch für **im Spielbericht fest zugewiesene**
+  Spiele (Warteschlange): Ligaspiele aus der Warteschlange nur bei Platz (`fxRoom`).
   **Schreiber = Mannschaft, keine Person:** ungerade Spiele Gast, gerade Heim (`enrichGame` → `marker_name` „Team (Gast)“,
   `marker_side`; `assignMarker` setzt bei `mode='team'` keinen Spieler, `setMarker` verboten).
 - **Heim/Gast tauschen** (Nutzerwunsch; `swapHomeAway`, `POST /api/fixtures/:id/swap`, Admin): Heim = `entrant1` (Seite 0),
@@ -198,6 +201,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
   normale Live-Seite: **Kästen „Nächstes Spiel“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „Nächstes Spiel“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
+- **„Nächstes Spiel“ nur an freien Boards** (Nutzerwunsch 05.12.2026, Turniere und Ligen): läuft an einem Board ein Spiel, zeigen
+  Live/TV dort nichts, auch kein zugewiesenes Spiel aus der Warteschlange (früher „Danach an diesem Board“). Filter in `liveNext`;
+  `boardNext` (Warteschlange, Schreiber-„bald dran“) bleibt unverändert.
 - Kopfzeile der Live-Seite nur noch „Turniere & Statistiken“ (Links „Verwaltung“ und „TV-Modus“ entfernt, Nutzerwunsch: von außen
   per Tunnel nicht erreichbar; Fernseher öffnet `/tv` direkt).
 - Nach einem Checkout 5 Sekunden „Check“ auf der Kachel, dann das neue Leg.
@@ -228,7 +234,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 
 **Statistiken** (`/turnier`, öffentlich; Server: `records`, `gameDetail`, `/api/public/*`)
 - Bestleistungen je Wettbewerb: Shortgame = gewonnenes Leg mit ≤ 18 Darts; **180 und Highscore 171–177 getrennte Kategorien** (Nutzerwunsch, wie 3K; Server liefert weiter `highscore` ≥ 171, `recordsTab` in turnier.js teilt auf); Highfinish = Checkout ≥ 100;
-  Bullfinish = Checkout mit `visits.bull_finish`. Im Doppel zählt der Spieler, der geworfen hat (Shortgame: das Paar).
+  Bullfinish = Checkout mit `visits.bull_finish`. Im Doppel zählt der Spieler, der geworfen hat (Shortgame: das Paar):
+  **am Tablet ausgewählt** (Nutzerwunsch: bei 180, 171–177, Highfinish ≥ 100, Bullfinish fragt `askThrower` in scorer.js „Wer hat
+  geworfen?“, vorgewählt laut Reihenfolge; `visits.thrower`, Outbox-Operation `thrower` → `PUT /api/games/:id/thrower`, `setThrower`),
+  sonst nach der Wurfreihenfolge. Gilt für `recordsOf` (Bestleistungen, Spielbericht) und `playerStats`.
   Gleiche Werte eines Spielers werden mit Anzahl zusammengefasst.
 - Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
   (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).

@@ -318,6 +318,7 @@ Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 | Vollbild | schaltet sich beim ersten Antippen ein; oben **Menü** → **Vollbild ausschalten** bzw. **einschalten** (gilt für dieses Gerät) |
 | Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
 | Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** |
+| Highlight im Doppel | bei 180, 171er, Highfinish und Bullfinish fragt das Tablet „Wer hat geworfen?“ → den richtigen Partner antippen |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
 
 Fällt das **WLAN kurz aus**, einfach weiterspielen: Die Eingaben werden gespeichert und automatisch

@@ -541,11 +541,13 @@ test('Nächste Begegnung je Board (Tablet und Live gleich)', () => {
   assert.ok(!next.some((n) => n.board_id === boards[0]), 'Board 1 spielt gerade');
   const live = svc.getGame(svc.listGames({ status: 'live' })[0].id);
   assert.ok(next.every((n) => { const g = svc.getGame(n.game_id); return ![g.a1, g.b1].some((p) => [live.a1, live.b1].includes(p)); }));
-  // Turnierleitung legt ein Spiel auf Board 1 → erscheint als „danach“
-  const queued = svc.listGames({ status: 'pending' }).find((g) => !next.some((n) => n.game_id === g.id));
+  // Turnierleitung legt ein Spiel auf Board 1 → erst sichtbar, wenn das laufende Spiel an Board 1 vorbei ist (Nutzerwunsch)
+  const queued = svc.listGames({ status: 'pending' }).find((g) => !next.some((n) => n.game_id === g.id) && ![g.a1, g.b1].some((p) => [live.a1, live.b1].includes(p)));
   svc.setBoard(queued.id, boards[0], { force: true });
+  assert.ok(!svc.liveNext().some((n) => n.board_id === boards[0]), 'Board 1 spielt noch – nichts anzeigen');
+  win(svc, live.id, 0);
   const b1 = svc.liveNext().find((n) => n.board_id === boards[0]);
-  assert.ok(b1 && b1.after && b1.game_id === queued.id);
+  assert.ok(b1 && !b1.after && b1.game_id === queued.id, 'Board 1 frei → zugewiesenes Spiel erscheint');
 });
 
 test('Nächste Begegnungen: verschiedene Gruppen, Schreiber laufender Spiele sind beschäftigt', () => {
@@ -1303,4 +1305,72 @@ test('K.-o. nach Gruppen über Kreuz: verschiedene Gruppenzahlen, Sieger getrenn
       if (size >= 4) assert.strictEqual(new Set(winners).size, winners.length, `${label}: Gruppensieger zu früh gegeneinander`);
     }
   }
+});
+
+test('Liga: nächstes Spiel erst, wenn ein Spiel vorbei ist – auch wenn Spiele ohne Board laufen', () => {
+  const { svc, player } = setup();
+  const [b1, b2] = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i, sort: i }).id);
+  const H = ['H1', 'H2', 'H3', 'H4'].map(player), G = ['G1', 'G2', 'G3', 'G4'].map(player);
+  const tH = svc.saveTeam({ name: 'Heim', playerIds: H }), tG = svc.saveTeam({ name: 'Gast', playerIds: G });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EEEEDDEEEEDD', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: tH.id }, { team_id: tG.id }]);
+  const f = svc.startCompetition(c.id).fixtures[0];
+  const A = f.games[0].team1_id === tH.id ? H : G, B = A === H ? G : H;
+  for (const [side, P] of [[0, A], [1, B]]) svc.setHalfLineup(f.id, { half: 1, side, singles: P, doubles: [] });
+  const ids = f.games.map((g) => g.id);
+  const next = () => svc.liveNext().map((n) => [n.board_id, svc.getGame(n.game_id).game_no]);
+  // Spiel 1 und 2 laufen ohne Board (z. B. über „Im Scorer starten“ in der Verwaltung)
+  svc.addVisit(ids[0], { score: 60 });
+  svc.addVisit(ids[1], { score: 60 });
+  assert.deepStrictEqual(next(), [], 'zwei Spiele laufen – kein weiteres anzeigen');
+  // Spiel 1 ist vorbei → genau ein neues Spiel (Spiel 3 an Board 1)
+  win(svc, ids[0], 0);
+  assert.deepStrictEqual(next(), [[b1, 3]]);
+  // Spiel 2 auch vorbei → Spiel 3 und 4
+  win(svc, ids[1], 0);
+  assert.deepStrictEqual(next(), [[b1, 3], [b2, 4]]);
+  // Spiel 3 und 4 laufen an Board 1 und 2, Spiel 5 und 6 sind schon fest zugewiesen (Spielbericht) → noch nicht anzeigen
+  svc.setBoard(ids[2], b1); svc.addVisit(ids[2], { score: 60 });
+  svc.setBoard(ids[3], b2); svc.addVisit(ids[3], { score: 60 });
+  svc.setLineup(ids[4], { a: [A[0], A[1]], b: [B[0], B[1]] });
+  svc.setLineup(ids[5], { a: [A[2], A[3]], b: [B[2], B[3]] });
+  svc.setBoard(ids[4], b1);
+  svc.setBoard(ids[5], b2);
+  assert.deepStrictEqual(next(), [], 'zugewiesene Spiele erst zeigen, wenn am Board ein Spiel vorbei ist');
+  win(svc, ids[2], 0);
+  assert.deepStrictEqual(next(), [[b1, 5]], 'Board 1 frei → Spiel 5');
+});
+
+test('Doppel: Werfer eines Highlights am Tablet auswählbar (180, 171er, Highfinish, Bullfinish), Shortgame zählt fürs Doppel', () => {
+  const { svc, player } = setup();
+  const [A, B, C, D] = ['A', 'B', 'C', 'D'].map(player);
+  const c = svc.saveCompetition({ name: 'Doppel', mode: 'double', format: 'ko', start_score: 501, legs_to_win: 1, ko_legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ player1_id: A, player2_id: B }, { player1_id: C, player2_id: D }]);
+  const g = svc.startCompetition(c.id).fixtures[0].games[0];
+  const home = [g.a1, g.a2];                       // Seite 0 (Reihenfolge: erste Aufnahme wirft home[0])
+  const away = [g.b1, g.b2];
+  const who = (list) => list.map((e) => e.player_id);
+  // 1. Aufnahme Seite 0: laut Reihenfolge home[0] – am Tablet wurde aber home[1] gewählt
+  svc.addVisit(g.id, { score: 180, client_id: 'v1', thrower: home[1] });
+  svc.addVisit(g.id, { score: 26, client_id: 'v2' });
+  // 2. Aufnahme Seite 0: laut Reihenfolge home[1] – nachträglich home[0] gesetzt (Operation wie bei Bull-Finish)
+  svc.addVisit(g.id, { score: 171, client_id: 'v3' });
+  svc.setThrower(g.id, { client_id: 'v3', player_id: home[0] });
+  svc.addVisit(g.id, { score: 26, client_id: 'v4' });
+  // Rest 150 → Checkout 150 (Highfinish) ohne Auswahl → Reihenfolge (home[0], 3. Aufnahme)
+  svc.addVisit(g.id, { score: 150, darts: 3, client_id: 'v5' });
+  let r = svc.records(c.id);
+  assert.deepStrictEqual(who(r.highscore.filter((e) => e.value === 180)), [home[1]], '180 beim ausgewählten Spieler');
+  assert.deepStrictEqual(who(r.highscore.filter((e) => e.value === 171)), [home[0]], '171 nachträglich korrigiert');
+  assert.deepStrictEqual(who(r.highfinish), [home[0]], 'ohne Auswahl nach Reihenfolge');
+  svc.setThrower(g.id, { client_id: 'v5', player_id: home[1] });
+  r = svc.records(c.id);
+  assert.deepStrictEqual(who(r.highfinish), [home[1]], 'Highfinish beim ausgewählten Spieler');
+  assert.strictEqual(r.shortgame.length, 1);
+  assert.ok(/ \/ /.test(r.shortgame[0].name), 'Shortgame zählt fürs Doppel');
+  // Spielerstatistik folgt der Auswahl
+  const st = svc.playerStats(c.id, 'alle');
+  assert.strictEqual(st.find((p) => p.player_id === home[1]).count180, 1);
+  // Nur Spieler dieser Seite erlaubt
+  assert.throws(() => svc.setThrower(g.id, { client_id: 'v1', player_id: away[0] }), /nicht in diesem Doppel/);
 });
