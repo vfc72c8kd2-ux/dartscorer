@@ -732,29 +732,36 @@ function checkoutKey(n) {
   let timer = null;
   const btn = h('button.key.co-key', { title: `Gedrückt halten: gecheckt mit ${n} Dart${n > 1 ? 's' : ''}` },
     h('span', n), h('small', `halten: Check`));
-  const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+  const stopHold = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
   btn.addEventListener('pointerdown', (e) => {
-    if (e.button !== undefined && e.button !== 0) return;
+    if (e.button !== undefined && e.button > 0) return;
     e.preventDefault();
-    typeDigit(n); // zählt sofort wie jede andere Taste; Halten trägt danach den Checkout ein (Eingabe wird dabei geleert)
-    // Loslassen auch dann erkennen, wenn die Taste inzwischen neu aufgebaut wurde – sonst würde ein Tipp zum Checkout
+    // Kurz tippen = Ziffer (beim Loslassen), halten = Checkout ohne Ziffer (Nutzertest: beim Halten stand sofort
+    // 79 − 3 = 76 in der Vorschau). Loslassen wird je Finger am window erkannt, auch wenn die Taste inzwischen neu
+    // aufgebaut wurde – so geht beim schnellen Tippen keine Eingabe verloren.
     const pid = e.pointerId;
+    let done = false;
     const release = (ev) => {
       if (ev.pointerId !== pid) return;
-      cancel();
       window.removeEventListener('pointerup', release, true);
       window.removeEventListener('pointercancel', release, true);
+      stopHold();
+      if (!done) { done = true; typeDigit(n); }
     };
     window.addEventListener('pointerup', release, true);
     window.addEventListener('pointercancel', release, true);
     btn.classList.add('holding');
     timer = setTimeout(() => {
+      timer = null;
+      if (done) return;
+      done = true;
       btn.classList.remove('holding');
       if (navigator.vibrate) navigator.vibrate(40);
       checkout(n);
     }, HOLD_MS);
   });
-  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => btn.addEventListener(ev, cancel));
+  // Finger rutscht von der Taste: kein Checkout (beim Loslassen zählt dann die Ziffer). Neu aufgebaute Taste ignorieren.
+  btn.addEventListener('pointerleave', () => { if (btn.isConnected && timer) stopHold(); });
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
   btn.addEventListener('click', (e) => { if (e.detail === 0) typeDigit(n); }); // Tastatur/Bedienhilfe
   return btn;
