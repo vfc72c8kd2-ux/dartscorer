@@ -218,6 +218,16 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   zu riskant); Hochladen per `/bulk` nur geänderter Einträge (Hash je Eintrag in `settings.kopie_keys`, 1000 Schreibvorgänge/Tag),
   Entferntes per `/bulk/delete`; Takt: 1 min nach Änderung, höchstens alle 5 min, beim Start; Worker wird nach Updates neu hochgeladen
   (Hash). Getestet nur mit nachgestelltem Cloudflare (`test/kopie.test.js`), am echten Konto noch nicht.
+- **Online-Anmeldung zum Training** (Nutzerwunsch 08.12.2026, ersetzt die wöchentliche WhatsApp-Umfrage; Pi läuft nur an Trainings-
+  und Ligatagen; mit Vereins-Code, ohne Anmeldeschluss, auch Gäste: freie Namenseingabe → Spieler wird angelegt): Seite `/anmeldung`
+  und `/anmeldung/api` im **Worker**, immer dort (nicht zum Pi weitergeleitet). `reg:meta` vom Pi (`signupMeta` in kopie.js: on,
+  weekday, codeHash = SHA-256 von Code klein, names für Vorschläge, closed = Tage mit gestartetem Training); Zu-/Absage =
+  `s:<JJJJ-MM-TT>:<Name klein>` mit allem in den Metadaten `{n, c, t}` (KV-Liste liefert sie ohne Einzel-Lesen; Liste ist bei
+  Cloudflare evtl. verzögert → eigene Eingabe wird in die Antwort gemischt). Datum = heute, falls Trainingstag und nicht closed,
+  sonst nächster (Europe/Berlin). Pi: `importSignups` am Trainingstag beim Start und alle 2 min (`wait.poll`): legt
+  „Training TT.MM.JJJJ“ nach Vorlage an (`anm_template`, sonst zuletzt angelegtes Einzel-Turnier; `anm_comp_<Tag>`), neue Namen als
+  Spieler (Vergleich ohne Groß/Klein), Zusagen rein, Absagen raus (von Hand Hinzugefügte bleiben); nur solange Entwurf.
+  Einstellungen: Boards → „Online-Anmeldung zum Training“ (`/api/settings/anmeldung`, `anm_on/anm_weekday/anm_code/anm_template`).
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage

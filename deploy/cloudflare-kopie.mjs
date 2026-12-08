@@ -7,6 +7,7 @@
  * damit eine Anfrage nur wenig liest und rechnet: „a:<Pfad mit ?…>“ = Daten (JSON-Text), „f:<Pfad>“ = Datei
  * (Inhalt, Dateityp in den Metadaten { t }), „meta“ = { at } (Zeitpunkt der Kopie).
  * Live gibt es nur bei laufendem Pi – dann zeigt /live einen Hinweis.
+ * Außerdem: Online-Anmeldung zum Training unter /anmeldung (siehe unten), unabhängig vom Pi.
  */
 
 // Antworten von Cloudflare, wenn der Tunnel bzw. der Pi nicht erreichbar ist
@@ -70,8 +71,135 @@ async function fallback(request, env) {
   return page('Gerade nicht erreichbar', `${unreachable} ${await stand(env)}`, link);
 }
 
+// =====================================================================
+// Online-Anmeldung zum Training (/anmeldung) – läuft immer hier bei Cloudflare, auch wenn der Pi aus ist.
+// „reg:meta“ schreibt der Pi: { on, weekday (0 = Sonntag … 3 = Mittwoch), codeHash (SHA-256 des Vereins-Codes),
+// title, names (Spieler für Vorschläge), closed (Tage, deren Training schon gestartet ist) }.
+// Jede Zu-/Absage ist ein Eintrag „s:<JJJJ-MM-TT>:<Name klein>“, alles Wichtige in den Metadaten { n, c, t }
+// (so liefert eine Liste alle Angaben ohne einzelnes Lesen). Der Pi holt sie am Trainingstag ab.
+// =====================================================================
+const WEEKDAYS = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+const berlinDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+/** Datum des Trainings, für das man sich gerade anmeldet: heute (falls Trainingstag und noch nicht gestartet), sonst das nächste. */
+function eventDate(now, weekday, closed = []) {
+  const today = berlinDay(now);
+  const [y, m, d] = today.split('-').map(Number);
+  const day = new Date(Date.UTC(y, m - 1, d));
+  let add = (weekday - day.getUTCDay() + 7) % 7;
+  if (add === 0 && closed.includes(today)) add = 7;
+  day.setUTCDate(day.getUTCDate() + add);
+  return day.toISOString().slice(0, 10);
+}
+const cleanName = (s) => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+const nameKey = (s) => encodeURIComponent(cleanName(s).toLocaleLowerCase('de'));
+async function sha256(s) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+
+async function anmeldung(request, env, url) {
+  if (url.pathname === '/anmeldung' || url.pathname === '/anmeldung/') return signupPage();
+  if (url.pathname !== '/anmeldung/api') return json({ error: 'Nicht gefunden.' }, 404);
+  const meta = await env.KOPIE.get('reg:meta', { type: 'json' }).catch(() => null);
+  if (!meta || !meta.on) return json({ on: false, error: 'Die Online-Anmeldung ist gerade nicht eingeschaltet.' }, request.method === 'POST' ? 403 : 200);
+  const now = env.TEST_NOW ? new Date(env.TEST_NOW) : new Date();
+  const date = eventDate(now, Number(meta.weekday), meta.closed || []);
+  const prefix = `s:${date}:`;
+  let mine = null;
+  if (request.method === 'POST') {
+    let body = {};
+    try { body = await request.json(); } catch { /* leer */ }
+    if (!meta.codeHash || await sha256(String(body.code || '').trim().toLowerCase()) !== meta.codeHash) return json({ error: 'Der Vereins-Code stimmt nicht.' }, 403);
+    const name = cleanName(body.name);
+    if (name.length < 2 || name.length > 40 || !/^[\p{L}][\p{L}\p{M}\p{N} .'’-]*$/u.test(name)) return json({ error: 'Bitte deinen Namen eintragen (2 bis 40 Zeichen, nur Buchstaben).' }, 400);
+    mine = { key: prefix + nameKey(name), metadata: { n: name, c: body.coming ? 1 : 0, t: now.toISOString() } };
+    await env.KOPIE.put(mine.key, '1', { metadata: mine.metadata });
+  } else if (request.method !== 'GET') {
+    return json({ error: 'Nicht erlaubt.' }, 405);
+  }
+  const byKey = new Map();
+  let cursor;
+  do {
+    const r = await env.KOPIE.list({ prefix, cursor });
+    for (const k of r.keys) if (k.metadata) byKey.set(k.name, k.metadata);
+    cursor = r.list_complete ? null : r.cursor;
+  } while (cursor);
+  if (mine) byKey.set(mine.key, mine.metadata);   // Liste ist bei Cloudflare evtl. noch nicht aktuell
+  const list = [...byKey.values()].map((m) => ({ name: m.n, coming: !!m.c }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  const [y, m, d] = date.split('-');
+  return json({
+    on: true, date, label: `${meta.title || 'Training'} am ${WEEKDAYS[Number(meta.weekday)]}, ${d}.${m}.${y}`,
+    names: meta.names || [], list, saved: mine ? { name: mine.metadata.n, coming: !!mine.metadata.c } : null,
+  });
+}
+
+function signupPage() {
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anmeldung Training</title><style>
+:root{color-scheme:light dark;--bg:#f6f3ec;--card:#fffdf8;--ink:#1d1d1b;--muted:#5b5a55;--line:#e2ddd2;--blue:#4088c0;--blue-d:#1f5f93;--go:#1f7a4d;--no:#9b3b2e}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1110;--card:#151b19;--ink:#eef2ef;--muted:#a3aba6;--line:#26302c;--blue:#5a9fd6;--blue-d:#8cc1ea;--go:#4fc48a;--no:#e38a7c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:34rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font-size:1.7rem;margin:.2rem 0 .2rem}.sub{color:var(--muted);margin:0 0 1.2rem}
+.brand{display:flex;align-items:center;gap:.5rem;font-weight:700}.brand i{width:14px;height:14px;border-radius:3px;background:var(--blue);display:inline-block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem;margin-bottom:1rem;box-shadow:0 6px 18px rgba(0,0,0,.05)}
+label{display:block;font-weight:600;font-size:.95rem;margin:.4rem 0 .25rem}input{width:100%;font:inherit;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1rem}button{font-family:inherit;font-weight:600;font-size:1rem;line-height:1.2;padding:.9rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.yes{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.6}
+.msg{margin:.8rem 0 0;font-weight:600}.msg.ok{color:var(--go)}.msg.err{color:var(--no)}
+h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{padding:.35rem 0;border-bottom:1px solid var(--line)}li:last-child{border-bottom:0}
+.muted{color:var(--muted)}a{color:var(--blue-d)}footer{text-align:center;margin-top:1.5rem}
+</style></head><body><main>
+<div class="brand"><i></i>Dart Manager</div>
+<h1>Anmeldung</h1><p class="sub" id="label">Wird geladen …</p>
+<div class="card" id="form" hidden>
+<label for="name">Dein Name</label><input id="name" list="names" autocomplete="name" maxlength="40" placeholder="Vor- und Nachname">
+<datalist id="names"></datalist>
+<label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe">
+<div class="btns"><button class="yes" id="yes" type="button">Ich komme</button><button id="no" type="button">Ich komme nicht</button></div>
+<p class="msg" id="msg" hidden></p></div>
+<div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul><h2 id="h-no" style="margin-top:1rem"></h2><ul id="l-no" class="muted"></ul></div>
+<footer><a href="/turnier">Turniere &amp; Statistiken</a></footer>
+</main><script>
+const $=(id)=>document.getElementById(id);
+const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+$('name').value=store.get('dm_anm_name');$('code').value=store.get('dm_anm_code');
+function show(d){
+  if(!d.on){$('label').textContent=d.error||'Die Online-Anmeldung ist gerade nicht eingeschaltet.';$('form').hidden=true;$('lists').hidden=true;return;}
+  $('label').textContent=d.label;$('form').hidden=false;$('lists').hidden=false;
+  const dl=$('names');dl.replaceChildren(...d.names.map((n)=>{const o=document.createElement('option');o.value=n;return o;}));
+  const yes=d.list.filter((x)=>x.coming),no=d.list.filter((x)=>!x.coming);
+  $('h-yes').textContent='Zugesagt ('+yes.length+')';$('h-no').textContent='Abgesagt ('+no.length+')';
+  const fill=(ul,arr,empty)=>ul.replaceChildren(...(arr.length?arr:[{name:empty}]).map((x)=>{const li=document.createElement('li');li.textContent=x.name;return li;}));
+  fill($('l-yes'),yes,'Noch niemand');fill($('l-no'),no,'Niemand');
+}
+function msg(t,ok){const m=$('msg');m.hidden=false;m.textContent=t;m.className='msg '+(ok?'ok':'err');}
+async function load(){try{const r=await fetch('/anmeldung/api');show(await r.json());}catch(e){$('label').textContent='Gerade nicht erreichbar. Bitte später noch einmal versuchen.';}}
+async function send(coming){
+  const name=$('name').value.trim(),code=$('code').value.trim();
+  if(name.length<2){msg('Bitte deinen Namen eintragen.');return;}
+  if(!code){msg('Bitte den Vereins-Code eintragen.');return;}
+  $('yes').disabled=$('no').disabled=true;
+  try{const r=await fetch('/anmeldung/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,code,coming})});
+    const d=await r.json();
+    if(!r.ok){msg(d.error||'Das hat nicht geklappt.');return;}
+    store.set('dm_anm_name',name);store.set('dm_anm_code',code);show(d);
+    msg(coming?'Danke, '+d.saved.name+', du bist angemeldet.':'Schade, '+d.saved.name+' – du bist abgemeldet.',true);
+  }catch(e){msg('Keine Verbindung. Bitte noch einmal versuchen.');}
+  finally{$('yes').disabled=$('no').disabled=false;}
+}
+$('yes').onclick=()=>send(true);$('no').onclick=()=>send(false);load();
+</script></body></html>`;
+  return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-dartscorer': 'kopie' } });
+}
+
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    // Anmeldung läuft immer hier (Speicher bei Cloudflare), auch wenn der Pi an ist
+    if (url.pathname === '/anmeldung' || url.pathname.startsWith('/anmeldung/')) {
+      try { return await anmeldung(request, env, url); } catch { return json({ error: 'Gerade nicht erreichbar. Bitte später noch einmal versuchen.' }, 503); }
+    }
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), WAIT_MS);

@@ -28,7 +28,7 @@ const TYPES = {
 function userError(msg) { const e = new Error(msg); e.status = 400; return e; }
 
 function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBase = API, delays = {} }) {
-  const wait = { change: 60000, minGap: 300000, retry: 300000, start: 20000, ...delays };
+  const wait = { change: 60000, minGap: 300000, retry: 300000, start: 20000, poll: 120000, ...delays };
   const q = (sql) => db.prepare(sql);
   const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
   const set = (k, v) => q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v ?? '');
@@ -97,7 +97,121 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     const entries = {};
     for (const [p, v] of Object.entries(buildApi())) entries[`a:${p}`] = { value: v };
     for (const [p, f] of Object.entries(staticFiles())) entries[`f:${p}`] = { value: f.b, base64: true, metadata: { t: f.t } };
+    // Einstellungen der Online-Anmeldung für den Worker (nur wenn sie schon einmal eingerichtet wurde)
+    if (get('anm_weekday')) entries['reg:meta'] = { value: JSON.stringify(signupMeta()) };
     return entries;
+  }
+
+  // ---------- Online-Anmeldung zum Training ----------
+  // Die Anmeldeseite läuft im Worker bei Cloudflare (auch wenn der Pi aus ist). Der Pi lädt dafür „reg:meta“ hoch und
+  // holt am Trainingstag die Zu-/Absagen ab: legt „Training TT.MM.JJJJ“ nach Vorlage an, neue Namen als Spieler, und
+  // trägt Zusagen als Teilnehmer ein (Absagen wieder aus). Nach dem Start des Turniers ist der Tag „closed“.
+  const berlinDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+  const weekdayOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+  const cleanName = (n) => String(n || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+  const nameKey = (n) => cleanName(n).toLocaleLowerCase('de');
+  const signupOn = () => get('anm_on') === '1';
+
+  function signupSettings() {
+    return {
+      on: signupOn(), weekday: get('anm_weekday') === '' ? 3 : Number(get('anm_weekday')),
+      code: get('anm_code'), template: Number(get('anm_template')) || null,
+      last_import: get('anm_last') || null, count: Number(get('anm_count')) || 0, error: get('anm_error') || null,
+      url: get('kopie_host') ? `https://${get('kopie_host')}/anmeldung` : null, kopie: configured(),
+    };
+  }
+
+  function signupMeta() {
+    const st = signupSettings();
+    const closed = q(`SELECT key, value FROM settings WHERE key LIKE 'anm_comp_%'`).all()
+      .filter((r) => { try { return svc.getCompetition(Number(r.value)).status !== 'draft'; } catch { return false; } })
+      .map((r) => r.key.slice('anm_comp_'.length)).sort().slice(-10);
+    return {
+      on: st.on && !!st.code, weekday: st.weekday, title: 'Training',
+      codeHash: st.code ? crypto.createHash('sha256').update(st.code.trim().toLowerCase()).digest('hex') : '',
+      names: svc.listPlayers().map((p) => p.name).sort((a, b) => a.localeCompare(b, 'de')),
+      closed,
+    };
+  }
+
+  function saveSignup(data = {}) {
+    const weekday = Number(data.weekday);
+    if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) throw userError('Bitte einen Wochentag wählen.');
+    const code = String(data.code || '').trim();
+    const on = !!data.on;
+    if (on && !configured()) throw userError('Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.');
+    if (on && code.length < 3) throw userError('Bitte einen Vereins-Code mit mindestens 3 Zeichen festlegen.');
+    const template = data.template ? Number(data.template) : null;
+    if (template) svc.getCompetition(template);
+    set('anm_on', on ? '1' : '0');
+    set('anm_weekday', String(weekday));
+    set('anm_code', code);
+    set('anm_template', template ? String(template) : '');
+    if (configured()) schedule(0);
+    return signupSettings();
+  }
+
+  /** Vorlage für das automatische Training: gewählte Vorlage, sonst das zuletzt angelegte Turnier. */
+  function trainingTemplate() {
+    const id = Number(get('anm_template'));
+    if (id) { try { return svc.getCompetition(id); } catch { /* gelöscht */ } }
+    const last = svc.listCompetitions().find((c) => c.kind === 'tournament' && c.mode === 'single');
+    return last ? svc.getCompetition(last.id) : null;
+  }
+
+  function createTraining(day) {
+    const t = trainingTemplate() || {};
+    const [y, m, d] = day.split('-');
+    const keys = ['format', 'groups_count', 'qualifiers', 'consolation', 'start_score', 'legs_to_win', 'ko_legs_to_win',
+      'ko_late_from', 'ko_late_legs', 'bull_after', 'double_out', 'boards', 'location'];
+    const data = { name: `Training ${d}.${m}.${y}`, kind: 'tournament', mode: 'single', date: day };
+    for (const k of keys) if (t[k] !== undefined && t[k] !== null) data[k] = t[k];
+    const c = svc.saveCompetition(data);
+    set(`anm_comp_${day}`, String(c.id));
+    return c;
+  }
+
+  /** Zu-/Absagen für heute bei Cloudflare abholen und ins Training übernehmen (nur am Trainingstag). */
+  async function importSignups({ now = new Date() } = {}) {
+    if (!configured() || !signupOn()) return { ...signupSettings(), skipped: 'aus' };
+    const day = berlinDay(now);
+    if (weekdayOf(day) !== signupSettings().weekday) return { ...signupSettings(), skipped: 'kein Trainingstag' };
+    let comp = null;
+    const known = Number(get(`anm_comp_${day}`));
+    if (known) { try { comp = svc.getCompetition(known); } catch { comp = null; } }
+    if (comp && comp.status !== 'draft') return { ...signupSettings(), skipped: 'Training läuft schon' };
+    try {
+      const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
+      const keys = await cf('GET', `${base}/keys?prefix=${encodeURIComponent(`s:${day}:`)}&limit=1000`);
+      const entries = (keys || []).map((k) => k.metadata).filter((m) => m && cleanName(m.n).length >= 2);
+      if (!comp && !entries.length) { set('anm_last', new Date().toISOString()); set('anm_count', '0'); set('anm_error', ''); return signupSettings(); }
+      if (!comp) comp = createTraining(day);
+      // Spieler zu den Namen (neue werden angelegt)
+      const players = new Map(svc.listPlayers().map((p) => [nameKey(p.name), p.id]));
+      const idOf = (name, create) => {
+        const k = nameKey(name);
+        if (!players.has(k) && create) players.set(k, svc.savePlayer({ name: cleanName(name) }).id);
+        return players.get(k);
+      };
+      const current = comp.entrants.map((e) => e.player1_id).filter(Boolean);
+      const ids = new Set(current);
+      for (const m of entries) {
+        const id = idOf(m.n, !!m.c);
+        if (!id) continue;
+        if (m.c) ids.add(id); else ids.delete(id);
+      }
+      const next = [...ids];
+      if (next.length !== current.length || next.some((id) => !current.includes(id))) {
+        svc.setEntrants(comp.id, next.map((id) => ({ player1_id: id })));
+      }
+      set('anm_last', new Date().toISOString());
+      set('anm_count', String(entries.filter((m) => m.c).length));
+      set('anm_error', '');
+      return { ...signupSettings(), competition_id: comp.id };
+    } catch (e) {
+      set('anm_error', e.message);
+      throw e;
+    }
   }
 
   const digest = (e) => crypto.createHash('sha1').update(e.value).update(JSON.stringify(e.metadata || {})).digest('base64');
@@ -244,11 +358,22 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   // Änderungen an Spielen und Wettbewerben → Kopie erneuern
   for (const ev of ['game', 'competition', 'players', 'teams', 'tv']) events.on(ev, () => schedule());
 
-  function start() {
-    if (configured()) schedule(wait.start);
+  // Am Trainingstag regelmäßig Anmeldungen abholen
+  let pollTimer = null;
+  function poll() {
+    pollTimer = setTimeout(() => {
+      importSignups().catch(() => { /* Fehler steht in anm_error */ }).finally(poll);
+    }, wait.poll);
+    if (pollTimer.unref) pollTimer.unref();
   }
 
-  return { setup, upload, disable, status, start, build, schedule };
+  function start() {
+    if (configured()) schedule(wait.start);
+    setTimeout(() => importSignups().catch(() => {}), wait.start).unref?.();
+    if (!pollTimer) poll();
+  }
+
+  return { setup, upload, disable, status, start, build, schedule, signupSettings, saveSignup, importSignups };
 }
 
 module.exports = { createKopie };

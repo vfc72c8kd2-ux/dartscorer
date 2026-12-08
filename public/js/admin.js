@@ -347,6 +347,54 @@ function kopieCard(tv) {
   return box;
 }
 
+/** Online-Anmeldung zum Training: Seite bei Cloudflare, der Pi legt am Trainingstag das Turnier an. */
+const WEEKDAY_NAMES = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+function signupCard() {
+  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Online-Anmeldung zum Training'));
+  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
+  const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const draw = (st, comps) => {
+    const on = h('input', { type: 'checkbox', checked: st.on });
+    const weekday = h('select', WEEKDAY_NAMES.map((n, i) => h('option', { value: i, selected: i === st.weekday }, n)));
+    const code = h('input', { type: 'text', value: st.code || '', placeholder: 'z. B. 180', autocomplete: 'off' });
+    const template = h('select', h('option', { value: '' }, 'zuletzt angelegtes Turnier'),
+      comps.filter((c) => c.mode === 'single' && c.kind === 'tournament').map((c) => h('option', { value: c.id, selected: c.id === st.template }, c.name)));
+    const save = async () => {
+      try {
+        const r = await api('PUT', '/api/settings/anmeldung', { on: on.checked, weekday: weekday.value, code: code.value, template: template.value || null });
+        toast(r.on ? 'Gespeichert – die Anmeldeseite ist in etwa einer Minute aktuell' : 'Gespeichert', true);
+        draw(r, comps);
+      } catch (e) { toast(e.message); }
+    };
+    const fetchNow = async () => {
+      try {
+        const r = await api('POST', '/api/settings/anmeldung/import');
+        toast(r.skipped ? `Nichts abgeholt (${r.skipped})` : `Abgeholt: ${r.count} Zusagen`, true);
+        draw(r, comps);
+      } catch (e) { toast(e.message); }
+    };
+    show(
+      h('p.muted', 'Spieler melden sich unter der Internetadresse für das nächste Training an, auch wenn der Vereinsrechner aus ist. ',
+        'Am Trainingstag legt der Rechner beim Hochfahren das Turnier „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, ',
+        'legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Danach nur noch prüfen und „Auslosen & Spielplan erstellen“.'),
+      !st.kopie && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.'),
+      h('label.check', { style: 'margin:.4rem 0 .6rem' }, on, 'Online-Anmeldung eingeschaltet'),
+      h('div.fields',
+        h('div.field', h('label', 'Trainingstag'), weekday),
+        h('div.field', h('label', 'Vereins-Code (steht in der Gruppe)'), code)),
+      h('div.field', h('label', 'Einstellungen übernehmen von'), template),
+      st.url && h('p', 'Link für die Gruppe: ', h('a', { href: st.url, target: '_blank', rel: 'noopener' }, st.url)),
+      st.last_import && h('p.muted', `Zuletzt abgeholt: ${when(st.last_import)}, ${st.count} Zusagen.`),
+      st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
+      h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
+        st.on && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
+        h('button.primary', { onclick: save }, 'Speichern')));
+  };
+  Promise.all([api('GET', '/api/settings/anmeldung'), api('GET', '/api/competitions')])
+    .then(([st, comps]) => draw(st, comps)).catch((e) => box.append(h('p', e.message)));
+  return box;
+}
+
 /** Automatisches Update beim Hochfahren (deploy/auto-update.sh): Version, letzter Lauf, ein-/ausschalten. */
 function updateCard() {
   const box = h('div.card', h('h2', { style: 'margin:0' }, 'Updates'));
@@ -394,6 +442,7 @@ async function viewBoards() {
     tvCard(tv),
     publicUrlCard(tv),
     kopieCard(tv),
+    signupCard(),
     h('div.card',
       h('h2', 'Spielaufruf'),
       open.length ? h('div.table-wrap', h('table',

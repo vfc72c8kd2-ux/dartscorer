@@ -32,6 +32,10 @@ function fakeCloudflare({ zoneName = 'meinverein.de' } = {}) {
       for (const e of JSON.parse(init.body)) state.kv[e.key] = { value: e.base64 ? Buffer.from(e.value, 'base64') : Buffer.from(e.value), metadata: e.metadata || null };
       return ok({ successful_key_count: 1 });
     }
+    if (m === 'GET' && p === '/accounts/a1/storage/kv/namespaces/kv1/keys') {
+      const prefix = u.searchParams.get('prefix') || '';
+      return ok(Object.keys(state.kv).filter((k) => k.startsWith(prefix)).map((k) => ({ name: k, metadata: state.kv[k].metadata })));
+    }
     if (m === 'POST' && p === '/accounts/a1/storage/kv/namespaces/kv1/bulk/delete') {
       for (const k of JSON.parse(init.body)) delete state.kv[k];
       return ok({});
@@ -173,4 +177,114 @@ test('Kopie bei Cloudflare: Worker liefert die Kopie, wenn der Pi aus ist', asyn
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+/** Worker-Umgebung über dem nachgestellten Speicher (lesen, schreiben, auflisten). */
+function workerEnv(cf, now) {
+  const conv = (b, type) => (type === 'json' ? JSON.parse(b.toString()) : type === 'text' ? b.toString() : b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  return { TEST_NOW: now, KOPIE: {
+    get: async (k, o = {}) => (cf.state.kv[k] ? conv(cf.state.kv[k].value, o.type) : null),
+    getWithMetadata: async (k, o = {}) => (cf.state.kv[k] ? { value: conv(cf.state.kv[k].value, o.type), metadata: cf.state.kv[k].metadata } : { value: null, metadata: null }),
+    put: async (k, v, o = {}) => { cf.state.kv[k] = { value: Buffer.from(v), metadata: o.metadata || null }; },
+    list: async ({ prefix = '' } = {}) => ({ keys: Object.keys(cf.state.kv).filter((k) => k.startsWith(prefix)).map((k) => ({ name: k, metadata: cf.state.kv[k].metadata })), list_complete: true }),
+  } };
+}
+
+test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-Code an, auch wenn der Pi aus ist', async () => {
+  const { svc, cf, kopie } = setup();
+  svc.savePlayer({ name: 'Anna Schmidt' });
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  assert.throws(() => kopie.saveSignup({ on: true, weekday: 3, code: '' }), /Vereins-Code/);
+  kopie.saveSignup({ on: true, weekday: 3, code: 'Bull180' });
+  await kopie.upload();
+  const meta = JSON.parse(text(cf, 'reg:meta'));
+  assert.strictEqual(meta.on, true);
+  assert.strictEqual(meta.weekday, 3);
+  assert.ok(!JSON.stringify(meta).includes('Bull180'), 'Code nur als Prüfsumme');
+  assert.deepStrictEqual(meta.names, ['Anna Schmidt']);
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  const env = workerEnv(cf, '2026-12-08T10:00:00Z');            // Dienstag → Training am Mittwoch, 09.12.
+  const realFetch = globalThis.fetch;
+  let piCalls = 0;
+  globalThis.fetch = async () => { piCalls++; return new Response('Error 1033', { status: 530 }); };
+  try {
+    const call = async (method, body) => {
+      const r = await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api', { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }), env);
+      return { status: r.status, data: await r.json() };
+    };
+    const page = await worker.fetch(new Request('https://dart.meinverein.de/anmeldung'), env);
+    assert.match(await page.text(), /Ich komme nicht/);
+    let r = await call('GET');
+    assert.strictEqual(r.data.date, '2026-12-09');
+    assert.strictEqual(r.data.label, 'Training am Mittwoch, 09.12.2026');
+    assert.deepStrictEqual(r.data.list, []);
+    assert.strictEqual((await call('POST', { name: 'Gast Gerd', code: 'falsch', coming: true })).status, 403);
+    assert.strictEqual((await call('POST', { name: 'x', code: 'bull180', coming: true })).status, 400, 'zu kurzer Name');
+    r = await call('POST', { name: '  anna   schmidt ', code: ' bull180 ', coming: true });   // Groß/Klein und Leerzeichen egal
+    assert.strictEqual(r.status, 200);
+    r = await call('POST', { name: 'Gast Gerd', code: 'BULL180', coming: true });
+    r = await call('POST', { name: 'Bernd', code: 'Bull180', coming: false });
+    assert.deepStrictEqual(r.data.list, [{ name: 'anna schmidt', coming: true }, { name: 'Bernd', coming: false }, { name: 'Gast Gerd', coming: true }]);
+    r = await call('POST', { name: 'Bernd', code: 'Bull180', coming: true });   // umentschieden: derselbe Eintrag
+    assert.strictEqual(r.data.list.filter((x) => x.name === 'Bernd').length, 1);
+    assert.strictEqual(piCalls, 0, 'Anmeldung fragt den Pi gar nicht');
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  // Ausgeschaltet → Seite sagt das
+  kopie.saveSignup({ on: false, weekday: 3, code: 'Bull180' });
+  await kopie.upload();
+  const off = await (await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api'), env)).json();
+  assert.strictEqual(off.on, false);
+});
+
+test('Online-Anmeldung: Pi legt am Trainingstag das Training an, neue Spieler und Teilnehmer', async () => {
+  const { svc, cf, kopie } = setup();
+  const anna = svc.savePlayer({ name: 'Anna Schmidt' }).id;
+  const bernd = svc.savePlayer({ name: 'Bernd' }).id;
+  const vorlage = svc.saveCompetition({ name: 'Vorlage', format: 'groups_ko', groups_count: 2, qualifiers: 2, start_score: 501, legs_to_win: 2, ko_legs_to_win: 3, bull_after: 45 });
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  kopie.saveSignup({ on: true, weekday: 3, code: 'Bull180', template: vorlage.id });
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  await kopie.upload();
+  const env = workerEnv(cf, '2026-12-08T18:00:00Z');
+  const post = (name, coming) => worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, code: 'bull180', coming }) }), env);
+  await post('anna schmidt', true);
+  await post('Gast Gerd', true);
+  await post('Bernd', false);
+  await post('Carla', false);
+  // Dienstag: noch kein Trainingstag → nichts passiert
+  let st = await kopie.importSignups({ now: new Date('2026-12-08T18:00:00Z') });
+  assert.strictEqual(st.skipped, 'kein Trainingstag');
+  // Mittwoch: Training nach Vorlage, Gast angelegt, Zusagen als Teilnehmer, Absagen nicht
+  st = await kopie.importSignups({ now: new Date('2026-12-09T16:00:00Z') });
+  const t = svc.getCompetition(st.competition_id);
+  assert.strictEqual(t.name, 'Training 09.12.2026');
+  assert.strictEqual(t.date, '2026-12-09');
+  assert.strictEqual(t.format, 'groups_ko');
+  assert.strictEqual(t.legs_to_win, 2);
+  assert.strictEqual(t.bull_after, 45);
+  const gerd = svc.listPlayers().find((p) => p.name === 'Gast Gerd');
+  assert.ok(gerd, 'neuer Spieler angelegt');
+  assert.ok(!svc.listPlayers().some((p) => p.name === 'Carla'), 'wer absagt, wird nicht angelegt');
+  assert.deepStrictEqual(t.entrants.map((e) => e.player1_id).sort(), [anna, gerd.id].sort());
+  assert.strictEqual(st.count, 2);
+  // Bernd sagt doch zu, Anna ab → nächstes Abholen passt die Teilnehmer an (kein zweites Training)
+  await post('Bernd', true);
+  await post('Anna Schmidt', false);
+  st = await kopie.importSignups({ now: new Date('2026-12-09T17:00:00Z') });
+  assert.strictEqual(st.competition_id, t.id);
+  assert.deepStrictEqual(svc.getCompetition(t.id).entrants.map((e) => e.player1_id).sort(), [bernd, gerd.id].sort());
+  // Training gestartet → Anmeldung zeigt die nächste Woche, Abholen ändert nichts mehr
+  const dirk = svc.savePlayer({ name: 'Dirk' }).id;
+  svc.setEntrants(t.id, [bernd, gerd.id, anna, dirk].map((id) => ({ player1_id: id })));
+  svc.startCompetition(t.id);
+  st = await kopie.importSignups({ now: new Date('2026-12-09T18:00:00Z') });
+  assert.strictEqual(st.skipped, 'Training läuft schon');
+  await kopie.upload();
+  assert.deepStrictEqual(JSON.parse(text(cf, 'reg:meta')).closed, ['2026-12-09']);
+  const r = await (await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api'), workerEnv(cf, '2026-12-09T19:00:00Z'))).json();
+  assert.strictEqual(r.date, '2026-12-16', 'nach dem Start: nächste Woche');
 });

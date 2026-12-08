@@ -293,6 +293,16 @@ Cloudflare einfügen (die Schritte stehen dort). Danach legt der Rechner nach je
 Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Internetadresse diese Kopie mit dem Hinweis
 „Stand vom …“. Live gibt es nur, solange der Rechner läuft.
 
+**Online-Anmeldung zum Training** (statt Umfrage in der Gruppe): Unter **Boards → „Online-Anmeldung zum Training“**
+einschalten, den **Trainingstag** (z. B. Mittwoch) und einen **Vereins-Code** festlegen und wählen, von welchem Turnier
+die Einstellungen übernommen werden (Modus, Best of, Boards …). Dann den Link `https://<Internetadresse>/anmeldung` und
+den Code in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich komme“** oder
+**„Ich komme nicht“**; darunter steht, wer schon zugesagt hat. Das klappt auch, wenn der Rechner im Vereinsheim aus ist.
+Am Trainingstag holt der Rechner nach dem Hochfahren die Anmeldungen ab (und danach alle 2 Minuten): Er legt das Turnier
+**„Training TT.MM.JJJJ“** an, legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Du prüfst nur
+noch die Liste und tippst **„Auslosen & Spielplan erstellen“** – danach zeigt die Anmeldeseite schon das nächste Training.
+Voraussetzung: Die **Kopie bei Cloudflare** ist eingerichtet.
+
 **„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).
 Dann tragen die beiden Spieler die Punkte selbst am Tablet ein.
 
