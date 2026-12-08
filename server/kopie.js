@@ -127,7 +127,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
       .filter((r) => { try { return svc.getCompetition(Number(r.value)).status !== 'draft'; } catch { return false; } })
       .map((r) => r.key.slice('anm_comp_'.length)).sort().slice(-10);
     return {
-      on: st.on && !!st.code, weekday: st.weekday, title: 'Training',
+      on: st.on, weekday: st.weekday, title: 'Training',
       codeHash: st.code ? crypto.createHash('sha256').update(st.code.trim().toLowerCase()).digest('hex') : '',
       names: svc.listPlayers().map((p) => p.name).sort((a, b) => a.localeCompare(b, 'de')),
       closed,
@@ -140,7 +140,8 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     const code = String(data.code || '').trim();
     const on = !!data.on;
     if (on && !configured()) throw userError('Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.');
-    if (on && code.length < 3) throw userError('Bitte einen Vereins-Code mit mindestens 3 Zeichen festlegen.');
+    // Vereins-Code ist freiwillig (Nutzerwunsch); wenn, dann mindestens 3 Zeichen
+    if (code && code.length < 3) throw userError('Der Vereins-Code braucht mindestens 3 Zeichen (oder leer lassen).');
     const template = data.template ? Number(data.template) : null;
     if (template) svc.getCompetition(template);
     set('anm_on', on ? '1' : '0');

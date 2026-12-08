@@ -294,9 +294,9 @@ Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Inter
 „Stand vom …“. Live gibt es nur, solange der Rechner läuft.
 
 **Online-Anmeldung zum Training** (statt Umfrage in der Gruppe): Unter **Boards → „Online-Anmeldung zum Training“**
-einschalten, den **Trainingstag** (z. B. Mittwoch) und einen **Vereins-Code** festlegen und wählen, von welchem Turnier
-die Einstellungen übernommen werden (Modus, Best of, Boards …). Dann den Link `https://<Internetadresse>/anmeldung` und
-den Code in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich komme“** oder
+einschalten, den **Trainingstag** (z. B. Mittwoch) festlegen und wählen, von welchem Turnier die Einstellungen
+übernommen werden (Modus, Best of, Boards …). Ein **Vereins-Code** ist freiwillig: Leer = jeder mit dem Link kann sich
+anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link `https://<Internetadresse>/anmeldung` in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich komme“** oder
 **„Ich komme nicht“**; darunter steht, wer schon zugesagt hat. Das klappt auch, wenn der Rechner im Vereinsheim aus ist.
 Am Trainingstag holt der Rechner nach dem Hochfahren die Anmeldungen ab (und danach alle 2 Minuten): Er legt das Turnier
 **„Training TT.MM.JJJJ“** an, legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Du prüfst nur

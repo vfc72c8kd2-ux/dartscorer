@@ -195,7 +195,7 @@ test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-C
   svc.savePlayer({ name: 'Anna Schmidt' });
   svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
   await kopie.setup({ token: 'geheim' });
-  assert.throws(() => kopie.saveSignup({ on: true, weekday: 3, code: '' }), /Vereins-Code/);
+  assert.throws(() => kopie.saveSignup({ on: true, weekday: 3, code: 'ab' }), /mindestens 3 Zeichen/);
   kopie.saveSignup({ on: true, weekday: 3, code: 'Bull180' });
   await kopie.upload();
   const meta = JSON.parse(text(cf, 'reg:meta'));
@@ -232,6 +232,14 @@ test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-C
   } finally {
     globalThis.fetch = realFetch;
   }
+  // Ohne Vereins-Code (Standard): kein Code nötig
+  kopie.saveSignup({ on: true, weekday: 3, code: '' });
+  await kopie.upload();
+  let open = await (await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api'), env)).json();
+  assert.strictEqual(open.needsCode, false);
+  const ohne = await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api', { method: 'POST', body: JSON.stringify({ name: 'Dora', coming: true }) }), env);
+  assert.strictEqual(ohne.status, 200);
+  assert.ok((await ohne.json()).list.some((x) => x.name === 'Dora'));
   // Ausgeschaltet → Seite sagt das
   kopie.saveSignup({ on: false, weekday: 3, code: 'Bull180' });
   await kopie.upload();

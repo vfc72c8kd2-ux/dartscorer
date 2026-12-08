@@ -386,7 +386,7 @@ Start), nur geänderte Einträge; „Jetzt hochladen“ geht auch von Hand. Reic
 „Ausschalten“ löst das Programm wieder von der Internetadresse. (`server/kopie.js`, `/api/settings/kopie`)
 
 **Online-Anmeldung zum Training** (Boards → „Online-Anmeldung zum Training“; braucht die Kopie bei Cloudflare): Unter
-`https://<Internetadresse>/anmeldung` melden sich Spieler und Gäste mit Namen und Vereins-Code für das nächste Training am
+`https://<Internetadresse>/anmeldung` melden sich Spieler und Gäste mit Namen (Vereins-Code freiwillig) für das nächste Training am
 eingestellten Wochentag an oder ab – das läuft im Worker bei Cloudflare, auch wenn der Rechner aus ist (Einträge
 `s:<Datum>:<Name>` im Speicher, Einstellungen in `reg:meta`, der Code nur als Prüfsumme). Am Trainingstag holt der Rechner die
 Anmeldungen beim Start und dann alle 2 Minuten ab, legt „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, neue Namen

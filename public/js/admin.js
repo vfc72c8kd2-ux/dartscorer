@@ -356,7 +356,7 @@ function signupCard() {
   const draw = (st, comps) => {
     const on = h('input', { type: 'checkbox', checked: st.on });
     const weekday = h('select', WEEKDAY_NAMES.map((n, i) => h('option', { value: i, selected: i === st.weekday }, n)));
-    const code = h('input', { type: 'text', value: st.code || '', placeholder: 'z. B. 180', autocomplete: 'off' });
+    const code = h('input', { type: 'text', value: st.code || '', placeholder: 'leer = ohne Code', autocomplete: 'off' });
     const template = h('select', h('option', { value: '' }, 'zuletzt angelegtes Turnier'),
       comps.filter((c) => c.mode === 'single' && c.kind === 'tournament').map((c) => h('option', { value: c.id, selected: c.id === st.template }, c.name)));
     const save = async () => {
@@ -381,7 +381,7 @@ function signupCard() {
       h('label.check', { style: 'margin:.4rem 0 .6rem' }, on, 'Online-Anmeldung eingeschaltet'),
       h('div.fields',
         h('div.field', h('label', 'Trainingstag'), weekday),
-        h('div.field', h('label', 'Vereins-Code (steht in der Gruppe)'), code)),
+        h('div.field', h('label', 'Vereins-Code (freiwillig)'), code)),
       h('div.field', h('label', 'Einstellungen übernehmen von'), template),
       st.url && h('p', 'Link für die Gruppe: ', h('a', { href: st.url, target: '_blank', rel: 'noopener' }, st.url)),
       st.last_import && h('p.muted', `Zuletzt abgeholt: ${when(st.last_import)}, ${st.count} Zusagen.`),

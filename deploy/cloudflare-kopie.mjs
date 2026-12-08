@@ -109,7 +109,8 @@ async function anmeldung(request, env, url) {
   if (request.method === 'POST') {
     let body = {};
     try { body = await request.json(); } catch { /* leer */ }
-    if (!meta.codeHash || await sha256(String(body.code || '').trim().toLowerCase()) !== meta.codeHash) return json({ error: 'Der Vereins-Code stimmt nicht.' }, 403);
+    // Vereins-Code nur, wenn in der Verwaltung einer festgelegt ist
+    if (meta.codeHash && await sha256(String(body.code || '').trim().toLowerCase()) !== meta.codeHash) return json({ error: 'Der Vereins-Code stimmt nicht.' }, 403);
     const name = cleanName(body.name);
     if (name.length < 2 || name.length > 40 || !/^[\p{L}][\p{L}\p{M}\p{N} .'’-]*$/u.test(name)) return json({ error: 'Bitte deinen Namen eintragen (2 bis 40 Zeichen, nur Buchstaben).' }, 400);
     mine = { key: prefix + nameKey(name), metadata: { n: name, c: body.coming ? 1 : 0, t: now.toISOString() } };
@@ -130,7 +131,7 @@ async function anmeldung(request, env, url) {
   const [y, m, d] = date.split('-');
   return json({
     on: true, date, label: `${meta.title || 'Training'} am ${WEEKDAYS[Number(meta.weekday)]}, ${d}.${m}.${y}`,
-    names: meta.names || [], list, saved: mine ? { name: mine.metadata.n, coming: !!mine.metadata.c } : null,
+    names: meta.names || [], needsCode: !!meta.codeHash, list, saved: mine ? { name: mine.metadata.n, coming: !!mine.metadata.c } : null,
   });
 }
 
@@ -155,18 +156,18 @@ h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{pa
 <div class="card" id="form" hidden>
 <label for="name">Dein Name</label><input id="name" list="names" autocomplete="name" maxlength="40" placeholder="Vor- und Nachname">
 <datalist id="names"></datalist>
-<label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe">
+<div id="code-box" hidden><label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe"></div>
 <div class="btns"><button class="yes" id="yes" type="button">Ich komme</button><button id="no" type="button">Ich komme nicht</button></div>
 <p class="msg" id="msg" hidden></p></div>
 <div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul><h2 id="h-no" style="margin-top:1rem"></h2><ul id="l-no" class="muted"></ul></div>
 <footer><a href="/turnier">Turniere &amp; Statistiken</a></footer>
 </main><script>
-const $=(id)=>document.getElementById(id);
+const $=(id)=>document.getElementById(id);let needsCode=false;
 const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 $('name').value=store.get('dm_anm_name');$('code').value=store.get('dm_anm_code');
 function show(d){
   if(!d.on){$('label').textContent=d.error||'Die Online-Anmeldung ist gerade nicht eingeschaltet.';$('form').hidden=true;$('lists').hidden=true;return;}
-  $('label').textContent=d.label;$('form').hidden=false;$('lists').hidden=false;
+  $('label').textContent=d.label;$('form').hidden=false;$('lists').hidden=false;needsCode=!!d.needsCode;$('code-box').hidden=!needsCode;
   const dl=$('names');dl.replaceChildren(...d.names.map((n)=>{const o=document.createElement('option');o.value=n;return o;}));
   const yes=d.list.filter((x)=>x.coming),no=d.list.filter((x)=>!x.coming);
   $('h-yes').textContent='Zugesagt ('+yes.length+')';$('h-no').textContent='Abgesagt ('+no.length+')';
@@ -178,12 +179,12 @@ async function load(){try{const r=await fetch('/anmeldung/api');show(await r.jso
 async function send(coming){
   const name=$('name').value.trim(),code=$('code').value.trim();
   if(name.length<2){msg('Bitte deinen Namen eintragen.');return;}
-  if(!code){msg('Bitte den Vereins-Code eintragen.');return;}
+  if(needsCode&&!code){msg('Bitte den Vereins-Code eintragen.');return;}
   $('yes').disabled=$('no').disabled=true;
   try{const r=await fetch('/anmeldung/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,code,coming})});
     const d=await r.json();
     if(!r.ok){msg(d.error||'Das hat nicht geklappt.');return;}
-    store.set('dm_anm_name',name);store.set('dm_anm_code',code);show(d);
+    store.set('dm_anm_name',name);if(code)store.set('dm_anm_code',code);show(d);
     msg(coming?'Danke, '+d.saved.name+', du bist angemeldet.':'Schade, '+d.saved.name+' – du bist abgemeldet.',true);
   }catch(e){msg('Keine Verbindung. Bitte noch einmal versuchen.');}
   finally{$('yes').disabled=$('no').disabled=false;}
