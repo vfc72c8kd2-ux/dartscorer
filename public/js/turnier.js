@@ -254,6 +254,12 @@ async function openGame(id) {
   const row = (label, f, hi) => h('tr', h('td.num', { class: hi && hi(0) ? 'best' : '' }, f(p0)), h('td.muted', label), h('td.num', { class: hi && hi(1) ? 'best' : '' }, f(p1)));
   const better = (key, low) => (i) => { const a = st.players[i][key]; const b = st.players[1 - i][key]; return a != null && a !== 0 && (b == null || (low ? a < b : a > b)); };
   const legs = g.legs.filter((l) => l.winner != null || l.visits.length);
+  // Average eines Spielers in einem Leg (Bust zählt 0 Punkte, Ausbullen 0 Darts)
+  const legAvg = (l, i) => {
+    const vs = l.visits.filter((v) => v.slot === i);
+    const d = vs.reduce((n, v) => n + v.darts, 0);
+    return d ? fmt1((vs.reduce((n, v) => n + (v.bust || v.bull ? 0 : v.score), 0) / d) * 3) : '–';
+  };
   dialog.replaceChildren(h('div.gd',
     h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(', ')),
       h('button.small', { onclick: () => dialog.close() }, 'Schließen')),
@@ -279,9 +285,10 @@ async function openGame(id) {
         h('span', `Leg ${l.number}`),
         l.winner != null
           ? h('span', h('b', g.names[l.winner]), l.bull ? ', per Ausbullen' : `, ${l.darts[l.winner]} Darts, Finish ${l.finish}${l.bullFinish ? ' (Bull)' : ''}`)
-          : h('span.muted', 'läuft')),
+          : h('span.muted', 'läuft'),
+        h('span.gd-leg-avg', { title: 'Average in diesem Leg' }, `Ø ${legAvg(l, 0)} : ${legAvg(l, 1)}`)),
       h('div.gd-visits', [0, 1].map((i) => h('div',
-        h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ', Anwurf' : '')),
+        h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ', Anwurf' : '') + `, Ø ${legAvg(l, i)}`),
         l.visits.filter((v) => v.slot === i).map((v) => h('div.gd-visit' + (v.bust ? '.bust' : '') + (v.score >= 171 ? '.max' : '') + (v.remaining === 0 ? '.fin' : ''),
           h('span', v.score), h('span.muted', v.remaining))))))))));
   dialog.showModal();

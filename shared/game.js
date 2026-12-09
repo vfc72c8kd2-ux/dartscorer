@@ -94,6 +94,8 @@ function computeState(match, visits) {
     legsWon: legsWon[i],
     dartsInLeg: leg.darts[i],
     average: s.darts ? round2((s.points / s.darts) * 3) : 0,
+    // Leg-Average: Punkte im laufenden Leg je 3 Darts (Nutzerwunsch, Scorer und Live)
+    legAverage: leg.darts[i] ? round2(((start - leg.remaining[i]) / leg.darts[i]) * 3) : 0,
     first9Average: s.first9Darts ? round2((s.first9Points / s.first9Darts) * 3) : 0,
     dartsThrown: s.darts,
     count180: s.count180,

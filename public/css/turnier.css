@@ -78,6 +78,8 @@ dialog[open] { overscroll-behavior: contain; }
 .gd-stats td.best { color: var(--color-accent); font-weight: 700; }
 .gd-leg { border: 0; border-top: var(--rule-hair) solid var(--color-rule-2); margin-top: var(--space-xs); }
 .gd-leg summary { display: flex; justify-content: space-between; gap: var(--space-md); padding: var(--space-xs) 0; margin: 0; color: var(--color-ink); font: 500 var(--text-sm)/1.4 var(--font-body); }
+.gd-leg summary { flex-wrap: wrap; row-gap: 0; }
+.gd-leg-avg { margin-left: auto; color: var(--color-muted); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
 .gd-visits { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-md); padding: 0 0 var(--space-sm); }
 .gd-visit { display: flex; justify-content: space-between; padding: var(--space-3xs) var(--space-xs); font-variant-numeric: lining-nums tabular-nums; border-bottom: var(--rule-hair) solid var(--color-rule); }
 .gd-visit.bust span:first-child { color: var(--color-live); text-decoration: line-through; }

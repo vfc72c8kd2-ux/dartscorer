@@ -178,11 +178,13 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   (`pointerdown` im Capture, `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
   abschaltbar im Menü („Vollbild aus-/einschalten“, localStorage `dm_fullscreen`).
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
-  abbrechen); Spielerfelder nur Rest, Ø, Darts, letzte 3 Aufnahmen (180er/Checkout-Quote in der Auswertung am Ende); kein
-  „am Wurf“-Schild (grüner Rahmen genügt); flache Tasten, Schnelltasten umrandet.
+  abbrechen); Spielerfelder nur Rest, Ø, **Leg-Ø** (Nutzerwunsch 09.12.2026, `legAverage` in `shared/game.js`), Darts, Checkout-Weg; **keine letzten Aufnahmen** (Nutzerwunsch 09.12.2026 „wirkt überladen“; wartende Eingaben zeigt oben `#sync`); Ø/Leg-Ø/Darts
+  immer in einer Zeile (`container-type` + `cqi`, nur Handy ≤ 560 px bricht um) (180er/Checkout-Quote in der Auswertung am Ende); kein
+  „am Wurf“-Schild und kein „Name wirft“ über der Eingabe (Nutzerwunsch 09.12.2026; grüner Rahmen genügt, im Doppel ist der Werfende im
+  Spielerfeld hervorgehoben; Double/Triple erkennt man an der leuchtenden Taste); flache Tasten, Schnelltasten umrandet.
 - **T-Form auch hochkant** (Testabend 02.12.2026, Schrift/Schnelltasten zu klein, Vertippen): oben Spielstände (hochkant ≥ ⅓ Höhe),
   unten links Schnelltasten groß, rechts Ziffern; Tastenabstand 12 px, zwischen den Blöcken 24 px (bei ≤ 640 px Höhe 8/16 px);
-  Ziffern, Ø/Darts, letzte Aufnahmen, Checkout-Weg, Legs in `dvh`-abhängiger Größe. Nur Handy < 761 px Breite stapelt Schnelltasten über den Ziffern.
+  Ziffern, Ø/Darts, Checkout-Weg, Legs in `dvh`-abhängiger Größe. Nur Handy < 761 px Breite stapelt Schnelltasten über den Ziffern.
   Blöcke am Ende von `scorer.css`.
 - **Tasten zählen beim Aufsetzen** (Testabend: Eingaben gingen beim schnellen Tippen verloren – zwei Finger = Zoom-Geste, verrutscht
   = Wischen, Neuaufbau nach „OK“ unter dem Finger): `tapKey` in scorer.js (`pointerdown`, `touch-action: none` auf `.s-input .key`,
@@ -191,7 +193,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   auch nach Neuaufbau erkannt (Listener am `window` je `pointerId`), sonst würde ein Tipp zum Checkout.
 - **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).
 - **Rest-Vorschau** (Wunsch, `updatePreview` in `scorer.js`): getippte bzw. einzeln eingegebene, noch nicht bestätigte
-  Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“), Checkout-Weg mit den übrigen Pfeilen
+  Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“ in derselben Zeile rechts neben dem Rest, `.rest-line` – vorher brach die Ø-Zeile hochkant um und der Rest sprang beim Tippen nach oben, Training 09.12.2026), Checkout-Weg mit den übrigen Pfeilen
   (`checkoutSuggestion(rest, doubleOut, übrigePfeile)`), „Bust“ in Rot.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
 - **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze
@@ -199,7 +201,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   0 Darts). Anzeige „Darts 39/45“; Live: „Ausbullen“-Streifen, danach 5 s „Bull“. Undo nimmt den Bullwurf zurück.
 
 **Live-Ansicht**
-- Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Avg, Legs), gruppiert nach Turnier
+- Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Leg-Avg, Avg, Legs; Fuß 8 Spalten, am Handy enger ohne Umbruch), gruppiert nach Turnier
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
   normale Live-Seite: **Kästen „Nächstes Spiel“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „Nächstes Spiel“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.
@@ -255,7 +257,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
 - **Aufnahme-Bereiche überschneidungsfrei** (jede Aufnahme zählt einmal): 180 · 171+ = 171–179 · 140+ = 140–170 ·
   100+ = 100–139 (`shared/game.js` und `playerStats`).
-- Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen.
+- Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen und **Average je Leg** beider Spieler (Nutzerwunsch 09.12.2026, `legAvg` in `openGame`, turnier.js; Bust 0 Punkte).
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.
   Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „Live“ öffnet `/live` in neuem Tab.

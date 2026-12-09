@@ -1392,3 +1392,20 @@ test('Doppel: Werfer eines Highlights am Tablet auswählbar (180, 171er, Highfin
   // Nur Spieler dieser Seite erlaubt
   assert.throws(() => svc.setThrower(g.id, { client_id: 'v1', player_id: away[0] }), /nicht in diesem Doppel/);
 });
+
+test('Leg-Average: Punkte im laufenden Leg je 3 Darts, im neuen Leg wieder von vorn', () => {
+  const m = { start_score: 301, legs_to_win: 2, double_out: 1, starter: 0 };
+  const v = (slot, score, extra = {}) => ({ leg: 1, slot, score, darts: 3, bust: 0, ...extra });
+  let st = computeState(m, [v(0, 100), v(1, 60), v(0, 41)]);
+  assert.strictEqual(st.players[0].legAverage, 70.5);          // 141 Punkte / 6 Darts × 3
+  assert.strictEqual(st.players[1].legAverage, 60);
+  // Bust zählt 0 Punkte, die Darts aber schon
+  st = computeState(m, [v(0, 100), v(1, 60), v(0, 41), v(1, 0, { bust: 1 })]);
+  assert.strictEqual(st.players[1].legAverage, 30);
+  // Leg 1 gewonnen (301 = 180 + 121 mit 3 Darts) → im neuen Leg noch keine Darts, Gesamt-Average bleibt
+  st = computeState(m, [v(0, 180), v(1, 60), v(0, 121)]);
+  assert.strictEqual(st.currentLeg, 2);
+  assert.strictEqual(st.players[0].dartsInLeg, 0);
+  assert.strictEqual(st.players[0].legAverage, 0);
+  assert.strictEqual(st.players[0].average, 150.5);
+});

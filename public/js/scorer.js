@@ -417,13 +417,11 @@ function renderMatch() {
   const st = match.state;
   // Kopfzeile kurz: Board und Leg; Wettbewerb und Runde stehen auf der Anzeige vor dem Spiel
   const title = h('span', h('b', match.board_name || 'Freies Spiel'), h('span.muted', `  Leg ${st.currentLeg}, ${bestOf(match)}`));
-  const currentLeg = st.legs[st.legs.length - 1];
 
   // Vor dem ersten Wurf: Anwurf deutlich sichtbar wechselbar
   const canSwap = match.visits.length === 0 && !match.pending;
   const panels = [0, 1].map((i) => {
     const p = st.players[i];
-    const hist = currentLeg.visits.filter((v) => v.slot === i).slice(-3);
     return h('div.s-player' + (st.turn === i ? '.active' : '') + (canSwap ? '.pickable' : ''), {
       onclick: canSwap && st.turn !== i ? () => setStarter(i) : null,
       title: canSwap && st.turn !== i ? 'Antippen: dieser Spieler beginnt' : null,
@@ -431,17 +429,17 @@ function renderMatch() {
       h('div.row.spread',
         h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
         h('div.legs', h('small', 'Legs'), p.legsWon)),
-      h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
+      // „vorher …“ steht in derselben Zeile rechts neben dem Rest – sonst rutschte beim Tippen alles nach oben
+      h('div.rest-line', h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining), h('span.rest-was')),
       h('div.meta',
         h('span', 'Ø ', h('b', fmtAvg(p.average))),
-        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg)),
-        h('span.rest-was')),
-      h('div.history', hist.map((v) => h('span' + (v.bust ? '.bust' : '') + (v.id == null ? '.pending' : ''), v.score))),
+        h('span', 'Leg-Ø ', h('b', p.dartsInLeg ? fmtAvg(p.legAverage) : '–')),
+        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg))),
       h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''),
     );
   });
 
-  const display = h('div.s-display', h('span.hint', `${currentThrowerName()} wirft`), h('span.val', input || '0'));
+  const display = h('div.s-display', h('span.val', input || '0'));
   const key = (label, fn, cls = '') => tapKey(label, fn, cls);
   // Checkout-Bereich: Tasten 1–3 grün (nur mögliche Dart-Anzahlen); gedrückt halten = gecheckt mit n Darts
   const rem = st.players[st.turn].remaining;
@@ -562,11 +560,9 @@ function dartsPanel(st) {
   const key = (label, fn, cls = '', attrs = {}) => tapKey(label, fn, cls, attrs);
   const slots = [0, 1, 2].map((i) => h('span.dslot' + (dartBuf[i] ? '.set' : i === dartBuf.length ? '.cur' : ''),
     dartBuf[i] ? Darts.dartLabel(dartBuf[i]) : `${i + 1}.`));
-  const multName = dartMult === 3 ? 'Triple' : dartMult === 2 ? 'Double' : '';
   return h('div.s-input.s-darts',
     h('div.d-side',
       h('div.d-display',
-        h('div.d-hint', `${currentThrowerName()} wirft`, multName && h('b.d-mult', `, ${multName}`)),
         h('div.d-slots', slots),
         h('div.d-sum', h('span', 'Summe ', h('b', ev.sum)), h('span', 'Rest ', h('b', ev.rest)))),
       h('div.d-mods',

@@ -311,6 +311,8 @@ Alle seine offenen Spiele gewinnt der Gegner kampflos, und er wird nicht mehr al
 Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 
 **Statistiken** für alle: `http://<Pi-Adresse>/turnier` (auch ohne Anmeldung, z. B. am Handy).
+Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steht zu jedem Leg der Average beider Spieler
+(„Ø 98,3 : 75,0“), aufgeklappt mit allen Aufnahmen.
 
 ---
 
@@ -320,6 +322,7 @@ Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 |---|---|
 | Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
 | Rest vorab sehen | Schon beim Tippen zeigt das Spielerfeld den Rest nach dieser Eingabe und den Checkout-Weg (z. B. nach 2 Pfeilen: was der 3. noch bringen muss); erst **OK** trägt ein |
+| Averages | Unter dem Rest: **Ø** = ganzes Spiel, **Leg-Ø** = nur das laufende Leg (Live-Ansicht: „Avg“ und „Leg-Avg“) |
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
