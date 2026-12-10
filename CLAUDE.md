@@ -201,7 +201,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   0 Darts). Anzeige „Darts 39/45“; Live: „Ausbullen“-Streifen, danach 5 s „Bull“. Undo nimmt den Bullwurf zurück.
 
 **Live-Ansicht**
-- Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Leg-Avg, Avg, Legs; Fuß 8 Spalten, am Handy enger ohne Umbruch), gruppiert nach Turnier
+- Kompakte Kacheln (Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Darts, Leg-Avg, Avg, Legs; Fuß 8 Spalten, nie umbrechen, Schrift nach Kachelbreite per `container-type` + `cqi`, Nutzer 10.12.2026), gruppiert nach Turnier
   bzw. Mannschaftsbegegnung mit Zwischenstand. Dazu **„Als Nächstes an den Boards“** (wie am Tablet, mit Schreiber):
   normale Live-Seite: **Kästen „Nächstes Spiel“ oben im selben Raster wie die Spielkarten** (Wunsch; vorher Streifen); **TV-Modus: eigene Kacheln „Nächstes Spiel“ (orange) im selben Raster und genauso groß
   wie die laufenden Spiele**, nach Board sortiert. Keine Ergebnisliste.

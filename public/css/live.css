@@ -117,8 +117,9 @@ body.tv main { max-width: none; padding: 0; margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .lc.flash, .lc-check { animation: none; }
 }
-/* Handy: 8 Spalten im Fuß (mit Leg-Avg) ohne Umbruch */
-@media (max-width: 560px) {
-  .lc-foot { grid-template-columns: 0.8fr 1.2fr 1.2fr 0.8fr 0.8fr 1.2fr 1.2fr 0.8fr; font-size: 11px; padding-inline: 0; white-space: nowrap; }
-  .lc-foot b { font-size: 15px; }
-}
+/* Fuß mit 8 Spalten (Leg-Avg): nie umbrechen, Schrift richtet sich nach der Kachelbreite
+   (Nutzer 10.12.2026: am Laptop brach „Leg-Avg“ um, die Werte standen versetzt) */
+.lc { container-type: inline-size; }
+.lc-foot { grid-template-columns: 0.8fr 1.2fr 1.2fr 0.8fr 0.8fr 1.2fr 1.2fr 0.8fr; padding-inline: 0; white-space: nowrap; font-size: clamp(10px, 2.9cqi, 13px); }
+.lc-foot b { font-size: clamp(13px, 4.3cqi, 19px); }
+.lc-foot .legs b { font-size: clamp(14px, 4.8cqi, 21px); }
