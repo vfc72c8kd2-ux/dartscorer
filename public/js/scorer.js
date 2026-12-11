@@ -74,7 +74,20 @@ es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); };
 
 function route() {
   const id = Number((location.hash.match(/(?:game|match)=(\d+)/) || [])[1]);
+  if (gameId && gameId !== id) leftGame(gameId);
   if (id) openGame(id); else { gameId = null; match = null; releaseWake(); renderList(); }
+}
+
+/** Spiel am Tablet gestartet: gilt sofort als laufend (Live/Fernseher), nicht erst ab dem ersten Wurf. */
+async function startOnServer(id) {
+  try { await api('POST', `/api/games/${id}/open`); } catch { /* offline: läuft dann ab der ersten Aufnahme */ }
+}
+
+/** Spiel ohne einen einzigen Wurf verlassen: wieder „nächstes Spiel“ statt laufend. */
+function leftGame(id) {
+  const v = Outbox.view(id);
+  if (!v || v.visits.length || v.pending || v.state.finished) return;
+  api('POST', `/api/games/${id}/close`).catch(() => { /* offline oder schon abgebrochen */ });
 }
 
 // '#list' = Liste aller Spiele; '' = nächste Begegnung (falls das Board frei ist)
@@ -223,46 +236,59 @@ function suggestFor(myId, data, candidates, busyOn) {
   return ready[0] || candidates[0];
 }
 
-/** Nächste Begegnung groß anzeigen: wer spielt jetzt an diesem Board? */
+/** Nächste Begegnung groß anzeigen: wer spielt jetzt an diesem Board? (Aufbau „Anzeigetafel“, Nutzerwahl 11.12.2026) */
 function renderNext(g, data, busyBoard, offline) {
   if (g && nextChoice.gameId !== g.id) nextChoice = { gameId: g.id, starter: g.starter || 0 };
-  const top = topBar(`Scorer für ${board.name}`,
-    data.boards.length > 0 && h('button.small', { onclick: () => renderBoardPicker(data.boards) }, 'Board wechseln'),
-    h('span.row', { id: 'user', style: 'gap:.5rem' }));
-  const other = h('button.next-other', { onclick: () => { location.hash = 'list'; } }, 'Andere Partie wählen');
+  const top = topBar(board.name, h('button.small', { onclick: () => startMenu(data) }, 'Menü'));
   if (!g) {
     root.replaceChildren(top, h('div.next',
       h('div.next-label', `${board.name} ist frei`),
       h('div.next-empty', 'Gerade gibt es keine offene Begegnung.'),
       h('div.next-actions', h('button.primary.next-start', { onclick: () => { location.hash = 'list'; } }, 'Freies Spiel / Liste'))));
-    userMenu(document.getElementById('user'));
     return updateSync();
   }
-  const s = nextChoice.starter;
-  const player = (i) => h('div.next-player' + (s === i ? '.starts' : ''),
-    h('div.next-name', g.names[i]),
-    h('div.next-tag', s === i ? 'hat Anwurf' : ''));
-  root.replaceChildren(top, h('div.next-layout', h('div.next',
-    h('div.next-label', `Nächstes Spiel auf ${board.name}`),
-    h('div.next-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
-    g.is_team && h('div.next-meta', fixtureTitle(g)),
-    h('div.next-vs', player(0), h('div.next-dash', '–'), player(1)),
-    g.marker_name && h('div.next-marker', h('span.next-marker-label', 'Schreiber'), h('span.next-marker-name', g.marker_name)),
-    // Turnierspiel ohne Schreiber: gerade ist niemand frei (alle Boards belegt) – die Spieler schreiben selbst
-    !g.marker_name && g.fixture_id && h('div.next-marker.self', h('span.next-marker-label', 'Schreiber'), h('span.next-marker-name', 'Ihr schreibt selbst')),
-    h('div.next-info',
-      h('span', `${g.start_score}, ${bestOf(g)}${g.bull_after ? `, Ausbullen ab ${g.bull_after} Darts` : ''}`)),
-    h('div.next-warn',
-      g.needs_lineup && h('span.badge.pending', 'Aufstellung wird beim Start eingetragen'),
-      busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
-      offline && h('span.badge', 'Offline – Start nur mit Verbindung')),
-    h('div.next-actions',
-      h('button.next-swap', { onclick: () => { nextChoice.starter = 1 - s; renderNext(g, data, busyBoard, offline); } }, 'Anwurf tauschen'),
-      h('button.primary.next-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, 'Spiel starten')),
-    other,
+  const fact = (label, value, cls = '') => h('div.nx-fact' + cls, h('span', label), h('b', value));
+  // Turnierspiel ohne Schreiber: gerade ist niemand frei (alle Boards belegt) – die Spieler schreiben selbst
+  const marker = g.marker_name || (g.fixture_id ? 'Ihr schreibt selbst' : '');
+  const warn = [
+    g.needs_lineup && h('span.badge.pending', 'Aufstellung wird beim Start eingetragen'),
+    busyBoard && h('span.badge', `Spieler noch auf ${busyBoard}`),
+    offline && h('span.badge', 'Offline – Start nur mit Verbindung')].filter(Boolean);
+  root.replaceChildren(top, h('div.next-layout', h('div.nx',
+    h('div.nx-head',
+      h('b', 'Nächstes Spiel'),
+      h('span', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.is_team && fixtureTitle(g)].filter(Boolean).join(', '))),
+    h('div.nx-names', h('div.nx-name', g.names[0]), h('div.nx-vs', 'gegen'), h('div.nx-name', g.names[1])),
+    h('div.nx-facts',
+      fact('Spiel', String(g.start_score)),
+      fact('Länge', `Best of ${g.legs_to_win * 2 - 1}`),
+      g.bull_after && fact('Ausbullen', `ab ${g.bull_after} Darts`),
+      marker && fact('Schreiber', marker, '.marker')),
+    warn.length > 0 && h('div.next-warn', warn),
+    h('div.nx-act',
+      h('button.primary.nx-start', { disabled: offline, onclick: () => pick(g, data, { starter: nextChoice.starter }) }, 'Spiel starten'),
+      h('button.next-other', { onclick: () => { location.hash = 'list'; } }, 'Andere Partie wählen')),
   ), g.competition_id ? turnierQr(g) : ''));
-  userMenu(document.getElementById('user'));
   updateSync();
+}
+
+/** Menü auf der Startseite: Board wechseln, Spieleliste, Vollbild, Abmelden (Kopfzeile bleibt ruhig). */
+function startMenu(data) {
+  const close = () => dialog.close();
+  const who = h('p.muted', { style: 'margin:0' });
+  dialog.replaceChildren(
+    h('h2', 'Menü'),
+    who,
+    h('div.s-menu',
+      data.boards.length > 0 && h('button', { onclick: () => { close(); renderBoardPicker(data.boards); } }, 'Board wechseln'),
+      h('button', { onclick: () => { close(); location.hash = 'list'; } }, 'Spieleliste'),
+      h('button', { onclick: () => { close(); toggleFullscreen(); } }, autoFullscreen ? 'Vollbild ausschalten' : 'Vollbild einschalten'),
+      h('button', { onclick: () => { close(); logout(); } }, 'Abmelden'),
+      h('button.primary', { onclick: close }, 'Zurück')),
+  );
+  api('GET', '/api/auth/me').then(({ user }) => { if (user) who.textContent = `Angemeldet als ${user.username} (${ROLE_LABEL[user.role]})`; }).catch(() => {});
+  dialog.onclose = null;
+  dialog.showModal();
 }
 
 /**
@@ -308,6 +334,7 @@ async function pick(g, data, { starter } = {}) {
   if (starter != null && starter !== (g.starter || 0)) {
     try { await api('PUT', `/api/games/${g.id}/starter`, { starter }); } catch (e) { if (e.status) toast(e.message); }
   }
+  if (myId) await startOnServer(g.id);
   location.hash = `game=${g.id}`;
 }
 
@@ -342,6 +369,7 @@ function friendlyForm(players, offline) {
         kind: d.kind, a: dbl ? [d.a1, d.a2] : [d.a1], b: dbl ? [d.b1, d.b2] : [d.b1],
         start_score: d.start_score, legs_to_win: d.legs_to_win, bull_after: d.bull_after, double_out: form.elements.double_out.checked, board_id: board?.id || null,
       });
+      if (board?.id) await startOnServer(g.id);
       location.hash = `game=${g.id}`;
     } catch (err) { toast(err.message); }
   };
@@ -651,7 +679,7 @@ function askThrower(who, clientId, score, finished, bull) {
       h('p.muted', 'Zählt für die Bestleistungen und den Spielbericht.'),
       h('div.choice.thrower-choice', who.players.map((p, k) => h('button' + (k === who.def ? '.primary' : ''), { onclick: () => pick(p) }, p.name))),
     );
-    dialog.onclose = () => resolve();
+    dialog.onclose = () => { if (!dialog.open) resolve(); };
     dialog.showModal();
   });
 }
@@ -764,32 +792,40 @@ function checkoutKey(n) {
 }
 
 /** Checkout mit n Darts: Rest wird als Aufnahme eingetragen. */
-function checkout(n) {
+async function checkout(n) {
   if (!match || match.state.finished) return;
   const remaining = match.state.players[match.state.turn].remaining;
   let v;
   try { v = Game.buildVisit(match, match.state, { score: remaining, darts: n }); } catch (e) { toast(e.message); return; }
   if (v.bust) { toast('Kein gültiger Checkout.'); return; }
   input = '';
-  toast(`Gecheckt: ${remaining} mit ${n} Dart${n > 1 ? 's' : ''}`, true);
   const who = throwerInfo();
-  const cid = Outbox.addVisit(gameId, remaining, n);
-  askThrower(who, cid, remaining, true, !!v.bull_finish).then(() => offerBullFinish(remaining, n, cid, who));
+  const gid = gameId;
+  const bull = await askBullFinish(remaining, n);
+  if (gameId !== gid || match.state.finished) return;
+  toast(`Gecheckt: ${remaining} mit ${n} Dart${n > 1 ? 's' : ''}`, true);
+  const cid = Outbox.addVisit(gameId, remaining, n, bull ? { bull_finish: 1 } : {});
+  askThrower(who, cid, remaining, true, bull || !!v.bull_finish);
 }
 
-/** Nach einem Checkout kurz fragen, ob der letzte Dart im Bull war (nur wenn das möglich, aber nicht zwingend war). */
-let bullBar = null;
-function offerBullFinish(remaining, darts, clientId, who) {
-  if (!match.double_out || !Darts.bullFinishPossible(remaining, darts) || Darts.bullFinishRequired(remaining, darts)) return;
-  if (bullBar) bullBar.remove();
-  const gid = gameId;
-  bullBar = h('div.bull-bar',
-    h('span', `${remaining} mit Bull gecheckt?`),
-    h('button', { onclick: () => { Outbox.flagBull(gid, clientId); toast('Als Bull-Finish gespeichert', true); bullBar.remove(); bullBar = null; askThrower(who, clientId, remaining, true, true); } }, 'Ja, Bull-Finish'),
-    h('button.bull-bar-x', { 'aria-label': 'Schließen', onclick: () => { bullBar.remove(); bullBar = null; } }, '×'));
-  document.body.append(bullBar);
-  const me = bullBar;
-  setTimeout(() => { if (bullBar === me) { me.remove(); bullBar = null; } }, 8000);
+/**
+ * Checkout: War der letzte Dart im Bull? Große Frage in der Mitte mit Ja/Nein (Nutzerwunsch 11.12.2026 statt kleinem
+ * Schalter bzw. Balken unten). Nur wenn ein Bull-Finish möglich, aber nicht zwingend ist (zwingend → automatisch).
+ */
+function askBullFinish(remaining, darts) {
+  if (!match.double_out || !Darts.bullFinishPossible(remaining, darts) || Darts.bullFinishRequired(remaining, darts)) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    const done = (yes) => { dialog.onclose = null; dialog.close(); resolve(yes); };
+    dialog.replaceChildren(h('div.bull-ask',
+      h('h2', 'Bullfinish?'),
+      h('p', `${remaining} gecheckt. War der letzte Dart im Bull?`),
+      h('div.bull-ask-btns',
+        h('button.primary.bull-yes', { onclick: () => done(true) }, 'Ja'),
+        h('button.bull-no', { onclick: () => done(false) }, 'Nein'))));
+    // Schließen-Ereignis des vorherigen Fensters (z. B. „Mit wie vielen Darts?“) kommt erst danach an – nur zählen, wenn wirklich zu
+    dialog.onclose = () => { if (!dialog.open) resolve(false); };
+    dialog.showModal();
+  });
 }
 
 async function submit(score) {
@@ -799,40 +835,37 @@ async function submit(score) {
   const remaining = st.players[st.turn].remaining;
   let darts;
   let bullFinish = 0;
-  let asked = false;
   if (score === remaining && Darts.isCheckoutPossible(remaining, !!match.double_out)) {
     const min = Darts.minCheckoutDarts(remaining, !!match.double_out);
     if (min < 3) {
-      const answer = await askDarts(min, remaining);
-      if (!answer) return;
-      ({ darts, bull: bullFinish } = answer);
-      asked = true;
+      darts = await askDarts(min);
+      if (!darts) return;
     }
   }
   let v;
-  try { v = Game.buildVisit(match, match.state, { score, darts, bull_finish: bullFinish }); } catch (e) { toast(e.message); return; }
+  try { v = Game.buildVisit(match, match.state, { score, darts }); } catch (e) { toast(e.message); return; }
+  const gid = gameId;
+  if (!v.bust && score === remaining) {
+    bullFinish = await askBullFinish(remaining, v.darts) ? 1 : 0;
+    if (gameId !== gid || match.state.finished) return;
+  }
   input = '';
   if (v.bust) toast('Überworfen – Bust!');
   const who = throwerInfo();
   const cid = Outbox.addVisit(gameId, score, darts, bullFinish ? { bull_finish: 1 } : {});   // zeigt sofort an, überträgt im Hintergrund
   if (v.bust) return;
-  await askThrower(who, cid, score, score === remaining, !!v.bull_finish);
-  if (score === remaining && !asked) offerBullFinish(remaining, v.darts, cid, who);
+  await askThrower(who, cid, score, score === remaining, !!bullFinish || !!v.bull_finish);
 }
 
-function askDarts(min, remaining) {
+function askDarts(min) {
   return new Promise((resolve) => {
-    let bull = false;
-    const done = (n) => { dialog.close(); resolve(n ? { darts: n, bull: bull && Darts.bullFinishPossible(remaining, n) ? 1 : 0 } : null); };
-    const canBull = match.double_out && [1, 2, 3].some((n) => n >= min && Darts.bullFinishPossible(remaining, n) && !Darts.bullFinishRequired(remaining, n));
-    const toggle = canBull && h('button.bull-toggle', { type: 'button', onclick: () => { bull = !bull; toggle.classList.toggle('on', bull); toggle.textContent = bull ? 'Bull-Finish ✓' : 'Mit Bull gecheckt?'; } }, 'Mit Bull gecheckt?');
+    const done = (n) => { dialog.onclose = null; dialog.close(); resolve(n || null); };
     dialog.replaceChildren(
       h('h2', 'Checkout! Mit wie vielen Darts?'),
-      toggle,
       h('div.choice', [1, 2, 3].map((n) => h('button' + (n === 3 ? '.primary' : ''), { disabled: n < min, onclick: () => done(n) }, n))),
       h('div.row', { style: 'justify-content:flex-end;margin-top:1rem' }, h('button', { onclick: () => done(null) }, 'Abbrechen')),
     );
-    dialog.onclose = () => resolve(null);
+    dialog.onclose = () => { if (!dialog.open) resolve(null); };
     dialog.showModal();
   });
 }

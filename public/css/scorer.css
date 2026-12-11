@@ -13,11 +13,11 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player.active { border-color: var(--color-go); border-top-color: var(--color-go); background: color-mix(in oklab, var(--color-go) 9%, var(--color-paper-2)); }
 .s-player.active .name::after { content: "am Wurf"; margin-left: var(--space-xs); padding: 0 var(--space-xs); background: var(--color-go); color: var(--color-paper); font: 700 var(--text-xs)/1.6 var(--font-body); }
 .s-player .name { font: 700 var(--text-lg)/1.3 var(--font-body); color: var(--color-ink); display: flex; align-items: center; gap: var(--space-xs); }
-.s-player .starter { width: 9px; height: 9px; background: var(--color-next); }
+.s-player .starter { flex: none; width: .5em; height: .5em; border-radius: 50%; background: var(--color-ink); } /* Anwurf: weißer Punkt wie in der Live-Ansicht (Nutzerwunsch 11.12.2026) */
 .s-player .rest { font: var(--display-weight) clamp(4rem, 12.5vw, 8rem)/0.95 var(--font-display); letter-spacing: var(--tracking-display); font-variant-numeric: lining-nums tabular-nums; margin: var(--space-2xs) 0; color: var(--color-ink); }
 .s-player .meta { display: flex; gap: var(--space-md); color: var(--color-muted); font: 500 var(--text-sm)/1.4 var(--font-body); flex-wrap: wrap; }
 .s-player .meta b { color: var(--color-ink); font-variant-numeric: lining-nums tabular-nums; }
-.s-player .legs { font: var(--display-weight) var(--text-2xl)/1 var(--font-display); color: var(--color-next); font-variant-numeric: lining-nums tabular-nums; }
+.s-player .legs { font: var(--display-weight) var(--text-2xl)/1 var(--font-display); color: var(--color-ink); font-variant-numeric: lining-nums tabular-nums; }
 .s-player .legs small { font: 500 var(--text-xs)/1 var(--font-body); color: var(--color-muted); margin-right: var(--space-2xs); }
 .s-player .checkout { margin-top: var(--space-2xs); font: 700 var(--text-md)/1.4 var(--font-body); color: var(--color-go); min-height: 1.4em; }
 
@@ -120,24 +120,40 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 /* Nächste Begegnung: das Plakat am Board */
 .next { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); padding: var(--space-lg); text-align: center; overflow: auto; }
 .next-label { font: 700 var(--text-lg)/1.2 var(--font-body); color: var(--color-go); }
-.next-meta { color: var(--color-muted); font: 500 var(--text-md)/1.4 var(--font-body); }
-.next-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-lg); width: min(1100px, 100%); margin: var(--space-xs) 0; }
-.next-player { background: var(--color-paper-2); border: 2px solid transparent; border-top: var(--rule-heavy) solid var(--color-rule-2); border-radius: var(--radius-card); padding: var(--space-lg) var(--space-md) var(--space-md); min-width: 0; }
-.next-player.starts { border-color: var(--color-go); border-top-color: var(--color-go); }
-.next-name { font: var(--display-weight) clamp(2.6rem, 6.5vw, 4.6rem)/1 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); overflow-wrap: anywhere; }
-.next-tag { margin-top: var(--space-xs); min-height: 1.3em; color: var(--color-go); font: 700 var(--text-md)/1.3 var(--font-body); }
-.next-dash { font: 400 var(--text-xl)/1 var(--font-body); color: var(--color-muted); }
-.next-info { display: flex; gap: var(--space-lg); flex-wrap: wrap; justify-content: center; font: 500 var(--text-md)/1.4 var(--font-body); color: var(--color-muted); }
 .next-warn { display: flex; gap: var(--space-xs); flex-wrap: wrap; justify-content: center; min-height: 1.5rem; }
 .next-actions { display: flex; gap: var(--space-sm); flex-wrap: wrap; justify-content: center; }
 .next-actions button { font-size: var(--text-xl); min-height: 64px; padding: 0 var(--space-xl); }
 .next-start { min-width: 16rem; font-size: var(--text-2xl) !important; }
 .next-actions button.primary { background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); }
 .next-actions button.primary:hover { background: color-mix(in oklab, var(--color-go) 88%, var(--color-ink)); }
-.next-other { background: none; border: 0; min-height: 44px; color: var(--color-muted); text-decoration: underline; font-weight: 500; padding: var(--space-2xs) var(--space-xs); }
-.next-other:hover { color: var(--color-ink); background: none; }
+button.next-other { background: none; border: 0; box-shadow: none; min-height: 44px; color: var(--color-muted); text-decoration: underline; font-weight: 500; font-size: var(--text-lg); padding: var(--space-2xs) var(--space-xs); }
+button.next-other:hover { color: var(--color-ink); background: none; }
+/* Nächstes Spiel als Anzeigetafel (Entwurf A, Nutzerwahl 11.12.2026): Kopf, Namen nebeneinander, Kästchen, großer Start */
+.nx { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: safe center; gap: clamp(14px, 3dvh, 28px); padding: var(--space-lg) var(--space-xl); overflow: auto; }
+.nx-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-md); flex-wrap: wrap; color: var(--color-muted); font: 500 var(--text-xl)/1.3 var(--font-body); }
+.nx-head b { color: var(--color-go); font: var(--display-weight) var(--text-3xl)/1.1 var(--font-display); }
+.nx-names { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: var(--space-md); background: var(--color-paper-2); border-radius: 18px; padding: clamp(28px, 8dvh, 90px) var(--space-lg); }
+.nx-name { font: var(--display-weight) clamp(2.4rem, min(9dvh, 7vw), 6.5rem)/1.05 var(--font-display); letter-spacing: var(--tracking-display); color: var(--color-ink); text-align: center; overflow-wrap: anywhere; }
+.nx-vs { color: var(--color-muted); font: 500 var(--text-xl)/1 var(--font-body); }
+.nx-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-sm); }
+.nx-fact { background: var(--color-paper-2); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-md); min-width: 0; }
+.nx-fact span { display: block; color: var(--color-muted); font: 500 var(--text-md)/1.3 var(--font-body); margin-bottom: 2px; }
+.nx-fact b { display: block; font: var(--display-weight) clamp(1.3rem, 3.4dvh, 1.9rem)/1.15 var(--font-display); color: var(--color-ink); }
+.nx-fact.marker { grid-column: span 2; border-left: 4px solid var(--color-marker); }
+.nx-fact.marker span { color: var(--color-marker); }
+.nx-act { display: grid; grid-template-columns: 1fr auto; gap: var(--space-md); align-items: center; }
+button.primary.nx-start { box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-go) 60%, black), 0 4px 0 color-mix(in oklab, var(--color-go) 60%, black); min-height: clamp(72px, 12dvh, 104px); background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); background-image: none; font: var(--display-weight) clamp(1.7rem, 4.2dvh, 2.6rem)/1 var(--font-display); }
+button.primary.nx-start:hover { background: color-mix(in oklab, var(--color-go) 88%, var(--color-ink)); }
+@media (orientation: portrait) {
+  .nx { padding: var(--space-lg); }
+  .nx-names { grid-template-columns: 1fr; gap: var(--space-sm); padding: clamp(24px, 4dvh, 48px) var(--space-lg); }
+  .nx-name { font-size: clamp(2.4rem, min(7dvh, 13vw), 6.5rem); }
+  .nx-act { grid-template-columns: 1fr; justify-items: center; }
+  button.primary.nx-start { width: 100%; }
+  .nx-vs { text-align: center; }
+}
+@media (max-width: 560px) { .nx-fact.marker { grid-column: 1 / -1; } }
 .next-empty { font: 500 var(--text-xl)/1.4 var(--font-body); color: var(--color-muted); }
-@media (orientation: portrait) { .next-vs { grid-template-columns: 1fr; } }
 
 /* Anwurf vor dem ersten Wurf */
 .s-starter { display: flex; align-items: center; gap: var(--space-md); margin: 0 var(--space-xs) var(--space-xs); padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md); background: color-mix(in oklab, var(--color-go) 10%, var(--color-paper-2)); border: 2px solid var(--color-go); border-radius: var(--radius-card); }
@@ -150,10 +166,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-player.pickable:not(.active):active { border-color: var(--color-go); }
 @media (max-width: 760px), (orientation: portrait) { .s-starter-hint { display: none; } }
 
-/* Schreiber auf der Anzeige der nächsten Begegnung */
-.next-marker { display: flex; align-items: baseline; gap: var(--space-md); background: color-mix(in oklab, var(--color-marker) 12%, var(--color-paper-2)); border: 0; border-top: var(--rule-heavy) solid var(--color-marker); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-lg); }
-.next-marker-label { color: var(--color-marker); font: 700 var(--text-lg)/1 var(--font-body); }
-.next-marker-name { color: var(--color-ink); font: var(--display-weight) clamp(1.8rem, 3.8vw, 2.8rem)/1 var(--font-display); }
 
 /* Ausbullen */
 .s-bull { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-md); margin: 0 var(--space-xs) var(--space-xs); padding: var(--space-lg); background: color-mix(in oklab, var(--color-next) 10%, var(--color-paper-2)); border: 0; border-top: var(--rule-heavy) solid var(--color-next); border-radius: var(--radius-card); text-align: center; }
@@ -169,11 +181,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-bull-undo:hover { background: none; color: var(--color-ink); }
 
 /* Bull-Finish */
-.bull-toggle { width: 100%; margin-top: var(--space-xs); min-height: 52px; font-size: var(--text-lg); }
-.bull-toggle.on { background: var(--color-next); color: var(--color-paper); border-color: var(--color-next); }
-.bull-bar { position: fixed; left: 50%; bottom: 6.5rem; transform: translateX(-50%); z-index: var(--z-toast); display: flex; align-items: center; gap: var(--space-sm); background: var(--color-paper-2); border: 0; border-top: var(--rule-heavy) solid var(--color-next); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-sm) var(--space-xs) var(--space-md); font: 700 var(--text-lg)/1.2 var(--font-body); color: var(--color-ink); }
-.bull-bar button { font-size: var(--text-lg); min-height: 48px; padding: 0 var(--space-md); background: var(--color-next); color: var(--color-paper); border-color: var(--color-next); font-weight: 700; }
-.bull-bar .bull-bar-x { background: none; border-color: transparent; color: var(--color-muted); font-size: var(--text-xl); padding: 0 var(--space-xs); }
 
 @media (prefers-reduced-motion: reduce) {
   .sync-wait { animation: none; }
@@ -239,16 +246,14 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .qr-hint { font: 500 var(--text-sm)/1.3 var(--font-body); color: var(--color-muted); }
 @media (orientation: portrait) {
   .next-layout { flex-direction: column; }
-  .next-qr { width: auto; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); padding: var(--space-md); }
-  .next-qr .qr-code { width: min(36vw, 260px); }
+  .next-qr { width: auto; display: grid; grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: var(--space-lg); text-align: left; border-left: 0; border-top: var(--rule-hair) solid var(--color-rule); margin: 0 var(--space-lg); padding: var(--space-md) 0; }
+  .next-qr .qr-code { grid-row: span 2; width: min(24vw, 170px); padding: var(--space-sm); }
+  .next-qr .qr-title { align-self: end; margin: 0; }
+  .next-qr .qr-hint { align-self: start; }
 }
 /* Niedrige Querformat-Tablets: Nächstes Spiel und QR-Code müssen ohne Scrollen passen */
 @media (orientation: landscape) and (max-height: 700px) {
   .next { gap: var(--space-xs); padding: var(--space-sm) var(--space-md); }
-  .next-name { font-size: clamp(2rem, 8.5vh, 4.6rem); }
-  .next-player { padding: var(--space-sm) var(--space-md); }
-  .next-marker-name { font-size: clamp(1.6rem, 6vh, 2.6rem); }
-  .next-actions button { min-height: 52px; }
   .next-qr { padding: var(--space-sm); }
 }
 
@@ -292,3 +297,12 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 }
 /* Tasten zählen beim Aufsetzen (tapKey in scorer.js): keine Wisch- oder Zoom-Geste auf den Tasten */
 .s-input .key { touch-action: none; }
+
+/* Bullfinish-Frage nach einem Checkout: groß und mittig, zwei große Knöpfe (Nutzerwunsch 11.12.2026) */
+dialog:has(.bull-ask) { width: min(640px, 92vw); }
+.bull-ask { text-align: center; }
+.bull-ask h2 { font: var(--display-weight) clamp(2rem, 6vh, 3rem)/1.1 var(--font-display); margin: 0 0 var(--space-xs); }
+.bull-ask p { font: 500 var(--text-lg)/1.4 var(--font-body); color: var(--color-ink-2); margin: 0 0 var(--space-lg); }
+.bull-ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+.bull-ask-btns button { min-width: 0; min-height: clamp(84px, 14vh, 130px); font: var(--display-weight) clamp(1.8rem, 5vh, 2.6rem)/1 var(--font-display); }
+.bull-ask-btns .bull-yes { background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); }

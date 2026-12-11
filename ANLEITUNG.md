@@ -260,7 +260,10 @@ Gilt für **Android-Tablets mit Chrome**.
 
 3. Am Fernseher **„Turnier-Live“** anklicken.
 4. Die Tablets zeigen **von selbst das nächste Spiel** ihres Boards – mit Schreiber.
-    **Spiel starten** tippen und loslegen. Beim Spiel steht immer, **wer schreibt** (blau).
+    **Spiel starten** tippen und loslegen. Wer anfängt, legt man danach vor dem ersten Wurf fest (Anwurf-Balken).
+    Beim Spiel steht immer, **wer schreibt** (blau).
+    Ab „Spiel starten“ zeigt der Fernseher das Spiel schon mit 501 : 501. Versehentlich gestartet? Ohne Wurf über
+    „Menü“ → „Zur Spieleliste“ zurück, dann ist es wieder das nächste Spiel.
 
 5. Ist ein Spiel vorbei, erscheint am Tablet das nächste. Gruppen, Tabellen und K.-o.-Runde füllen sich automatisch.
 
@@ -331,6 +334,7 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 | Vollbild | schaltet sich beim ersten Antippen ein; oben **Menü** → **Vollbild ausschalten** bzw. **einschalten** (gilt für dieses Gerät) |
 | Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
 | Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** |
+| Bullfinish | Nach einem Checkout, bei dem der letzte Dart ins Bull gegangen sein kann, fragt das Tablet „Bullfinish?“ → **Ja** oder **Nein** |
 | Highlight im Doppel | bei 180, 171er, Highfinish und Bullfinish fragt das Tablet „Wer hat geworfen?“ → den richtigen Partner antippen |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |
 

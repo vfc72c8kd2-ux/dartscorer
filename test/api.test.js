@@ -160,3 +160,47 @@ test('Fernseher: Link für Ligaspiele speichern (nur Admin), öffentlich lesbar'
   assert.strictEqual((await admin('PUT', '/api/settings/public', { public_url: 'dart.verein.de' })).status, 200);
   assert.strictEqual((await anon('GET', '/api/public/tv')).data.public_url, 'https://dart.verein.de');
 });
+
+test('Spiel starten am Tablet: sofort live, ohne Wurf verlassen = wieder offen', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const api = client(base);
+  await api('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
+  const a = (await api('POST', '/api/players', { name: 'A' })).data;
+  const b = (await api('POST', '/api/players', { name: 'B' })).data;
+  const board = (await api('POST', '/api/boards', { name: 'Board 1' })).data;
+  const id = (await api('POST', '/api/games', { a: [a.id], b: [b.id], start_score: 501, legs_to_win: 2, board_id: board.id })).data.id;
+  const liveIds = async () => (await client(base)('GET', '/api/live')).data.live.map((g) => g.id);
+
+  assert.strictEqual((await api('GET', `/api/games/${id}`)).data.status, 'pending');
+  assert.deepStrictEqual(await liveIds(), [], 'vor dem Start nicht live');
+
+  // „Spiel starten“ → sofort live, ohne Wurf
+  let r = await api('POST', `/api/games/${id}/open`);
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.data.status, 'live');
+  assert.deepStrictEqual(await liveIds(), [id]);
+  // Anwurf tauschen geht weiterhin bis zum ersten Wurf
+  assert.strictEqual((await api('PUT', `/api/games/${id}/starter`, { starter: 1 })).status, 200);
+
+  // Ohne Wurf zurück zur Liste → wieder offen
+  r = await api('POST', `/api/games/${id}/close`);
+  assert.strictEqual(r.data.status, 'pending');
+  assert.deepStrictEqual(await liveIds(), []);
+
+  // Nach dem ersten Wurf bleibt es beim Verlassen live, auch wenn der Wurf zurückgenommen wird
+  await api('POST', `/api/games/${id}/open`);
+  await api('POST', `/api/games/${id}/visits`, { score: 60 });
+  r = await api('POST', `/api/games/${id}/close`);
+  assert.strictEqual(r.data.status, 'live');
+  r = await api('DELETE', `/api/games/${id}/visits/last`);
+  assert.strictEqual(r.data.status, 'live', 'Undo bis 501 → Spiel läuft weiter');
+
+  // Board entfernen (Turnierleitung) → nicht mehr live
+  r = await api('PUT', `/api/games/${id}/board`, { board_id: null, force: true });
+  assert.strictEqual(r.data.status, 'pending');
+
+  // Ohne Board lässt sich nichts starten
+  r = await api('POST', `/api/games/${id}/open`);
+  assert.strictEqual(r.status, 400);
+});

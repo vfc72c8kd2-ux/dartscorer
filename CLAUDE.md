@@ -36,7 +36,7 @@ wie hier gearbeitet wird.
   Nacht (Dose „night“, `html[data-mode="dark"]` auf Scorer, Live, `/tv`). Schriften lokal in `public/fonts/`: Schibsted
   Grotesk 700 (Überschriften, Spielstände), Instrument Sans (Text, Beschriftungen), DM Mono (Averages), **Rajdhani 700** nur für
   die Zahlen unten auf den Live-Kacheln (Darts/Avg/Legs; Nutzerwahl 11.12.2026 aus 7 Varianten, normale Live 1,35rem, TV unverändert 2,1em). Signal = Vereinsblau
-  statt Apothekengrün; Grün = Checkout, Orange = nächstes Spiel/Bogey, Rot = live, Blau = Schreiber. Tokens in
+  statt Apothekengrün; Grün = Checkout, Orange = nächstes Spiel/Bogey, Rot = live, Blau = Schreiber; Legs-Zahlen weiß, nicht orange; Anwurf am Tablet als weißer Punkt vor dem Namen wie in Live (Nutzerwunsch 11.12.2026). Tokens in
   `public/css/tokens.css` (alte Namen `--bg`, `--accent` … als Verweise). Hallmark-Regeln: keine Emojis/Pfeile an
   Beschriftungen, keine Mittelpunkt-Aufzählungen, keine Großbuchstaben-Beschriftungen. Prüfen: `sloplint.mjs` (Skill hallmark).
   Weitere Umbauten nur auf ausdrücklichen Wunsch.
@@ -155,13 +155,21 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   `cleanBoards`/`parseBoards`), im Formular „Gespielt wird auf“ (Häkchen), **auch nach dem Start änderbar**. `boardNext` schlägt Spiele
   nur auf erlaubten Boards vor (`onBoard`); Von-Hand-Zuweisung und „Andere Partie wählen“ bleiben frei.
 - Jedes Tablet ist einem Board zugeordnet (localStorage). Freies Board zeigt **die nächste Begegnung groß** mit Start-Knopf,
-  „Anwurf tauschen“ und „Andere Partie wählen“. Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
+  „Andere Partie wählen“, **Aufbau „Anzeigetafel“** (Nutzerwahl 11.12.2026 aus 3 Entwürfen; `renderNext`, `.nx-*` in scorer.css): Kopf „Nächstes Spiel“ +
+  Turnier/Runde, Namen nebeneinander mit „gegen“ (hochkant untereinander), Kästchen Spiel/Länge/Ausbullen/Schreiber, großer grüner Start,
+  QR rechts (hochkant klein unten); Kopfzeile nur Board + „Menü“ (`startMenu`: Board wechseln, Spieleliste, Vollbild, Abmelden).
+  **Kein Anwurf-Tausch und kein Anwurf-Punkt auf der Startseite** (Nutzerwunsch: geht im Spiel). Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - **QR-Code zur Turnierseite** (Wunsch) auf der „Nächstes Spiel“-Anzeige des Tablets (nur Wettbewerbsspiele):
   `location.origin + /turnier#/c/<id>` bzw. die **Internetadresse** aus Boards → „Von außen erreichbar“ (`settings.public_url`,
   `savePublicUrl`, ergänzt `https://`, ohne Schrägstrich am Ende; Tablet merkt sie in localStorage `dm_public_url`; Nutzer hat eine
   Domain bei Cloudflare, Tunnel gibt nur `/live`, `/turnier`, `/api/live|public`, Dateien frei), rechts im Querformat bzw. unten im Hochformat, weißer Kasten. Erzeugt im Browser mit
   `public/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT, Kazuhiko Arase – eingebundene Datei, keine npm-Abhängigkeit).
+- **Live ab „Spiel starten“** (Nutzerwunsch 11.12.2026: Fernseher zeigte das Spiel erst ab dem ersten Wurf): `games.opened`,
+  `openGame`/`closeGame` (`POST /api/games/:id/open|close`); `syncGame`: Status `live` bei Aufnahmen **oder** `opened` + Board + beide
+  Seiten. Tablet: `startOnServer` in `pick` und nach neuem freien Spiel (nur mit Board, offline still), `leftGame` beim Verlassen ohne
+  Wurf/offene Eingaben → `close`. Board wechseln/entfernen und „Partie abbrechen“ setzen `opened` zurück. Folge: Heim/Gast-Tausch nur
+  bis zum Start des ersten Spiels; Spieler/Schreiber gelten ab Start als beschäftigt.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
@@ -255,7 +263,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   sonst nach der Wurfreihenfolge. Gilt für `recordsOf` (Bestleistungen, Spielbericht) und `playerStats`.
   Gleiche Werte eines Spielers werden mit Anzahl zusammengefasst.
 - Bull-Finish: zwingend (kein Doppel möglich, z. B. 170/167/164/161, 50 mit 1 Dart) → automatisch; sonst Angabe am Tablet
-  (Schalter im Checkout-Dialog bzw. Knopf nach Halten-Checkout, Outbox-Operation `flag` → `PUT /api/games/:id/bullfinish`).
+  (**große Frage „Bullfinish?“ mit Ja/Nein mittig** nach jedem Checkout mit möglichem Bull, `askBullFinish` in scorer.js – Nutzerwunsch
+  11.12.2026 statt Schalter im Darts-Dialog und Balken unten; Antwort geht gleich mit der Aufnahme als `bull_finish`; `dialog.onclose`
+  nur bei `!dialog.open` werten, sonst zählt das Schließen des vorherigen Dialogs als Antwort. `flag`/`PUT …/bullfinish` bleibt für alte Eingaben).
 - **Aufnahme-Bereiche überschneidungsfrei** (jede Aufnahme zählt einmal): 180 · 171+ = 171–179 · 140+ = 140–170 ·
   100+ = 100–139 (`shared/game.js` und `playerStats`).
 - Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen und **Average je Leg** beider Spieler (Nutzerwunsch 09.12.2026, `legAvg` in `openGame`, turnier.js; Bust 0 Punkte).

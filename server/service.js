@@ -1067,7 +1067,42 @@ function createService(db, emitter) {
       if (!takeOver) throw conflict(`Dieses Spiel wurde gerade ${g.board_name} zugewiesen.`);
     }
     q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
+    // Board gewechselt oder entfernt: ein nur gestartetes Spiel (ohne Wurf) muss neu gestartet werden
+    if (g.opened && !g.visits.length && g.board_id !== boardId) q('UPDATE games SET opened=0 WHERE id=?').run(id);
+    syncGame(id);
     if (boardId) { ensureMarker(id); replanBusyMarkers(id); }
+    emitGame(id);
+    events.emit('boards');
+    return getGame(id);
+  }
+
+  /**
+   * Am Tablet „Spiel starten“: Spiel läuft ab jetzt (Live/Fernseher zeigen es), auch ohne Wurf.
+   * Nur mit Board und beiden Seiten; beendete Spiele bleiben unverändert.
+   */
+  function openGame(id) {
+    const g = getGame(id);
+    if (g.status === 'finished' || g.opened) return g;
+    if (g.status === 'waiting') throw userError(g.needs_lineup ? 'Bitte zuerst die Aufstellung eintragen.' : 'Dieses Spiel kann noch nicht gespielt werden.');
+    if (!g.board_id) throw userError('Das Spiel hat noch kein Board.');
+    tx(db, () => {
+      q('UPDATE games SET opened=1 WHERE id=?').run(id);
+      ensureMarker(id);
+      syncGame(id);
+    });
+    emitGame(id);
+    events.emit('boards');
+    return getGame(id);
+  }
+
+  /** Tablet verlässt ein gestartetes Spiel ohne Wurf: wieder „nächstes Spiel“ statt laufend. */
+  function closeGame(id) {
+    const g = getGame(id);
+    if (!g.opened || g.visits.length || g.status === 'finished') return g;
+    tx(db, () => {
+      q('UPDATE games SET opened=0 WHERE id=?').run(id);
+      syncGame(id);
+    });
     emitGame(id);
     events.emit('boards');
     return getGame(id);
@@ -1309,14 +1344,16 @@ function createService(db, emitter) {
     const g = q('SELECT * FROM games WHERE id=?').get(id);
     const visits = q('SELECT * FROM visits WHERE game_id=? ORDER BY id').all(id);
     const st = computeState(g, visits);
-    const status = st.finished ? 'finished' : visits.length ? 'live' : g.a1 && g.b1 ? 'pending' : 'waiting';
+    // laufend ab dem ersten Wurf oder schon ab „Spiel starten“ am Tablet (opened)
+    const begun = visits.length > 0 || (g.opened && g.a1 && g.b1 && g.board_id);
+    const status = st.finished ? 'finished' : begun ? 'live' : g.a1 && g.b1 ? 'pending' : 'waiting';
     const tot = [0, 1].map((i) => visits.filter((v) => v.slot === i)
       .reduce((a, v) => ({ points: a.points + (v.bust ? 0 : v.score), darts: a.darts + v.darts }), { points: 0, darts: 0 }));
     q(`UPDATE games SET status=?, legs1=?, legs2=?, winner_side=?, points1=?, darts1=?, points2=?, darts2=?,
           started_at=CASE WHEN ?>0 THEN COALESCE(started_at, datetime('now')) ELSE NULL END,
           finished_at=CASE WHEN ?=1 THEN COALESCE(finished_at, datetime('now')) ELSE NULL END
        WHERE id=?`).run(status, st.players[0].legsWon, st.players[1].legsWon, st.finished ? st.winner : null,
-      tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, visits.length, st.finished ? 1 : 0, id);
+      tot[0].points, tot[0].darts, tot[1].points, tot[1].darts, begun ? 1 : 0, st.finished ? 1 : 0, id);
     if (g.fixture_id) syncFixture(g.fixture_id);
     // Spiel beginnt, endet oder wird zurückgesetzt: Die nächsten Spiele an den Boards ändern sich –
     // geplante Schreiber prüfen (beschäftigt? jetzt jemand Passenderes frei?)
@@ -1745,7 +1782,7 @@ function createService(db, emitter) {
     }
     const result = tx(db, () => {
       q('DELETE FROM visits WHERE game_id=?').run(id);
-      q('UPDATE games SET board_id=NULL WHERE id=?').run(id);
+      q('UPDATE games SET board_id=NULL, opened=0 WHERE id=?').run(id);
       syncGame(id);
       return getGame(id);
     });
@@ -1768,7 +1805,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
-    listGames, getGame, createFriendly, setBoard, setStarter, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings, savePublicUrl,
+    listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings, savePublicUrl,
   };
 }
 

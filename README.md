@@ -31,7 +31,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
-  Checkout-Dialog „🎯 Mit Bull gecheckt?“ bzw. nach dem Checken per Halten ein kurzer Knopf am Tablet.
+  fragt das Tablet nach jedem Checkout, bei dem ein Bull möglich war, groß in der Mitte „Bullfinish?“ mit **Ja** / **Nein**.
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
   (mit Schreiber) als orange Kästen „Nächstes Spiel“, damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
@@ -187,15 +187,18 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 
 1. Unter **Boards** die Boards anlegen (z. B. „Board 1“ … „Board 4“).
 2. Auf jedem Tablet `/scorer` öffnen, mit einem Schreiber-Konto anmelden und einmalig auswählen,
-   **welches Board** das Tablet ist (wird auf dem Tablet gespeichert, änderbar über „Board wechseln“).
+   **welches Board** das Tablet ist (wird auf dem Tablet gespeichert, änderbar über „Menü“ → „Board wechseln“).
 3. Ist das Board frei, zeigt das Tablet **die nächste Begegnung groß** (z. B. „Anna Schmidt – Bernd Gerdes“)
-   mit Runde und Schreiber. Dort kann der **Anwurf getauscht** und das **Spiel gestartet** werden;
-   „Andere Partie wählen“ öffnet die Liste. Zuerst kommt ein Spiel, das die Turnierleitung dem Board
+   als Anzeigetafel: Namen nebeneinander, darunter Kästchen mit Spiel (501), Länge (Best of) und Schreiber, ein großer Knopf
+   **Spiel starten**; „Andere Partie wählen“ öffnet die Liste. Oben nur Board und „Menü“ (Board wechseln, Spieleliste,
+   Vollbild, Abmelden). Den Anwurf legt man erst im Spiel fest (siehe unten). Zuerst kommt ein Spiel, das die Turnierleitung dem Board
    zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
    bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen. Ein angezeigter Vorschlag **bleibt stehen**,
    wenn an einem anderen Board ein Spiel startet; er wechselt nur, wenn er nicht mehr möglich ist (z. B. ein anderes
    Tablet hat die Begegnung zuerst gestartet). Vor dem ersten Wurf zeigt das Spiel einen deutlichen
    Balken „Anwurf: …“ mit „Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
+   **Ab „Spiel starten“ läuft das Spiel** – Live-Ansicht und Fernseher zeigen es sofort mit 501 : 501, nicht erst ab dem
+   ersten Wurf. Geht man ohne einen Wurf zurück zur Spieleliste, ist es wieder das nächste Spiel des Boards.
 4. Die Liste (über „Andere Partie wählen“) zeigt
    - **Auf Board X** – Spiele, die die Turnierleitung diesem Board zugewiesen hat (laufende Spiele öffnen sich automatisch),
    - **Freie Spiele** – noch keinem Board zugewiesen; antippen holt das Spiel auf dieses Board.
@@ -428,6 +431,8 @@ Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 | POST | `/api/games` | Freies Spiel anlegen (`{ kind, a: [ids], b: [ids], board_id }`) |
 | PUT | `/api/games/:id/board` | Board zuweisen (`{ board_id, take_over? }`) |
 | PUT | `/api/games/:id/starter` | Anwurf im 1. Leg (`{ starter: 0 \| 1 }`), nur vor dem ersten Wurf |
+| POST | `/api/games/:id/open` | „Spiel starten“ am Tablet: Spiel läuft ab sofort (braucht ein Board) |
+| POST | `/api/games/:id/close` | Gestartetes Spiel ohne Wurf verlassen: wieder offen |
 | PUT | `/api/games/:id/lineup` | Aufstellung (`{ a: [ids], b: [ids] }`) |
 | PUT | `/api/games/:id/marker` | Schreiber setzen (`{ player_id }`, `null` = automatisch) |
 | POST | `/api/auth/login`, `/api/auth/logout` | Anmelden / Abmelden |
