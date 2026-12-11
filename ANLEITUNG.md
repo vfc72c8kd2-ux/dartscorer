@@ -322,7 +322,7 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 |---|---|
 | Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
 | Rest vorab sehen | Schon beim Tippen zeigt das Spielerfeld den Rest nach dieser Eingabe und den Checkout-Weg (z. B. nach 2 Pfeilen: was der 3. noch bringen muss); erst **OK** trägt ein |
-| Averages | Unter dem Rest: **Ø** = ganzes Spiel, **Leg-Ø** = nur das laufende Leg (Live-Ansicht: „Avg“ und „Leg-Avg“) |
+| Averages | Unter dem Rest: **Ø** = ganzes Spiel, **Leg-Ø** = nur das laufende Leg (Live-Ansicht zeigt nur „Avg“ fürs ganze Spiel) |
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |

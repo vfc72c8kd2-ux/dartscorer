@@ -35,7 +35,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
   (mit Schreiber) als orange Kästen „Nächstes Spiel“, damit die Spieler sehen, dass sie ans Board müssen.
 - **Live-Bereich** (`/live`) – kompakte Kacheln für alle laufenden Spiele in Echtzeit (Server-Sent Events):
-  Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht (grüner Rahmen), Anwurf im Leg (weißer Punkt), Darts, Leg-Average, Average, Legs, Checkout-Weg. Gruppiert nach
+  Board, Best of, Runde, Schreiber, Rest, letzte Aufnahme, Wurfrecht (grüner Rahmen), Anwurf im Leg (weißer Punkt), Darts, Average, Legs, Checkout-Weg. Gruppiert nach
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb.
   Nach einem Checkout steht auf der Kachel 5 Sekunden lang **Check** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
@@ -208,8 +208,8 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 7. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
    nach dieser Eingabe, klein „vorher …“, und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
    Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK.
-   Unter dem Rest stehen **Ø** (ganzes Spiel), **Leg-Ø** (nur das laufende Leg) und die Darts im Leg; die Live-Ansicht
-   zeigt dieselben Werte als „Avg“ und „Leg-Avg“.
+   Unter dem Rest stehen **Ø** (ganzes Spiel), **Leg-Ø** (nur das laufende Leg) und die Darts im Leg. Den Leg-Ø gibt es nur
+   am Tablet, die Live-Ansicht zeigt nur den Average des ganzen Spiels.
 8. **Eingabeart:** Oben im Spiel unter **„Menü“** wechselt **„Eingabe: jeden Pfeil einzeln“ / „Eingabe: ganze Aufnahme“** zwischen der Eingabe der ganzen
    Aufnahme und **jedem Pfeil einzeln** (für alle, die nicht im Kopf zusammenrechnen möchten). Einzeln: bei Bedarf
    **Double** oder **Triple** antippen, dann die Zahl; dazu 25, Bull und 0 (daneben). Das Tablet rechnet Summe und Rest

@@ -3,5 +3,6 @@ Schriften im Ordner public/fonts (lokal, damit der Pi ohne Internet auskommt):
 - Schibsted Grotesk (Schibsted, Bakken & Bæck) – SIL Open Font License 1.1
 - Instrument Sans (Instrument) – SIL Open Font License 1.1
 - DM Mono (Colophon Foundry) – SIL Open Font License 1.1
+- Rajdhani 700 (Indian Type Foundry) – SIL Open Font License 1.1 (Zahlen unten auf den Live-Kacheln)
 
 Quelle: Google Fonts (fonts.google.com). Lizenztext: https://openfontlicense.org

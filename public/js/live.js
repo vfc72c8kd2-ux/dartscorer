@@ -251,13 +251,6 @@ function card(g, flash) {
   };
   const [p0, p1] = st.players;
   const legDarts = (i) => (chk ? leg.visits.filter((v) => v.slot === i).reduce((n, v) => n + v.darts, 0) : st.players[i].dartsInLeg);
-  // Leg-Average (Nutzerwunsch): während „Check“ das gerade beendete Leg, sonst das laufende
-  const legAvg = (i) => {
-    if (!chk) return st.players[i].dartsInLeg ? st.players[i].legAverage.toFixed(1) : '–';
-    const vs = leg.visits.filter((v) => v.slot === i);
-    const d = vs.reduce((n, v) => n + v.darts, 0);
-    return d ? ((vs.reduce((n, v) => n + (v.bust ? 0 : v.score), 0) / d) * 3).toFixed(1) : '–';
-  };
   const stat = (label, val, cls = '') => h('div' + cls, label, h('b', val));
   return h('div.lc' + (flash && !chk ? '.flash' : ''),
     h('div.lc-head',
@@ -270,8 +263,8 @@ function card(g, flash) {
     st.bullOff && !chk && h('div.lc-bull', `Ausbullen: beide haben ${st.bullAfter} Darts`),
     h('div.lc-body', side(0), side(1)),
     h('div.lc-foot',
-      stat('Darts', legDarts(0)), stat('Leg-Avg', legAvg(0)), stat('Avg', p0.average.toFixed(1)), stat('Legs', p0.legsWon, '.legs'),
-      stat('Legs', p1.legsWon, '.legs'), stat('Avg', p1.average.toFixed(1)), stat('Leg-Avg', legAvg(1)), stat('Darts', legDarts(1))),
+      stat('Darts', legDarts(0)), stat('Avg', p0.average.toFixed(1)), stat('Legs', p0.legsWon, '.legs'),
+      stat('Legs', p1.legsWon, '.legs'), stat('Avg', p1.average.toFixed(1)), stat('Darts', legDarts(1))),
   );
 }
 
