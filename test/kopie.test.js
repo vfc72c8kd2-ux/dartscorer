@@ -296,3 +296,42 @@ test('Online-Anmeldung: Pi legt am Trainingstag das Training an, neue Spieler un
   const r = await (await worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api'), workerEnv(cf, '2026-12-09T19:00:00Z'))).json();
   assert.strictEqual(r.date, '2026-12-16', 'nach dem Start: nächste Woche');
 });
+
+test('Online-Anmeldung: Verwaltung sieht die Liste und kann Einträge entfernen (kommen auch bei alter Liste nicht zurück)', async () => {
+  const { svc, cf, kopie } = setup();
+  svc.savePlayer({ name: 'Anna Schmidt' });
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  kopie.saveSignup({ on: true, weekday: 3, code: '' });
+  await kopie.upload();
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  const post = (name, coming, now) => worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, coming }) }), workerEnv(cf, now));
+  await post('Anna Schmidt', true, '2026-12-08T10:00:00Z');
+  await post('Quatsch Eintrag', true, '2026-12-08T10:01:00Z');
+  await post('Bernd', false, '2026-12-08T10:02:00Z');
+  // Dienstag: Liste fürs Training am Mittwoch, Zusagen zuerst
+  let l = await kopie.signupList({ now: new Date('2026-12-08T12:00:00Z') });
+  assert.strictEqual(l.date, '2026-12-09');
+  assert.deepStrictEqual(l.list.map((x) => [x.name, x.coming]), [['Anna Schmidt', true], ['Quatsch Eintrag', true], ['Bernd', false]]);
+  // Mittwoch: Training angelegt, dann Eintrag entfernen → weg bei Cloudflare und aus dem Training
+  const st = await kopie.importSignups({ now: new Date('2026-12-09T16:00:00Z') });
+  assert.strictEqual(svc.getCompetition(st.competition_id).entrants.length, 2);
+  const key = l.list.find((x) => x.name === 'Quatsch Eintrag').key;
+  const stale = cf.state.kv[key];
+  await kopie.removeSignup({ key });
+  assert.ok(!cf.state.kv[key], 'bei Cloudflare gelöscht');
+  const names = () => svc.getCompetition(st.competition_id).entrants.map((e) => svc.listPlayers().find((p) => p.id === e.player1_id).name);
+  assert.deepStrictEqual(names(), ['Anna Schmidt']);
+  await assert.rejects(kopie.removeSignup({ key }), /gibt es nicht mehr/);
+  await assert.rejects(kopie.removeSignup({ key: 'a:/api/public/tv' }), /Unbekannter Eintrag/);
+  // Liste bei Cloudflare noch alt (Eintrag taucht wieder auf) → wird trotzdem nicht wieder eingetragen
+  cf.state.kv[key] = stale;
+  await kopie.importSignups({ now: new Date('2026-12-09T16:10:00Z') });
+  assert.deepStrictEqual(names(), ['Anna Schmidt']);
+  l = await kopie.signupList({ now: new Date('2026-12-09T16:10:00Z') });
+  assert.ok(!l.list.some((x) => x.key === key));
+  // Meldet sich der Name danach neu an, zählt das wieder
+  await post('Quatsch Eintrag', true, '2026-12-09T16:20:00Z');
+  await kopie.importSignups({ now: new Date('2026-12-09T16:30:00Z') });
+  assert.deepStrictEqual(names().sort(), ['Anna Schmidt', 'Quatsch Eintrag']);
+});

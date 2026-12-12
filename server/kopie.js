@@ -172,6 +172,70 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     return c;
   }
 
+  /** Datum des Trainings, für das man sich gerade anmeldet (wie im Worker): heute, falls Trainingstag und noch nicht gestartet, sonst das nächste. */
+  function signupDay(now = new Date()) {
+    const today = berlinDay(now);
+    const [y, m, d] = today.split('-').map(Number);
+    const day = new Date(Date.UTC(y, m - 1, d));
+    let plus = (signupSettings().weekday - day.getUTCDay() + 7) % 7;
+    if (plus === 0 && signupMeta().closed.includes(today)) plus = 7;
+    day.setUTCDate(day.getUTCDate() + plus);
+    return day.toISOString().slice(0, 10);
+  }
+
+  // In der Verwaltung entfernte Einträge: Schlüssel → Zeitpunkt der entfernten Angabe. Die Liste bei Cloudflare ist evtl.
+  // noch eine Weile alt; so kommt ein entfernter Name nicht zurück. Meldet er sich danach neu an (neuerer Zeitpunkt), zählt das.
+  const removedSignups = () => { try { return JSON.parse(get('anm_removed') || '{}'); } catch { return {}; } };
+  const isRemoved = (removed, key, m) => removed[key] && String(m.t || '') <= removed[key];
+
+  async function signupKeys(day) {
+    const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
+    const keys = await cf('GET', `${base}/keys?prefix=${encodeURIComponent(`s:${day}:`)}&limit=1000`);
+    const removed = removedSignups();
+    return (keys || []).filter((k) => k.metadata && cleanName(k.metadata.n).length >= 2 && !isRemoved(removed, k.name, k.metadata));
+  }
+
+  /** Liste der Zu-/Absagen für das nächste Training (Verwaltung). */
+  async function signupList({ now = new Date() } = {}) {
+    if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
+    const day = signupDay(now);
+    const list = (await signupKeys(day))
+      .map((k) => ({ key: k.name, name: cleanName(k.metadata.n), coming: !!k.metadata.c, at: k.metadata.t || null }))
+      .sort((a, b) => (b.coming - a.coming) || a.name.localeCompare(b.name, 'de'));
+    return { date: day, list };
+  }
+
+  /** Eintrag entfernen: bei Cloudflare löschen und, solange das Training noch nicht gestartet ist, als Teilnehmer austragen. */
+  async function removeSignup({ key } = {}) {
+    if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
+    const m = /^s:(\d{4}-\d{2}-\d{2}):./.exec(String(key || ''));
+    if (!m) throw userError('Unbekannter Eintrag.');
+    const day = m[1];
+    const entry = (await signupKeys(day)).find((k) => k.name === key);
+    if (!entry) throw userError('Diesen Eintrag gibt es nicht mehr.');
+    const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
+    await cf('POST', `${base}/bulk/delete`, { body: [key] });
+    // merken (alte Einträge nach 3 Wochen vergessen)
+    const removed = removedSignups();
+    const old = berlinDay(new Date(Date.now() - 21 * 864e5));
+    for (const k of Object.keys(removed)) if (k.slice(2, 12) < old) delete removed[k];
+    removed[key] = String(entry.metadata.t || new Date().toISOString());
+    set('anm_removed', JSON.stringify(removed));
+    // aus dem Training austragen (nur Entwurf; Spieler selbst bleibt angelegt)
+    const compId = Number(get(`anm_comp_${day}`));
+    if (compId && entry.metadata.c) {
+      try {
+        const comp = svc.getCompetition(compId);
+        const pid = (svc.listPlayers().find((p) => nameKey(p.name) === nameKey(entry.metadata.n)) || {}).id;
+        if (comp.status === 'draft' && pid) {
+          const ids = comp.entrants.map((e) => e.player1_id).filter((id) => id && id !== pid);
+          if (ids.length !== comp.entrants.length) svc.setEntrants(comp.id, ids.map((id) => ({ player1_id: id })));
+        }
+      } catch { /* Training gelöscht */ }
+    }
+    return signupList();
+  }
+
   /** Zu-/Absagen für heute bei Cloudflare abholen und ins Training übernehmen (nur am Trainingstag). */
   async function importSignups({ now = new Date() } = {}) {
     if (!configured() || !signupOn()) return { ...signupSettings(), skipped: 'aus' };
@@ -182,9 +246,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     if (known) { try { comp = svc.getCompetition(known); } catch { comp = null; } }
     if (comp && comp.status !== 'draft') return { ...signupSettings(), skipped: 'Training läuft schon' };
     try {
-      const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
-      const keys = await cf('GET', `${base}/keys?prefix=${encodeURIComponent(`s:${day}:`)}&limit=1000`);
-      const entries = (keys || []).map((k) => k.metadata).filter((m) => m && cleanName(m.n).length >= 2);
+      const entries = (await signupKeys(day)).map((k) => k.metadata);
       if (!comp && !entries.length) { set('anm_last', new Date().toISOString()); set('anm_count', '0'); set('anm_error', ''); return signupSettings(); }
       if (!comp) comp = createTraining(day);
       // Spieler zu den Namen (neue werden angelegt)
@@ -374,7 +436,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     if (!pollTimer) poll();
   }
 
-  return { setup, upload, disable, status, start, build, schedule, signupSettings, saveSignup, importSignups };
+  return { setup, upload, disable, status, start, build, schedule, signupSettings, saveSignup, importSignups, signupList, removeSignup };
 }
 
 module.exports = { createKopie };

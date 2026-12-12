@@ -396,7 +396,10 @@ eingestellten Wochentag an oder ab – das läuft im Worker bei Cloudflare, auch
 `s:<Datum>:<Name>` im Speicher, Einstellungen in `reg:meta`, der Code nur als Prüfsumme). Am Trainingstag holt der Rechner die
 Anmeldungen beim Start und dann alle 2 Minuten ab, legt „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, neue Namen
 als Spieler und Zusagen als Teilnehmer (Absagen wieder heraus). Nach dem Start des Turniers gilt die Anmeldung für die nächste
-Woche. (`/api/settings/anmeldung`, `…/import`)
+Woche. Darunter steht die **Liste der An- und Abmeldungen** fürs nächste Training; **„Entfernen“** löscht einen Eintrag
+(z. B. Spaß-Einträge oder doppelte Namen) auf der Anmeldeseite und trägt ihn aus dem Training aus, solange es noch nicht
+gestartet ist. Ein dabei angelegter Spieler bleibt unter Spieler stehen und kann dort gelöscht werden. Meldet sich der Name
+später neu an, zählt das wieder. (`/api/settings/anmeldung`, `…/import`, `…/list`, `…/remove`)
 
 Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).

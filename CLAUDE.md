@@ -240,6 +240,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   „Training TT.MM.JJJJ“ nach Vorlage an (`anm_template`, sonst zuletzt angelegtes Einzel-Turnier; `anm_comp_<Tag>`), neue Namen als
   Spieler (Vergleich ohne Groß/Klein), Zusagen rein, Absagen raus (von Hand Hinzugefügte bleiben); nur solange Entwurf.
   Einstellungen: Boards → „Online-Anmeldung zum Training“ (`/api/settings/anmeldung`, `anm_on/anm_weekday/anm_code/anm_template`).
+  **Liste mit „Entfernen“** (Nutzerwunsch 12.12.2026): `signupList`/`removeSignup` in kopie.js (`GET …/anmeldung/list`, `POST …/remove`),
+  Datum wie im Worker (`signupDay`); Entfernen = KV-Eintrag per `/bulk/delete` löschen + aus dem Training (nur Entwurf) austragen, Spieler bleibt.
+  `settings.anm_removed` (Schlüssel → Zeitpunkt `t` der entfernten Angabe, 3 Wochen) filtert in `signupKeys`, weil die KV-Liste
+  verzögert sein kann; neuere Anmeldung desselben Namens zählt wieder.
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage

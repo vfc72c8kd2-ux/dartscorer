@@ -304,6 +304,8 @@ anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link `https://<
 Am Trainingstag holt der Rechner nach dem Hochfahren die Anmeldungen ab (und danach alle 2 Minuten): Er legt das Turnier
 **„Training TT.MM.JJJJ“** an, legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Du prüfst nur
 noch die Liste und tippst **„Auslosen & Spielplan erstellen“** – danach zeigt die Anmeldeseite schon das nächste Training.
+Unter den Einstellungen steht die **Liste der An- und Abmeldungen**. Mit **„Entfernen“** nimmst du einen Eintrag raus
+(z. B. Spaß-Namen oder doppelt Angemeldete): Er verschwindet von der Anmeldeseite und aus dem Training.
 Voraussetzung: Die **Kopie bei Cloudflare** ist eingerichtet.
 
 **„Schreiber: selbst“** steht da, wenn gerade niemand frei ist (zum Beispiel 6 Spieler auf 3 Boards, alle spielen).

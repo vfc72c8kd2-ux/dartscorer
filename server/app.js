@@ -145,6 +145,8 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.get('/api/settings/anmeldung', admin, wrap(() => kopie.signupSettings()));
   app.put('/api/settings/anmeldung', admin, wrap((req) => kopie.saveSignup(req.body || {})));
   app.post('/api/settings/anmeldung/import', admin, wrapAsync(() => kopie.importSignups()));
+  app.get('/api/settings/anmeldung/list', admin, wrapAsync(() => kopie.signupList()));
+  app.post('/api/settings/anmeldung/remove', admin, wrapAsync((req) => kopie.removeSignup(req.body || {})));
   // Automatisches Update beim Hochfahren (deploy/auto-update.sh): Stand anzeigen, ein-/ausschalten
   app.get('/api/settings/update', admin, wrap(() => updates.status()));
   app.put('/api/settings/update', admin, wrap((req) => updates.setEnabled(!!(req.body || {}).enabled)));

@@ -388,10 +388,33 @@ function signupCard() {
       st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
       h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
         st.on && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
-        h('button.primary', { onclick: save }, 'Speichern')));
+        h('button.primary', { onclick: save }, 'Speichern')),
+      st.on && st.kopie && signupList());
   };
   Promise.all([api('GET', '/api/settings/anmeldung'), api('GET', '/api/competitions')])
     .then(([st, comps]) => draw(st, comps)).catch((e) => box.append(h('p', e.message)));
+  return box;
+}
+
+/** Zu- und Absagen fürs nächste Training mit „Entfernen“ (z. B. Spaß-Einträge, doppelte Namen). */
+function signupList() {
+  const box = h('div.signup-list', h('p.muted', 'Anmeldungen werden geladen …'));
+  const dayLabel = (d) => { const [y, m, t] = d.split('-'); return `${WEEKDAY_NAMES[new Date(`${d}T12:00:00Z`).getUTCDay()]}, ${t}.${m}.${y}`; };
+  const draw = (r) => {
+    const yes = r.list.filter((x) => x.coming).length;
+    box.replaceChildren(
+      h('h3', `Anmeldungen für ${dayLabel(r.date)}`),
+      h('p.muted', r.list.length ? `${yes} ${yes === 1 ? 'Zusage' : 'Zusagen'}, ${r.list.length - yes} ${r.list.length - yes === 1 ? 'Absage' : 'Absagen'}.` : 'Noch keine Anmeldungen.'),
+      r.list.length > 0 && h('ul.signup-rows', r.list.map((x) => h('li',
+        h('span.signup-name', x.name),
+        h('span.badge' + (x.coming ? '.ok' : ''), x.coming ? 'kommt' : 'kommt nicht'),
+        h('button.small', { onclick: () => remove(x) }, 'Entfernen')))));
+  };
+  const remove = async (x) => {
+    if (!confirm(`${x.name} aus der Anmeldung entfernen? Der Eintrag verschwindet auch auf der Anmeldeseite und aus dem Training.`)) return;
+    try { draw(await api('POST', '/api/settings/anmeldung/remove', { key: x.key })); toast(`${x.name} entfernt`, true); } catch (e) { toast(e.message); }
+  };
+  api('GET', '/api/settings/anmeldung/list').then(draw).catch((e) => box.replaceChildren(h('p', { style: 'color:var(--color-live)' }, e.message)));
   return box;
 }
 
