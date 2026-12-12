@@ -299,12 +299,12 @@ Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Inter
 **Online-Anmeldung zum Training** (statt Umfrage in der Gruppe): Unter **Boards → „Online-Anmeldung zum Training“**
 einschalten, den **Trainingstag** (z. B. Mittwoch) festlegen und wählen, von welchem Turnier die Einstellungen
 übernommen werden (Modus, Best of, Boards …). Ein **Vereins-Code** ist freiwillig: Leer = jeder mit dem Link kann sich
-anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link `https://<Internetadresse>/anmeldung` in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich komme“** oder
-**„Ich komme nicht“**; darunter steht, wer schon zugesagt hat. Das klappt auch, wenn der Rechner im Vereinsheim aus ist.
+anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link `https://<Internetadresse>/anmeldung` in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich bin dabei“**.
+Wer doch nicht kann, trägt sich mit **„Doch nicht dabei? Hier austragen“** wieder aus. Darunter steht, wer schon dabei ist. Das klappt auch, wenn der Rechner im Vereinsheim aus ist.
 Am Trainingstag holt der Rechner nach dem Hochfahren die Anmeldungen ab (und danach alle 2 Minuten): Er legt das Turnier
-**„Training TT.MM.JJJJ“** an, legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Du prüfst nur
+**„Training TT.MM.JJJJ“** an, legt neue Namen als Spieler an und trägt alle Angemeldeten als Teilnehmer ein. Du prüfst nur
 noch die Liste und tippst **„Auslosen & Spielplan erstellen“** – danach zeigt die Anmeldeseite schon das nächste Training.
-Unter den Einstellungen steht die **Liste der An- und Abmeldungen**. Mit **„Entfernen“** nimmst du einen Eintrag raus
+Unter den Einstellungen steht die **Liste, wer dabei ist**. Mit **„Entfernen“** nimmst du einen Eintrag raus
 (z. B. Spaß-Namen oder doppelt Angemeldete): Er verschwindet von der Anmeldeseite und aus dem Training.
 Voraussetzung: Die **Kopie bei Cloudflare** ist eingerichtet.
 

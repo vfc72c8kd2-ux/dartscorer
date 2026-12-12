@@ -190,7 +190,7 @@ function workerEnv(cf, now) {
   } };
 }
 
-test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-Code an, auch wenn der Pi aus ist', async () => {
+test('Online-Anmeldung: Seite bei Cloudflare nimmt Anmeldungen und Austragen mit Vereins-Code an, auch wenn der Pi aus ist', async () => {
   const { svc, cf, kopie } = setup();
   svc.savePlayer({ name: 'Anna Schmidt' });
   svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
@@ -214,7 +214,10 @@ test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-C
       return { status: r.status, data: await r.json() };
     };
     const page = await worker.fetch(new Request('https://dart.meinverein.de/anmeldung'), env);
-    assert.match(await page.text(), /Ich komme nicht/);
+    const html = await page.text();
+    assert.match(html, /Ich bin dabei/);
+    assert.match(html, /Hier austragen/);
+    assert.ok(!/Abgesagt|Ich komme nicht/.test(html), 'keine Absagen mehr auf der Seite');
     let r = await call('GET');
     assert.strictEqual(r.data.date, '2026-12-09');
     assert.strictEqual(r.data.label, 'Training am Mittwoch, 09.12.2026');
@@ -225,9 +228,11 @@ test('Online-Anmeldung: Seite bei Cloudflare nimmt Zu- und Absagen mit Vereins-C
     assert.strictEqual(r.status, 200);
     r = await call('POST', { name: 'Gast Gerd', code: 'BULL180', coming: true });
     r = await call('POST', { name: 'Bernd', code: 'Bull180', coming: false });
-    assert.deepStrictEqual(r.data.list, [{ name: 'anna schmidt', coming: true }, { name: 'Bernd', coming: false }, { name: 'Gast Gerd', coming: true }]);
+    assert.deepStrictEqual(r.data.list, [{ name: 'anna schmidt', coming: true }, { name: 'Gast Gerd', coming: true }], 'Ausgetragene stehen nicht in der Liste');
     r = await call('POST', { name: 'Bernd', code: 'Bull180', coming: true });   // umentschieden: derselbe Eintrag
     assert.strictEqual(r.data.list.filter((x) => x.name === 'Bernd').length, 1);
+    r = await call('POST', { name: 'Bernd', code: 'Bull180', coming: false });   // wieder ausgetragen
+    assert.ok(!r.data.list.some((x) => x.name === 'Bernd'));
     assert.strictEqual(piCalls, 0, 'Anmeldung fragt den Pi gar nicht');
   } finally {
     globalThis.fetch = realFetch;
@@ -312,7 +317,7 @@ test('Online-Anmeldung: Verwaltung sieht die Liste und kann Einträge entfernen 
   // Dienstag: Liste fürs Training am Mittwoch, Zusagen zuerst
   let l = await kopie.signupList({ now: new Date('2026-12-08T12:00:00Z') });
   assert.strictEqual(l.date, '2026-12-09');
-  assert.deepStrictEqual(l.list.map((x) => [x.name, x.coming]), [['Anna Schmidt', true], ['Quatsch Eintrag', true], ['Bernd', false]]);
+  assert.deepStrictEqual(l.list.map((x) => x.name), ['Anna Schmidt', 'Quatsch Eintrag'], 'nur wer dabei ist');
   // Mittwoch: Training angelegt, dann Eintrag entfernen → weg bei Cloudflare und aus dem Training
   const st = await kopie.importSignups({ now: new Date('2026-12-09T16:00:00Z') });
   assert.strictEqual(svc.getCompetition(st.competition_id).entrants.length, 2);

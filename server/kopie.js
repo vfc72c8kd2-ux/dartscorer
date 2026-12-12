@@ -199,9 +199,10 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   async function signupList({ now = new Date() } = {}) {
     if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
     const day = signupDay(now);
-    const list = (await signupKeys(day))
-      .map((k) => ({ key: k.name, name: cleanName(k.metadata.n), coming: !!k.metadata.c, at: k.metadata.t || null }))
-      .sort((a, b) => (b.coming - a.coming) || a.name.localeCompare(b.name, 'de'));
+    // nur wer dabei ist (Ausgetragene sind uninteressant)
+    const list = (await signupKeys(day)).filter((k) => k.metadata.c)
+      .map((k) => ({ key: k.name, name: cleanName(k.metadata.n), coming: true, at: k.metadata.t || null }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
     return { date: day, list };
   }
 

@@ -244,6 +244,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   Datum wie im Worker (`signupDay`); Entfernen = KV-Eintrag per `/bulk/delete` löschen + aus dem Training (nur Entwurf) austragen, Spieler bleibt.
   `settings.anm_removed` (Schlüssel → Zeitpunkt `t` der entfernten Angabe, 3 Wochen) filtert in `signupKeys`, weil die KV-Liste
   verzögert sein kann; neuere Anmeldung desselben Namens zählt wieder.
+  **Nur „Ich bin dabei“** (Nutzerwunsch 12.12.2026: wer nicht kommt, ist uninteressant): Seite und Verwaltung zeigen nur Angemeldete;
+  „Doch nicht dabei? Hier austragen“ speichert intern weiter `c: 0` (Pi trägt aus), wird aber nirgends angezeigt.
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage

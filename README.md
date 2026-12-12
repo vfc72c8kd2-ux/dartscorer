@@ -392,11 +392,12 @@ Start), nur geänderte Einträge; „Jetzt hochladen“ geht auch von Hand. Reic
 
 **Online-Anmeldung zum Training** (Boards → „Online-Anmeldung zum Training“; braucht die Kopie bei Cloudflare): Unter
 `https://<Internetadresse>/anmeldung` melden sich Spieler und Gäste mit Namen (Vereins-Code freiwillig) für das nächste Training am
-eingestellten Wochentag an oder ab – das läuft im Worker bei Cloudflare, auch wenn der Rechner aus ist (Einträge
+eingestellten Wochentag an (**„Ich bin dabei“**; wer doch nicht kann, tippt „Doch nicht dabei? Hier austragen“; die Seite zeigt nur,
+wer dabei ist) – das läuft im Worker bei Cloudflare, auch wenn der Rechner aus ist (Einträge
 `s:<Datum>:<Name>` im Speicher, Einstellungen in `reg:meta`, der Code nur als Prüfsumme). Am Trainingstag holt der Rechner die
 Anmeldungen beim Start und dann alle 2 Minuten ab, legt „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, neue Namen
-als Spieler und Zusagen als Teilnehmer (Absagen wieder heraus). Nach dem Start des Turniers gilt die Anmeldung für die nächste
-Woche. Darunter steht die **Liste der An- und Abmeldungen** fürs nächste Training; **„Entfernen“** löscht einen Eintrag
+als Spieler und Angemeldete als Teilnehmer (Ausgetragene wieder heraus). Nach dem Start des Turniers gilt die Anmeldung für die nächste
+Woche. Darunter steht die **Liste, wer dabei ist**, fürs nächste Training; **„Entfernen“** löscht einen Eintrag
 (z. B. Spaß-Einträge oder doppelte Namen) auf der Anmeldeseite und trägt ihn aus dem Training aus, solange es noch nicht
 gestartet ist. Ein dabei angelegter Spieler bleibt unter Spieler stehen und kann dort gelöscht werden. Meldet sich der Name
 später neu an, zählt das wieder. (`/api/settings/anmeldung`, `…/import`, `…/list`, `…/remove`)

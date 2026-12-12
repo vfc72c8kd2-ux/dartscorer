@@ -105,7 +105,6 @@ tr:last-child td { border-bottom: 0; }
 .badge.live { background: var(--color-live); color: var(--color-accent-ink); animation: pulse 1.6s infinite; }
 .badge.finished { background: var(--color-accent-soft); color: var(--color-accent-deep); }
 .badge.pending { background: color-mix(in oklab, var(--color-next) 22%, var(--color-paper-2)); color: var(--color-ink); }
-.badge.ok { background: var(--color-go-soft); color: var(--color-go); }
 /* Anmeldungen zum Training (Boards → Online-Anmeldung) */
 .signup-list { margin-top: var(--space-md); border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-sm); }
 .signup-list h3 { margin: 0 0 var(--space-2xs); }

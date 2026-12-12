@@ -396,18 +396,17 @@ function signupCard() {
   return box;
 }
 
-/** Zu- und Absagen fürs nächste Training mit „Entfernen“ (z. B. Spaß-Einträge, doppelte Namen). */
+/** Wer fürs nächste Training dabei ist, mit „Entfernen“ (z. B. Spaß-Einträge, doppelte Namen). */
 function signupList() {
   const box = h('div.signup-list', h('p.muted', 'Anmeldungen werden geladen …'));
   const dayLabel = (d) => { const [y, m, t] = d.split('-'); return `${WEEKDAY_NAMES[new Date(`${d}T12:00:00Z`).getUTCDay()]}, ${t}.${m}.${y}`; };
   const draw = (r) => {
-    const yes = r.list.filter((x) => x.coming).length;
+    const n = r.list.length;
     box.replaceChildren(
-      h('h3', `Anmeldungen für ${dayLabel(r.date)}`),
-      h('p.muted', r.list.length ? `${yes} ${yes === 1 ? 'Zusage' : 'Zusagen'}, ${r.list.length - yes} ${r.list.length - yes === 1 ? 'Absage' : 'Absagen'}.` : 'Noch keine Anmeldungen.'),
-      r.list.length > 0 && h('ul.signup-rows', r.list.map((x) => h('li',
+      h('h3', `Dabei am ${dayLabel(r.date)}`),
+      h('p.muted', n ? `${n} ${n === 1 ? 'Anmeldung' : 'Anmeldungen'}.` : 'Noch keine Anmeldungen.'),
+      n > 0 && h('ul.signup-rows', r.list.map((x) => h('li',
         h('span.signup-name', x.name),
-        h('span.badge' + (x.coming ? '.ok' : ''), x.coming ? 'kommt' : 'kommt nicht'),
         h('button.small', { onclick: () => remove(x) }, 'Entfernen')))));
   };
   const remove = async (x) => {

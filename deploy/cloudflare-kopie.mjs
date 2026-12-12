@@ -126,7 +126,8 @@ async function anmeldung(request, env, url) {
     cursor = r.list_complete ? null : r.cursor;
   } while (cursor);
   if (mine) byKey.set(mine.key, mine.metadata);   // Liste ist bei Cloudflare evtl. noch nicht aktuell
-  const list = [...byKey.values()].map((m) => ({ name: m.n, coming: !!m.c }))
+  // Nur wer dabei ist (Nutzerwunsch 12.12.2026: wer nicht kommt, ist uninteressant; „austragen“ = Eintrag mit c: 0)
+  const list = [...byKey.values()].filter((m) => m.c).map((m) => ({ name: m.n, coming: true }))
     .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   const [y, m, d] = date.split('-');
   return json({
@@ -145,8 +146,9 @@ main{max-width:34rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font-size:1.7rem;
 .brand{display:flex;align-items:center;gap:.5rem;font-weight:700}.brand i{width:14px;height:14px;border-radius:3px;background:var(--blue);display:inline-block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem;margin-bottom:1rem;box-shadow:0 6px 18px rgba(0,0,0,.05)}
 label{display:block;font-weight:600;font-size:.95rem;margin:.4rem 0 .25rem}input{width:100%;font:inherit;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
-.btns{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-top:1rem}button{font-family:inherit;font-weight:600;font-size:1rem;line-height:1.2;padding:.9rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.yes{background:var(--blue);border-color:var(--blue);color:#fff}button:disabled{opacity:.6}
+.btns{display:grid;gap:.6rem;margin-top:1rem}button{font-family:inherit;font-weight:600;font-size:1rem;line-height:1.2;padding:.9rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.yes{background:var(--blue);border-color:var(--blue);color:#fff;font-size:1.15rem;padding:1rem .6rem}button:disabled{opacity:.6}
+button.out{background:none;border:0;padding:.4rem;color:var(--muted);font-weight:500;text-decoration:underline;text-underline-offset:3px;justify-self:center}
 .msg{margin:.8rem 0 0;font-weight:600}.msg.ok{color:var(--go)}.msg.err{color:var(--no)}
 h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{padding:.35rem 0;border-bottom:1px solid var(--line)}li:last-child{border-bottom:0}
 .muted{color:var(--muted)}a{color:var(--blue-d)}footer{text-align:center;margin-top:1.5rem}
@@ -157,9 +159,9 @@ h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{pa
 <label for="name">Dein Name</label><input id="name" list="names" autocomplete="name" maxlength="40" placeholder="Vor- und Nachname">
 <datalist id="names"></datalist>
 <div id="code-box" hidden><label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe"></div>
-<div class="btns"><button class="yes" id="yes" type="button">Ich komme</button><button id="no" type="button">Ich komme nicht</button></div>
+<div class="btns"><button class="yes" id="yes" type="button">Ich bin dabei</button><button class="out" id="no" type="button">Doch nicht dabei? Hier austragen</button></div>
 <p class="msg" id="msg" hidden></p></div>
-<div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul><h2 id="h-no" style="margin-top:1rem"></h2><ul id="l-no" class="muted"></ul></div>
+<div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul></div>
 <footer><a href="/turnier">Turniere &amp; Statistiken</a></footer>
 </main><script>
 const $=(id)=>document.getElementById(id);let needsCode=false;
@@ -169,10 +171,9 @@ function show(d){
   if(!d.on){$('label').textContent=d.error||'Die Online-Anmeldung ist gerade nicht eingeschaltet.';$('form').hidden=true;$('lists').hidden=true;return;}
   $('label').textContent=d.label;$('form').hidden=false;$('lists').hidden=false;needsCode=!!d.needsCode;$('code-box').hidden=!needsCode;
   const dl=$('names');dl.replaceChildren(...d.names.map((n)=>{const o=document.createElement('option');o.value=n;return o;}));
-  const yes=d.list.filter((x)=>x.coming),no=d.list.filter((x)=>!x.coming);
-  $('h-yes').textContent='Zugesagt ('+yes.length+')';$('h-no').textContent='Abgesagt ('+no.length+')';
-  const fill=(ul,arr,empty)=>ul.replaceChildren(...(arr.length?arr:[{name:empty}]).map((x)=>{const li=document.createElement('li');li.textContent=x.name;return li;}));
-  fill($('l-yes'),yes,'Noch niemand');fill($('l-no'),no,'Niemand');
+  const yes=d.list.filter((x)=>x.coming);
+  $('h-yes').textContent='Dabei ('+yes.length+')';
+  $('l-yes').replaceChildren(...(yes.length?yes:[{name:'Noch niemand'}]).map((x)=>{const li=document.createElement('li');li.textContent=x.name;return li;}));
 }
 function msg(t,ok){const m=$('msg');m.hidden=false;m.textContent=t;m.className='msg '+(ok?'ok':'err');}
 async function load(){try{const r=await fetch('/anmeldung/api');show(await r.json());}catch(e){$('label').textContent='Gerade nicht erreichbar. Bitte später noch einmal versuchen.';}}
@@ -185,7 +186,7 @@ async function send(coming){
     const d=await r.json();
     if(!r.ok){msg(d.error||'Das hat nicht geklappt.');return;}
     store.set('dm_anm_name',name);if(code)store.set('dm_anm_code',code);show(d);
-    msg(coming?'Danke, '+d.saved.name+', du bist angemeldet.':'Schade, '+d.saved.name+' – du bist abgemeldet.',true);
+    msg(coming?'Danke, '+d.saved.name+', du bist dabei.':d.saved.name+', du bist ausgetragen.',true);
   }catch(e){msg('Keine Verbindung. Bitte noch einmal versuchen.');}
   finally{$('yes').disabled=$('no').disabled=false;}
 }
