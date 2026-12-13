@@ -8,26 +8,8 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-top .conn.off { background: var(--color-live); }
 
 /* Spielerfelder: zwei Tafeln, die aktive mit grünem Rahmen */
-.s-players { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); padding: var(--space-xs); }
-.s-player { background: var(--color-paper-2); border: 2px solid transparent; border-top: var(--rule-heavy) solid var(--color-rule-2); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-md); position: relative; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
-.s-player.active { border-color: var(--color-go); border-top-color: var(--color-go); background: color-mix(in oklab, var(--color-go) 9%, var(--color-paper-2)); }
-.s-player.active .name::after { content: "am Wurf"; margin-left: var(--space-xs); padding: 0 var(--space-xs); background: var(--color-go); color: var(--color-paper); font: 700 var(--text-xs)/1.6 var(--font-body); }
-.s-player .name { font: 700 var(--text-lg)/1.3 var(--font-body); color: var(--color-ink); display: flex; align-items: center; gap: var(--space-xs); }
-.s-player .starter { flex: none; width: .5em; height: .5em; border-radius: 50%; background: var(--color-ink); } /* Anwurf: weißer Punkt wie in der Live-Ansicht (Nutzerwunsch 11.12.2026) */
-.s-player .rest { font: var(--display-weight) clamp(4rem, 12.5vw, 8rem)/0.95 var(--font-display); letter-spacing: var(--tracking-display); font-variant-numeric: lining-nums tabular-nums; margin: var(--space-2xs) 0; color: var(--color-ink); }
-.s-player .meta { display: flex; gap: var(--space-md); color: var(--color-muted); font: 500 var(--text-sm)/1.4 var(--font-body); flex-wrap: wrap; }
-.s-player .meta b { color: var(--color-ink); font-variant-numeric: lining-nums tabular-nums; }
-.s-player .legs { font: var(--display-weight) var(--text-2xl)/1 var(--font-display); color: var(--color-ink); font-variant-numeric: lining-nums tabular-nums; }
-.s-player .legs small { font: 500 var(--text-xs)/1 var(--font-body); color: var(--color-muted); margin-right: var(--space-2xs); }
-.s-player .checkout { margin-top: var(--space-2xs); font: 700 var(--text-md)/1.4 var(--font-body); color: var(--color-go); min-height: 1.4em; }
 
 /* Eingabe */
-.s-input { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--space-xs); padding: 0 var(--space-xs) var(--space-xs); min-height: 0; }
-.s-quick { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2xs); align-content: stretch; }
-.s-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto repeat(4, 1fr); gap: var(--space-2xs); min-height: 0; }
-.s-display { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; background: var(--color-paper); border: 0; border-top: var(--rule-hair) solid var(--color-rule-2); padding: var(--space-2xs) var(--space-md); }
-.s-display .val { font: var(--display-weight) 2.6rem/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); }
-.s-display.invalid .val { color: var(--color-live); }
 
 /* Tasten: Tafelfelder, gedrückt eine Stufe heller */
 .key { font: var(--display-weight) 1.8rem/1 var(--font-display); border-radius: var(--radius-input); background: var(--color-paper-2); border: 0; color: var(--color-ink); min-height: 52px; }
@@ -36,7 +18,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .key.ok { background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); }
 .key.ok:hover { background: color-mix(in oklab, var(--color-go) 88%, var(--color-ink)); }
 .key.alt { font-size: var(--text-lg); color: var(--color-muted); }
-.key.quick { font-size: 1.4rem; }
 .key.undo { color: var(--color-next); font-size: var(--text-lg); }
 .key.zero { color: var(--color-live); font-size: var(--text-lg); }
 .key:disabled { background: var(--color-paper); color: var(--color-muted); border-color: var(--color-rule); cursor: not-allowed; }
@@ -83,13 +64,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .s-finished td, .s-finished th { text-align: center; }
 
 /* Schmales Handy: Schnelltasten als Streifen über dem Ziffernblock. Tablet (auch hochkant) siehe „T-Form“ am Ende. */
-@media (max-width: 760px) {
-  .s-input { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
-  .s-quick { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 760px), (orientation: portrait) {
-  .s-player .meta { gap: var(--space-xs); font-size: var(--text-xs); }
-}
 
 /* Übertragungsstatus */
 #sync { display: inline-flex; align-items: center; }
@@ -102,9 +76,6 @@ body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 .tile-action { margin-left: auto; color: var(--color-go); font-weight: 700; }
 .board-pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(180px, 100%), 1fr)); gap: var(--space-xs); }
 .s-fixture { text-align: center; padding: var(--space-2xs); font: 700 var(--text-sm)/1.4 var(--font-body); background: var(--color-paper); border-bottom: var(--rule-hair) solid var(--color-rule); }
-.s-player .name .thr { text-decoration: underline; text-decoration-color: var(--color-go); text-underline-offset: 4px; }
-.s-player .name .oth { color: var(--color-muted); font-weight: 500; }
-.s-player .name .nm { min-width: 0; }
 
 .tile-foot .marker { color: var(--color-marker); border: var(--rule-hair) solid var(--color-marker); padding: 0 var(--space-xs); font-weight: 500; }
 .tile-foot .marker b { color: var(--color-ink); }
@@ -162,8 +133,6 @@ button.primary.nx-start:hover { background: color-mix(in oklab, var(--color-go) 
 .s-starter-hint { flex: 1; color: var(--color-muted); font: 400 var(--text-sm)/1.4 var(--font-body); }
 .s-starter-btn { font-size: var(--text-lg); min-height: 52px; padding: 0 var(--space-lg); background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); font-weight: 700; white-space: nowrap; }
 .s-starter-btn:hover { background: color-mix(in oklab, var(--color-go) 88%, var(--color-ink)); }
-.s-player.pickable:not(.active) { cursor: pointer; }
-.s-player.pickable:not(.active):active { border-color: var(--color-go); }
 @media (max-width: 760px), (orientation: portrait) { .s-starter-hint { display: none; } }
 
 
@@ -188,49 +157,23 @@ button.primary.nx-start:hover { background: color-mix(in oklab, var(--color-go) 
 }
 
 /* Aufgeräumt: flache Tasten, ruhige Spielerfelder, kurze Kopfzeile */
-.s-player.active .name::after { content: none; }
 .s-top .title b { font-weight: 700; }
 .key { box-shadow: none; background: var(--color-paper-2); }
 .key:hover { background: var(--color-paper-3); }
 .key:active { transform: none; background: var(--color-rule); box-shadow: none; }
-.key.quick, .key.zero, .key.undo, .key.alt { font: 500 var(--text-lg)/1 var(--font-body); background: transparent; box-shadow: inset 0 0 0 1px var(--color-rule); }
-.key.quick { color: var(--color-ink-2); }
-.key.quick:hover, .key.zero:hover, .key.undo:hover, .key.alt:hover { background: var(--color-paper-2); }
 .key.ok { box-shadow: none; }
 .key.co-key { box-shadow: none; }
-.s-display { border-top: 0; background: transparent; }
 .s-menu { display: grid; gap: var(--space-sm); margin-top: var(--space-md); }
 .s-menu button { min-height: 52px; font-size: var(--text-md); }
 .s-top .title .muted { margin-left: var(--space-xs); font-weight: 500; }
 .dslot { font-family: var(--font-display); }
 
-/* Vorschau des Rests während der Eingabe (noch nicht bestätigt) */
-/* „vorher …“ während der Eingabe: direkt rechts neben dem Rest in derselben Zeile – die Zeilenhöhe bestimmt die große
-   Restzahl, daher verrutscht beim Tippen nichts mehr (vorher stand der Hinweis in der Ø-Zeile, die dann umbrach) */
-.s-player .rest-line { display: flex; align-items: flex-end; gap: var(--space-sm); min-width: 0; }
-.s-player .rest-line .rest { flex: none; }
-.s-player .rest-was { color: var(--color-ink-2); font: 500 var(--text-sm)/1.4 var(--font-body); white-space: nowrap; margin-bottom: 0.9em; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.s-player .rest-was:empty { display: none; }
-.s-player.previewing .rest-was { padding: 0 var(--space-xs); border-radius: var(--radius-pill); background: var(--color-paper-3); }
-.s-player.previewing .rest { text-decoration: underline dotted var(--color-muted); text-decoration-thickness: 3px; text-underline-offset: 0.12em; }
-.s-player .rest.bust { color: var(--color-live); text-decoration: none; }
-/* Rest im Checkout-Bereich grün, Bogey orange (gilt auch für die Vorschau) */
-.s-player .rest.co { color: var(--color-go); }
-.s-player .rest.bogey { color: var(--color-next); }
-/* Eingegebene Punktzahl mittig, „… wirft“ links daneben */
-.s-display { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; }
-.s-display .val { grid-column: 2; text-align: center; }
 /* Querformat: alles muss auf den Bildschirm passen. Rest wächst mit der Bildschirmhöhe, Tasten teilen sich den übrigen Platz. */
 @media (orientation: landscape) {
-  .s-player .rest { font-size: clamp(2.4rem, min(12.5vw, 17dvh), 8rem); }
-  .s-quick { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
   .key { min-height: 0; }
   .key.mod { min-height: 44px; }
 }
 @media (orientation: landscape) and (max-height: 640px) {
-  .s-player { padding: var(--space-2xs) var(--space-md) var(--space-xs); }
-  .s-player .checkout { min-height: 0; }
-  .s-display .val { font-size: clamp(1.8rem, 7dvh, 2.6rem); }
   .s-top { padding-block: var(--space-2xs); }
 }
 
@@ -259,42 +202,12 @@ button.primary.nx-start:hover { background: color-mix(in oklab, var(--color-go) 
 
 /* T-Form (Testabend: Schnelltasten zu klein): oben die Spielstände, unten links die Schnelltasten groß,
    unten rechts die Zifferntasten – im Quer- und im Hochformat (Tablet). */
-.key.quick, .key.zero, .key.undo, .key.alt { font: var(--display-weight) clamp(1.6rem, 4.2dvh, 2.4rem)/1 var(--font-display); }
-.key.quick { color: var(--color-ink); }
 .key.zero, .key.undo, .key.alt { font-size: clamp(1.2rem, 3dvh, 1.7rem); }
-.s-quick { grid-auto-rows: minmax(0, 1fr); min-height: 0; }
 @media (orientation: portrait) and (min-width: 761px) {
-  .s-players { min-height: 33dvh; }
-  .s-player { display: flex; flex-direction: column; justify-content: center; }
-  .s-player .rest { font-size: clamp(4rem, min(17vw, 12dvh), 10rem); }
-  .s-input { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
   .key { min-height: 0; }
 }
-/* Mehr Abstand zwischen den Tasten (Testabend: man hat sich leicht vertippt); Schnelltasten und Ziffern deutlich getrennt */
-.s-input { column-gap: var(--space-lg); padding: 0 var(--space-sm) var(--space-sm); }
-.s-quick, .s-pad { gap: var(--space-sm); }
-@media (orientation: landscape) and (max-height: 640px) {
-  .s-input { column-gap: var(--space-md); padding: 0 var(--space-xs) var(--space-xs); }
-  .s-quick, .s-pad { gap: var(--space-xs); }
-}
-@media (max-width: 760px) { .s-input { row-gap: var(--space-sm); } }
-/* Größere Schrift (Testabend: kaum lesbar): Ziffern, eingetippte Zahl, Angaben unter dem Rest */
-.s-pad > .key { font-size: clamp(2rem, 5.5dvh, 3.4rem); }
-.s-pad > .key.ok { font-size: clamp(1.8rem, 4.5dvh, 2.8rem); }
-.s-display .val { font-size: clamp(2.2rem, 6dvh, 3.6rem); }
-.s-player .meta, .s-player.meta { font-size: clamp(1.05rem, 2.6dvh, 1.5rem); gap: var(--space-xs) var(--space-lg); }
 /* Ø, Leg-Ø und Darts immer in einer Zeile (Nutzer 09.12.2026: hochkant brach sie bei dreistelligem Average um, die Felder
    standen dann ungleich hoch und sprangen); Schrift richtet sich zusätzlich nach der Breite des Spielerfelds */
-.s-player { container-type: inline-size; }
-.s-player .meta { flex-wrap: nowrap; white-space: nowrap; font-size: clamp(.8rem, min(2.6dvh, 5cqi), 1.5rem); gap: 0 1.1em; }
-@media (max-width: 560px) { .s-player .meta { flex-wrap: wrap; white-space: normal; font-size: .8rem; } }
-.s-player .checkout { font-size: clamp(1.2rem, 3.2dvh, 1.9rem); }
-.s-player .name { font-size: clamp(1.125rem, 2.8dvh, 1.6rem); }
-.s-player .legs { font-size: clamp(1.6rem, 4dvh, 2.4rem); }
-.s-player .legs small { font-size: clamp(.9rem, 2dvh, 1.2rem); }
-@media (orientation: landscape) and (max-height: 640px) {
-  .s-display .val { font-size: clamp(1.8rem, 7dvh, 2.6rem); }
-}
 /* Tasten zählen beim Aufsetzen (tapKey in scorer.js): keine Wisch- oder Zoom-Geste auf den Tasten */
 .s-input .key { touch-action: none; }
 
@@ -306,3 +219,99 @@ dialog:has(.bull-ask) { width: min(640px, 92vw); }
 .bull-ask-btns { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
 .bull-ask-btns button { min-width: 0; min-height: clamp(84px, 14vh, 130px); font: var(--display-weight) clamp(1.8rem, 5vh, 2.6rem)/1 var(--font-display); }
 .bull-ask-btns .bull-yes { background: var(--color-go); color: var(--color-paper); border-color: var(--color-go); }
+
+/* ===================================================================================================
+   Spielansicht nach dem 3K-Scorer (Nutzerwahl 13.12.2026, Entwurf B mit Schrift Rajdhani):
+   oben Namen + Rest groß, Legs in der Mitte; je Spieler sechs Kästchen (100+, 140+, 180, Ø, Leg-Ø, Darts) und der
+   Checkout-Weg; darunter links die Schnelltasten, rechts Aufnahmezeile (Zahl mittig über der 2, daneben „Rest“) und
+   Ziffern mit Undo, Löschen und OK in der rechten Spalte.
+   =================================================================================================== */
+body.scorer { --font-display: "Rajdhani", ui-sans-serif, system-ui, sans-serif; --font-body: "Rajdhani", ui-sans-serif, system-ui, sans-serif; --font-outlier: "Rajdhani", ui-sans-serif, sans-serif; }
+
+.s-players { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: stretch; background: var(--color-paper-2); padding: var(--space-2xs) var(--space-xs) var(--space-xs); }
+.s-player { min-width: 0; display: flex; flex-direction: column; container-type: inline-size; }
+.s-player .name { display: flex; align-items: center; justify-content: center; gap: .3em; min-width: 0; padding: var(--space-2xs) var(--space-xs); color: var(--color-muted); font: 700 clamp(1.2rem, 3.2dvh, 2.1rem)/1.1 var(--font-body); white-space: nowrap; }
+.s-player.active .name { color: var(--color-ink); }
+.s-player .name .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.s-player .name .thr { color: var(--color-ink); text-decoration: underline; text-decoration-color: var(--color-go); text-underline-offset: 4px; }
+.s-player .name .oth { color: var(--color-muted); }
+.s-player .starter { flex: none; width: .4em; height: .4em; border-radius: 50%; background: var(--color-ink); } /* Anwurf: weißer Punkt wie in der Live-Ansicht */
+.s-player .rest-box { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; border: 3px solid transparent; border-radius: 14px; text-align: center; padding: 2px 0 6px; }
+.s-player.active .rest-box { border-color: var(--color-go); background: color-mix(in oklab, var(--color-go) 10%, transparent); }
+/* Breite des Spielerfelds begrenzt mit (cqi): drei Ziffern passen auch am Handy hinein */
+.s-player .rest { font: 700 clamp(2.4rem, min(15dvh, 58cqi), 12rem)/.95 var(--font-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); white-space: nowrap; }
+.s-player .rest.co { color: var(--color-go); }
+.s-player .rest.bogey { color: var(--color-next); }
+.s-player .rest.bust { color: var(--color-live); text-decoration: none; font-size: clamp(2rem, min(12dvh, 40cqi), 9rem); }
+.s-player.previewing .rest:not(.bust) { text-decoration: underline dotted var(--color-muted); text-decoration-thickness: 3px; text-underline-offset: .1em; }
+/* „vorher …“ während der Eingabe: klein unten rechts im Restfeld, damit nichts verrutscht */
+.s-player .rest-was { position: absolute; right: .5em; bottom: .3em; color: var(--color-ink-2); font: 700 clamp(.8rem, 1.8dvh, 1.1rem)/1 var(--font-body); white-space: nowrap; }
+.s-player .rest-was:empty { display: none; }
+.s-player.pickable:not(.active) { cursor: pointer; }
+.s-player.pickable:not(.active):active .rest-box { border-color: var(--color-go); }
+.sb-legs { display: flex; flex-direction: column; align-items: center; justify-content: center; align-self: center; padding: 0 var(--space-sm); }
+.sb-legs b { font: 700 clamp(1.6rem, min(6.5dvh, 9vw), 4.2rem)/1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--color-ink); }
+.sb-legs small { font: 700 clamp(.85rem, 1.8dvh, 1.1rem)/1.2 var(--font-body); color: var(--color-muted); }
+
+.sb-stats { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-xs); padding: var(--space-xs); }
+.sb-side { min-width: 0; }
+.sb-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+.sb-grid div { background: var(--color-paper-2); border-radius: 8px; text-align: center; padding: 3px 2px 4px; min-width: 0; }
+.sb-grid span { display: block; color: var(--color-muted); font: 700 clamp(.8rem, 1.7dvh, 1.1rem)/1.15 var(--font-body); }
+.sb-grid b { display: block; color: var(--color-ink); font: 700 clamp(1.15rem, 3dvh, 1.9rem)/1.1 var(--font-display); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.sb-side .checkout { text-align: center; color: var(--color-go); font: 700 clamp(1.3rem, 3.4dvh, 2.2rem)/1.2 var(--font-display); min-height: 1.2em; margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.s-input { flex: 1; min-height: 0; display: grid; gap: var(--space-xs) var(--space-sm); padding: 0 var(--space-xs) var(--space-xs); }
+.s-input:not(.s-darts) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); grid-template-rows: clamp(52px, 9dvh, 96px) minmax(0, 1fr); grid-template-areas: "label in" "quick pad"; }
+.s-in-label { grid-area: label; display: flex; align-items: center; padding-left: var(--space-xs); color: var(--color-muted); font: 700 clamp(1rem, 2.2dvh, 1.4rem)/1 var(--font-body); }
+.s-inrow { grid-area: in; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+.s-display { grid-column: span 3; display: grid; place-items: center; min-width: 0; background: var(--color-paper-2); border: 2px solid var(--color-paper-3); border-radius: 12px; }
+.s-display .val { font: 700 clamp(2.2rem, 7.5dvh, 5.4rem)/1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; color: var(--color-ink); }
+.s-display.invalid .val { color: var(--color-live); }
+.s-quick { grid-area: quick; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 6px; min-height: 0; }
+.s-pad { grid-area: pad; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+.s-pad .key.ok { grid-column: 4; grid-row: 3 / span 2; }
+.s-pad .key.zero-key { grid-column: 1 / span 3; grid-row: 4; }
+
+.key { min-height: 0; border-radius: 10px; font: 700 clamp(1.3rem, 3.4dvh, 2.4rem)/1 var(--font-display); }
+.s-quick .key { background: transparent; box-shadow: inset 0 0 0 1px var(--color-paper-3); color: var(--color-ink); font: 700 clamp(1.2rem, 3dvh, 2.1rem)/1 var(--font-display); }
+.s-quick .key:hover { background: var(--color-paper-2); }
+.key.zero { color: var(--color-live); font-size: clamp(1rem, 2.4dvh, 1.6rem); line-height: 1.05; }
+.key.undo { color: var(--color-next); font-size: clamp(1rem, 2.6dvh, 1.7rem); }
+.key.alt { color: var(--color-ink-2); font-size: clamp(1rem, 2.6dvh, 1.7rem); }
+.s-inrow .key.rest-key { font-size: clamp(1.1rem, 2.8dvh, 1.9rem); }
+.key.ok { font-size: clamp(1.4rem, 3.6dvh, 2.4rem); }
+.key.co-key small { font-size: clamp(.7rem, 1.4dvh, .9rem); }
+.s-pad .key.co-key { gap: 2px; }
+
+/* Handy: Aufnahmezeile über die ganze Breite, Schnelltasten als zwei Reihen darüber */
+@media (max-width: 760px) {
+  .s-input:not(.s-darts) { grid-template-columns: 1fr; grid-template-rows: clamp(48px, 7dvh, 70px) auto minmax(0, 1fr); grid-template-areas: "in" "quick" "pad"; }
+  .s-in-label { display: none; }
+  .s-quick { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: clamp(40px, 6dvh, 56px); }
+  .sb-stats { gap: var(--space-2xs); padding: var(--space-2xs); }
+  .sb-grid { gap: 2px; }
+  .sb-grid span { font-size: .72rem; }
+  .sb-grid b { font-size: 1rem; }
+  .sb-side .checkout { font-size: 1.1rem; }
+  .s-player .rest-was { display: none; }
+}
+/* Niedrige Querformat-Tablets (z. B. 1024 × 600): alles etwas enger, damit die Tasten hoch genug bleiben */
+@media (orientation: landscape) and (max-height: 700px) {
+  .s-players { padding-block: 0 var(--space-2xs); }
+  .s-player .name { padding-block: 2px; }
+  .s-player .rest { font-size: clamp(2.6rem, min(13dvh, 58cqi), 6rem); }
+  .sb-stats { padding-block: var(--space-2xs); }
+  .sb-grid div { padding-block: 1px 2px; }
+  .sb-side .checkout { margin-top: 2px; }
+  .s-input:not(.s-darts) { grid-template-rows: clamp(44px, 9dvh, 64px) minmax(0, 1fr); grid-template-areas: "quick in" "quick pad"; }
+  .s-in-label { display: none; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .s-top { padding-block: 2px; }
+  .sb-grid span { font-size: .7rem; }
+  .sb-grid b { font-size: 1rem; }
+  .sb-side .checkout { font-size: 1.05rem; min-height: 1.1em; margin-top: 0; }
+  .s-player .rest { font-size: clamp(2.4rem, min(12dvh, 58cqi), 4rem); }
+  .key.co-key small { display: none; }
+}

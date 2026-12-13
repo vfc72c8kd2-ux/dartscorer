@@ -17,8 +17,10 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Ausbullen ab 30/45/60/… Darts** – haben beide Spieler im Leg die Grenze erreicht, fragt das Tablet, wer den
   Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „Ausbullen“ und danach „Bull“.
 - **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
-  Aufteilung in **T-Form** (Tablet quer und hochkant): oben die Spielstände, unten links große Schnelltasten
-  (26, 41, 45, 60, 100, 140, 180 …), unten rechts das Ziffernfeld, mit deutlichem Abstand zwischen den Tasten. Die Tasten zählen schon beim **Aufsetzen des Fingers**,
+  Aufbau wie ein Anzeigetafel-Scorer (Schrift Rajdhani): oben Namen und Rest groß, Legs in der Mitte, darunter je Spieler
+  Kästchen mit **100+, 140+, 180, Ø, Leg-Ø und Darts** (Averages mit Punkt, z. B. 72.0) und der Checkout-Weg; unten links
+  die Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), rechts die Aufnahmezeile (getippte Zahl mittig, daneben **Rest**) und das
+  Ziffernfeld mit **Undo**, Löschen und einem großen **OK** in der rechten Spalte. Die Tasten zählen schon beim **Aufsetzen des Fingers**,
   so gehen auch bei schnellem Tippen (zwei Finger gleichzeitig, verrutschter Finger) keine Eingaben verloren; „Rest“-Eingabe,
   Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Rest im Checkout-Bereich **grün**, Bogey-Zahlen (159, 162, 163, 165, 166, 168, 169) **orange** – auch in der Live-Ansicht.
@@ -211,7 +213,8 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 7. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
    nach dieser Eingabe, klein „vorher …“, und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
    Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK.
-   Unter dem Rest stehen **Ø** (ganzes Spiel), **Leg-Ø** (nur das laufende Leg) und die Darts im Leg. Den Leg-Ø gibt es nur
+   Unter dem Rest stehen je Spieler **100+** (100–139), **140+** (140–179), **180**, **Ø** (ganzes Spiel), **Leg-Ø** (nur das
+   laufende Leg) und die Darts im Leg. Den Leg-Ø gibt es nur
    am Tablet, die Live-Ansicht zeigt nur den Average des ganzen Spiels.
 8. **Eingabeart:** Oben im Spiel unter **„Menü“** wechselt **„Eingabe: jeden Pfeil einzeln“ / „Eingabe: ganze Aufnahme“** zwischen der Eingabe der ganzen
    Aufnahme und **jedem Pfeil einzeln** (für alle, die nicht im Kopf zusammenrechnen möchten). Einzeln: bei Bedarf

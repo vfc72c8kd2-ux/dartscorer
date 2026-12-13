@@ -325,11 +325,11 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 
 | Was | Wie |
 |---|---|
-| Aufnahme eingeben | Zahl tippen → **OK**, oder eine der Schnelltasten (26, 41, 45, 60 …) |
+| Aufnahme eingeben | Zahl tippen (steht groß in der Aufnahmezeile) → **OK** (große grüne Taste unten rechts), oder eine der Schnelltasten links (26, 41, 45, 60 …) |
 | Rest vorab sehen | Schon beim Tippen zeigt das Spielerfeld den Rest nach dieser Eingabe und den Checkout-Weg (z. B. nach 2 Pfeilen: was der 3. noch bringen muss); erst **OK** trägt ein |
-| Averages | Unter dem Rest: **Ø** = ganzes Spiel, **Leg-Ø** = nur das laufende Leg (Live-Ansicht zeigt nur „Avg“ fürs ganze Spiel) |
+| Kästchen unter dem Rest | **100+**, **140+**, **180** = Anzahl solcher Aufnahmen; **Ø** = ganzes Spiel, **Leg-Ø** = nur das laufende Leg (Live-Ansicht zeigt nur „Avg“ fürs ganze Spiel); **Darts** im Leg |
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
-| Rest statt Punkte | verbleibenden Rest eintippen → **Rest** |
+| Rest statt Punkte | verbleibenden Rest eintippen → **Rest** (rechts neben der Aufnahmezeile) |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
 | Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
 | Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |

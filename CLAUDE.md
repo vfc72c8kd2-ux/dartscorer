@@ -186,6 +186,13 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Vollbild beim ersten Antippen** (Nutzerwunsch, Adresszeile störte ohne installierte App): `enterFullscreen` in scorer.js
   (`pointerdown` im Capture, `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
   abschaltbar im Menü („Vollbild aus-/einschalten“, localStorage `dm_fullscreen`).
+- **Spielansicht wie der 3K-Scorer** (Nutzerwahl 13.12.2026, Entwurf B; nur der Aufbau, eigene Farben, kein 3K-Aussehen): oben Namen + Rest
+  groß (aktiver Spieler: grüner Rahmen ums Restfeld), Legs „1 : 0“ in der Mitte; je Spieler Kästchen 100+, 140+ (= 140–179, `count140 + count171`),
+  180, Ø, Leg-Ø, Darts + Checkout-Weg (`.sb-*`); unten links Schnelltasten, rechts Aufnahmezeile (Zahl mittig über der 2, daneben „Rest“)
+  und Ziffern `1 2 3 Undo / 4 5 6 ⌫ / 7 8 9 OK / 0` (OK über zwei Reihen, 0 über drei Spalten). **Keine letzten Aufnahmen.**
+  **Schrift Rajdhani im ganzen Scorer** (nur 700, `body.scorer` setzt `--font-*`; Nutzerwahl aus 4 Schriften). **Averages am Tablet mit Punkt**,
+  eine Nachkommastelle (`avgDot`; Nutzer: „nicht mit , sondern mit .“) – Live, TV und Statistik bleiben vorerst mit Komma.
+  Querformat ≤ 700 px Höhe: Schnelltasten über beide Reihen, ohne „Aufnahme“-Beschriftung. Ältere Einträge unten zu Spielerfeldern/Tasten sind überholt, wo sie widersprechen.
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
   abbrechen); Spielerfelder nur Rest, Ø, **Leg-Ø** (Nutzerwunsch 09.12.2026, `legAverage` in `shared/game.js`), Darts, Checkout-Weg; **keine letzten Aufnahmen** (Nutzerwunsch 09.12.2026 „wirkt überladen“; wartende Eingaben zeigt oben `#sync`); Ø/Leg-Ø/Darts
   immer in einer Zeile (`container-type` + `cqi`, nur Handy ≤ 560 px bricht um) (180er/Checkout-Quote in der Auswertung am Ende); kein

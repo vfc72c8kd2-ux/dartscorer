@@ -441,6 +441,12 @@ function currentThrowerName() {
   return ps.length < 2 ? match.names[i] : ps[match.state.players[i].thrower].name;
 }
 
+/** Average mit Punkt und einer Nachkommastelle (Nutzerwunsch 13.12.2026: am Tablet wie 3K „72.0“). */
+function avgDot(n) { return (n || 0).toFixed(1); }
+
+// Aufbau nach dem 3K-Scorer (Nutzerwahl 13.12.2026, Entwurf B): oben Namen und Rest groß mit Legs in der Mitte,
+// darunter je Spieler 100+/140+/180 und Ø/Leg-Ø/Darts als Kästchen, Checkout-Weg, Aufnahmezeile mit Rest-Knopf,
+// unten links Schnelltasten, rechts Ziffern mit Undo, Löschen und OK in der rechten Spalte. Schrift Rajdhani.
 function renderMatch() {
   const st = match.state;
   // Kopfzeile kurz: Board und Leg; Wettbewerb und Runde stehen auf der Anzeige vor dem Spiel
@@ -448,30 +454,36 @@ function renderMatch() {
 
   // Vor dem ersten Wurf: Anwurf deutlich sichtbar wechselbar
   const canSwap = match.visits.length === 0 && !match.pending;
-  const panels = [0, 1].map((i) => {
+  const side = (i) => {
     const p = st.players[i];
     return h('div.s-player' + (st.turn === i ? '.active' : '') + (canSwap ? '.pickable' : ''), {
       onclick: canSwap && st.turn !== i ? () => setStarter(i) : null,
       title: canSwap && st.turn !== i ? 'Antippen: dieser Spieler beginnt' : null,
     },
-      h('div.row.spread',
-        h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
-        h('div.legs', h('small', 'Legs'), p.legsWon)),
-      // „vorher …“ steht in derselben Zeile rechts neben dem Rest – sonst rutschte beim Tippen alles nach oben
-      h('div.rest-line', h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining), h('span.rest-was')),
-      h('div.meta',
-        h('span', 'Ø ', h('b', fmtAvg(p.average))),
-        h('span', 'Leg-Ø ', h('b', p.dartsInLeg ? fmtAvg(p.legAverage) : '–')),
-        h('span', 'Darts ', h('b', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg))),
-      h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''),
+      h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
+      h('div.rest-box',
+        h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
+        h('span.rest-was')),
     );
-  });
+  };
+  const cell = (label, value) => h('div', h('span', label), h('b', value));
+  const stats = (i) => {
+    const p = st.players[i];
+    return h('div.sb-side',
+      h('div.sb-grid',
+        // 140+ zählt hier auch 171–179 (jede Aufnahme genau einmal, wie in der Auswertung 100+ = 100–139)
+        cell('100+', p.count100), cell('140+', p.count140 + (p.count171 || 0)), cell('180', p.count180),
+        cell('Ø', avgDot(p.average)), cell('Leg-Ø', p.dartsInLeg ? avgDot(p.legAverage) : '–'),
+        cell('Darts', st.bullAfter ? `${p.dartsInLeg}/${st.bullAfter}` : p.dartsInLeg)),
+      h('div.checkout', p.suggestion ? p.suggestion.join('  ') : ''));
+  };
 
-  const display = h('div.s-display', h('span.val', input || '0'));
+  const display = h('div.s-display', h('span.val', input || ''));
   const key = (label, fn, cls = '') => tapKey(label, fn, cls);
   // Checkout-Bereich: Tasten 1–3 grün (nur mögliche Dart-Anzahlen); gedrückt halten = gecheckt mit n Darts
   const rem = st.players[st.turn].remaining;
   const coMin = Darts.isCheckoutPossible(rem, !!match.double_out) ? Darts.minCheckoutDarts(rem, !!match.double_out) : 99;
+  const digit = (n) => (n <= 3 && n >= coMin ? checkoutKey(n) : key(n, () => typeDigit(n)));
 
   root.replaceChildren(
     topBar(title,
@@ -479,23 +491,25 @@ function renderMatch() {
       !match.marker_name && match.fixture_id && h('span.marker-top', 'Schreiber: selbst'),
       h('button.small', { onclick: openMenu, title: 'Eingabeart, Spieleliste, Partie abbrechen' }, 'Menü')),
     match.is_team ? h('div.s-fixture', fixtureTitle(match)) : '',
-    h('div.s-players', panels),
+    h('div.s-players',
+      side(0),
+      h('div.sb-legs', h('b', `${st.players[0].legsWon} : ${st.players[1].legsWon}`), h('small', 'Legs')),
+      side(1)),
+    h('div.sb-stats', stats(0), stats(1)),
     canSwap ? h('div.s-starter',
       h('span.s-starter-text', 'Anwurf: ', h('b', currentThrowerName())),
       h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
       h('button.s-starter-btn', { onclick: swapStarter }, 'Anwurf tauschen')) : '',
     st.bullOff ? bullOffPanel(st) : inputMode === 'darts' ? dartsPanel(st) : h('div.s-input',
+      h('div.s-in-label', 'Aufnahme'),
+      h('div.s-inrow', display, key('Rest', enterRemaining, '.alt.rest-key')),
       h('div.s-quick',
-        QUICK.map((q) => key(q === 0 ? 'No Score' : q, () => submit(q), q === 0 ? '.zero' : '.quick')),
-        key('Undo', undo, '.undo'),
-        key('Rest', enterRemaining, '.alt'),
-      ),
+        QUICK.map((q) => key(q === 0 ? h('span', 'No', h('br'), 'Score') : q, () => submit(q), q === 0 ? '.zero' : '.quick'))),
       h('div.s-pad',
-        display,
-        [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (n <= 3 && n >= coMin ? checkoutKey(n) : key(n, () => typeDigit(n)))),
-        key('⌫', backspace, '.alt'),
-        key(0, () => typeDigit(0)),
-        key('OK', () => submit(Number(input || 0)), '.ok'),
+        digit(1), digit(2), digit(3), key('Undo', undo, '.undo'),
+        digit(4), digit(5), digit(6), key('⌫', backspace, '.alt.bs-key'),
+        digit(7), digit(8), digit(9), key('OK', () => submit(Number(input || 0)), '.ok'),
+        key(0, () => typeDigit(0), '.zero-key'),
       ),
     ),
   );
@@ -514,9 +528,9 @@ function updatePreview() {
   const p = st.players[st.turn];
   const dout = !!match.double_out;
   const panel = document.querySelectorAll('.s-player')[st.turn];
-  if (!panel) return;
+  const coEl = document.querySelectorAll('.sb-side .checkout')[st.turn];
+  if (!panel || !coEl) return;
   const restEl = panel.querySelector('.rest');
-  const coEl = panel.querySelector('.checkout');
   const wasEl = panel.querySelector('.rest-was');
   let score = null;
   let left = 3;
@@ -712,7 +726,7 @@ async function setStarter(side) {
 
 function updateDisplay(display = document.querySelector('.s-display')) {
   if (!display) return;
-  display.querySelector('.val').textContent = input || '0';
+  display.querySelector('.val').textContent = input;
   display.classList.toggle('invalid', input !== '' && !Darts.isValidVisitScore(Number(input)));
   updatePreview();
 }
@@ -903,13 +917,13 @@ function renderFinished() {
   const st = match.state;
   const rows = [
     ['Legs', (p) => p.legsWon],
-    ['Ø 3-Dart', (p) => fmtAvg(p.average)],
-    ['Ø First 9', (p) => fmtAvg(p.first9Average)],
+    ['Ø 3-Dart', (p) => avgDot(p.average)],
+    ['Ø First 9', (p) => avgDot(p.first9Average)],
     ['180', (p) => p.count180],
     ['140+', (p) => p.count140],
     ['100+', (p) => p.count100],
     ['Höchstes Finish', (p) => p.highestFinish || '–'],
-    ['Checkout', (p) => `${p.checkouts}/${p.checkoutAttempts} (${fmtAvg(p.checkoutRate)} %)`],
+    ['Checkout', (p) => `${p.checkouts}/${p.checkoutAttempts} (${avgDot(p.checkoutRate)} %)`],
     ['Bestes Leg', (p) => (p.bestLeg ? `${p.bestLeg} Darts` : '–')],
   ];
   root.replaceChildren(
