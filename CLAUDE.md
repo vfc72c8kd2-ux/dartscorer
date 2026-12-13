@@ -209,7 +209,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   auch nach Neuaufbau erkannt (Listener am `window` je `pointerId`), sonst würde ein Tipp zum Checkout.
 - **Querformat muss ohne Abschneiden passen** (geprüft 800×480 bis 1280×800): Rest-Größe hängt auch von der Bildschirmhöhe ab, Tasten teilen sich den übrigen Platz (`@media (orientation: landscape)` am Ende von `scorer.css`). Pfeil-Kästchen heißen `.dslot.cur`, nicht `.next` (`.next` ist die „Nächstes Spiel“-Anzeige).
 - **Rest-Vorschau** (Wunsch, `updatePreview` in `scorer.js`): getippte bzw. einzeln eingegebene, noch nicht bestätigte
-  Aufnahme → Spielerfeld zeigt neuen Rest (gepunktet unterstrichen, „vorher …“ in derselben Zeile rechts neben dem Rest, `.rest-line` – vorher brach die Ø-Zeile hochkant um und der Rest sprang beim Tippen nach oben, Training 09.12.2026), Checkout-Weg mit den übrigen Pfeilen
+  Aufnahme → Spielerfeld zeigt neuen Rest (**ohne** gepunktete Linie und ohne „vorher …“, Nutzerwunsch 13.12.2026), Checkout-Weg mit den übrigen Pfeilen
   (`checkoutSuggestion(rest, doubleOut, übrigePfeile)`), „Bust“ in Rot.
 - Doppel: Partner werfen abwechselnd, im nächsten Leg beginnt der andere.
 - **Ausbullen** (Einstellung „Ausbullen ab 30/45/60/75/90 Darts“, je Spieler und Leg; auch freie Spiele): Haben beide die Grenze

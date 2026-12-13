@@ -462,8 +462,7 @@ function renderMatch() {
     },
       h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
       h('div.rest-box',
-        h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining),
-        h('span.rest-was')),
+        h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining)),
     );
   };
   const cell = (label, value) => h('div', h('span', label), h('b', value));
@@ -531,7 +530,6 @@ function updatePreview() {
   const coEl = document.querySelectorAll('.sb-side .checkout')[st.turn];
   if (!panel || !coEl) return;
   const restEl = panel.querySelector('.rest');
-  const wasEl = panel.querySelector('.rest-was');
   let score = null;
   let left = 3;
   let bust = false;
@@ -549,12 +547,10 @@ function updatePreview() {
     panel.classList.remove('previewing');
     restEl.textContent = p.remaining;
     restEl.className = `rest ${restClass(p.remaining, dout)}`;
-    if (wasEl) wasEl.textContent = '';
     coEl.textContent = p.suggestion ? p.suggestion.join('  ') : '';
     return;
   }
   panel.classList.add('previewing');
-  if (wasEl) wasEl.textContent = `vorher ${p.remaining}`;
   if (bust) {
     restEl.textContent = 'Bust';
     restEl.className = 'rest bust';

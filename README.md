@@ -211,7 +211,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 6. In der Verwaltung unter **Boards → Spielaufruf** können Spiele gezielt auf Boards gelegt (oder umgehängt) werden.
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
 7. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
-   nach dieser Eingabe, klein „vorher …“, und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
+   nach dieser Eingabe und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
    Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK.
    Unter dem Rest stehen je Spieler **100+** (100–139), **140+** (140–179), **180**, **Ø** (ganzes Spiel), **Leg-Ø** (nur das
    laufende Leg) und die Darts im Leg. Den Leg-Ø gibt es nur
