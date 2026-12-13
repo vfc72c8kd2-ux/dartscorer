@@ -9,8 +9,9 @@ const dialog = document.getElementById('dialog');
 let current = null; // () => Promise<Node> – aktuelle Ansicht für die Live-Aktualisierung
 
 const pub = (url) => fetch(url).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Fehler'); return r.json(); });
-const fmt1 = (n) => (n || 0).toFixed(1).replace('.', ',');
-const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
+// Averages mit Punkt (Nutzerwunsch 13.12.2026: „Average überall mit Punkt“)
+const fmt1 = (n) => (n || 0).toFixed(1);
+const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1) : '–');
 const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Bestleistungen' };
 
 window.addEventListener('hashchange', route);
@@ -163,14 +164,14 @@ function bracketTab(c, stage) {
 
 // ---------------- Statistik (Rangliste) ----------------
 const STAT_COLS = [
-  { key: 'average', label: 'Ø', fmt: (v) => v.toFixed(1).replace('.', ','), desc: true },
+  { key: 'average', label: 'Ø', fmt: (v) => v.toFixed(1), desc: true },
   { key: 'games', label: 'Spiele', desc: true },
   { key: 'won', label: 'Gew.', desc: true },
   { key: 'count180', label: '180', desc: true },
   { key: 'count171', label: '171+', desc: true },
   { key: 'highFinish', label: 'High-Finish', fmt: (v) => v || '–', desc: true },
   { key: 'bestLeg', label: 'Bestes Leg', fmt: (v) => v || '–', desc: false },
-  { key: 'first9', label: 'First 9', fmt: (v) => v.toFixed(1).replace('.', ','), desc: true },
+  { key: 'first9', label: 'First 9', fmt: (v) => v.toFixed(1), desc: true },
   { key: 'checkoutRate', label: 'Checkout', fmt: (v, r) => (r.attempts ? `${v.toFixed(1).replace('.', ',')} %` : '–'), desc: true },
 ];
 let statSort = { key: 'average', desc: true };

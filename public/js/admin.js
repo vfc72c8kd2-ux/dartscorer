@@ -936,7 +936,7 @@ function resultDialog(g, after) {
   ));
 }
 
-const avgOf = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1).replace('.', ',') : '–');
+const avgOf = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1) : '–'); // Average mit Punkt
 
 function bracket(fixtures, rounds, ctx) {
   const cols = [];

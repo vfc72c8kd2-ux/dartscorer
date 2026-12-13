@@ -190,8 +190,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   groß (aktiver Spieler: grüner Rahmen ums Restfeld), Legs „1 : 0“ in der Mitte; je Spieler Kästchen 100+, 140+ (= 140–179, `count140 + count171`),
   180, Ø, Leg-Ø, Darts + Checkout-Weg (`.sb-*`); unten links Schnelltasten, rechts Aufnahmezeile (Zahl mittig über der 2, daneben „Rest“)
   und Ziffern `1 2 3 Undo / 4 5 6 ⌫ / 7 8 9 OK / 0` (OK über zwei Reihen, 0 über drei Spalten). **Keine letzten Aufnahmen.**
-  **Schrift Rajdhani im ganzen Scorer** (nur 700, `body.scorer` setzt `--font-*`; Nutzerwahl aus 4 Schriften). **Averages am Tablet mit Punkt**,
-  eine Nachkommastelle (`avgDot`; Nutzer: „nicht mit , sondern mit .“) – Live, TV und Statistik bleiben vorerst mit Komma.
+  **Schrift Rajdhani im ganzen Scorer** (nur 700, `body.scorer` setzt `--font-*`; Nutzerwahl aus 4 Schriften). **Averages überall mit Punkt**
+  (Nutzer 13.12.2026; `avgDot` im Scorer, `fmt1`/`avg1` in turnier.js, `avgOf`/`fmtAvg` in der Verwaltung; Checkout-Quote in % bleibt mit Komma).
   Querformat ≤ 700 px Höhe: Schnelltasten über beide Reihen, ohne „Aufnahme“-Beschriftung. Ältere Einträge unten zu Spielerfeldern/Tasten sind überholt, wo sie widersprechen.
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
   abbrechen); Spielerfelder nur Rest, Ø, **Leg-Ø** (Nutzerwunsch 09.12.2026, `legAverage` in `shared/game.js`), Darts, Checkout-Weg; **keine letzten Aufnahmen** (Nutzerwunsch 09.12.2026 „wirkt überladen“; wartende Eingaben zeigt oben `#sync`); Ø/Leg-Ø/Darts
@@ -281,7 +281,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   nur bei `!dialog.open` werten, sonst zählt das Schließen des vorherigen Dialogs als Antwort. `flag`/`PUT …/bullfinish` bleibt für alte Eingaben).
 - **Aufnahme-Bereiche überschneidungsfrei** (jede Aufnahme zählt einmal): 180 · 171+ = 171–179 · 140+ = 140–170 ·
   100+ = 100–139 (`shared/game.js` und `playerStats`).
-- Averages überall mit einer Nachkommastelle (Komma); Spieldetails zeigen jedes Leg mit allen Aufnahmen und **Average je Leg** beider Spieler (Nutzerwunsch 09.12.2026, `legAvg` in `openGame`, turnier.js; Bust 0 Punkte).
+- Averages überall mit einer Nachkommastelle und **Punkt** (72.0, Nutzerwunsch 13.12.2026); Spieldetails zeigen jedes Leg mit allen Aufnahmen und **Average je Leg** beider Spieler (Nutzerwunsch 09.12.2026, `legAvg` in `openGame`, turnier.js; Bust 0 Punkte).
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.
   Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „Live“ öffnet `/live` in neuem Tab.

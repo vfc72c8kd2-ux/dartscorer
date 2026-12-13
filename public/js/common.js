@@ -130,7 +130,8 @@ function fixtureTitle(g) {
   return `${g.team1_name} – ${g.team2_name}  ${g.fx_score1}:${g.fx_score2} (${g.fx_legs1}:${g.fx_legs2})`;
 }
 
-function fmtAvg(n) { return (n || 0).toFixed(2).replace('.', ','); }
+/** Average mit Punkt (Nutzerwunsch 13.12.2026: überall „72.0“ statt „72,0“). */
+function fmtAvg(n) { return (n || 0).toFixed(2); }
 
 function fmtDate(s) {
   if (!s) return '';
