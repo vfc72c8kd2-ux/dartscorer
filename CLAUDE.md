@@ -189,7 +189,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Spielansicht wie der 3K-Scorer** (Nutzerwahl 13.12.2026, Entwurf B; nur der Aufbau, eigene Farben, kein 3K-Aussehen): oben Namen + Rest
   groß (aktiver Spieler: grüner Rahmen ums Restfeld), Legs „1 : 0“ in der Mitte; je Spieler Kästchen 100+, 140+ (= 140–179, `count140 + count171`),
   180, Ø, Leg-Ø, Darts + Checkout-Weg (`.sb-*`); unten links Schnelltasten, rechts Aufnahmezeile (Zahl mittig über der 2, daneben „Rest“)
-  und Ziffern `1 2 3 Undo / 4 5 6 ⌫ / 7 8 9 OK / 0` (OK über zwei Reihen, 0 über drei Spalten). **Keine letzten Aufnahmen.**
+  und Ziffern `1 2 3 Undo / 4 5 6 ⌫ / 7 8 9 OK / 0` (OK über zwei Reihen, 0 über drei Spalten). **OK dunkel mit grünem Rand und grüner Schrift** (Nutzerwahl 13.12.2026, volle grüne Fläche war zu hell; gilt auch für „Pfeil für Pfeil“). **Keine letzten Aufnahmen.**
   **Schrift Rajdhani im ganzen Scorer** (nur 700, `body.scorer` setzt `--font-*`; Nutzerwahl aus 4 Schriften). **Averages überall mit Punkt**
   (Nutzer 13.12.2026; `avgDot` im Scorer, `fmt1`/`avg1` in turnier.js, `avgOf`/`fmtAvg` in der Verwaltung; Checkout-Quote in % bleibt mit Komma).
   Querformat ≤ 700 px Höhe: Schnelltasten über beide Reihen, ohne „Aufnahme“-Beschriftung. Ältere Einträge unten zu Spielerfeldern/Tasten sind überholt, wo sie widersprechen.

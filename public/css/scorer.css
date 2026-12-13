@@ -317,3 +317,9 @@ body.scorer { --font-display: "Rajdhani", ui-sans-serif, system-ui, sans-serif; 
   .s-player .rest { font-size: clamp(2.4rem, min(12dvh, 58cqi), 4rem); }
   .key.co-key small { display: none; }
 }
+
+/* OK-Taste ruhiger (Nutzerwahl 13.12.2026, Variante 2 von 2): dunkel wie die anderen Tasten, nur grüner Rand und grüne
+   Schrift – die volle grüne Fläche war die hellste Stelle am Bildschirm */
+.key.ok { background: var(--color-paper-2); color: var(--color-go); box-shadow: inset 0 0 0 2px var(--color-go); }
+.key.ok:hover { background: var(--color-paper-3); }
+.key.ok:active { background: color-mix(in oklab, var(--color-go) 18%, var(--color-paper-2)); box-shadow: inset 0 0 0 2px var(--color-go); }
