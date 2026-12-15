@@ -148,13 +148,18 @@ test('Fernseher: Link für Ligaspiele speichern (nur Admin), öffentlich lesbar'
   const anon = client(base);
   const admin = client(base);
   assert.strictEqual((await anon('GET', '/tv')).status, 200, 'Fernseher-Startseite ohne Login');
-  assert.deepStrictEqual((await anon('GET', '/api/public/tv')).data, { extern_url: '', extern_label: 'Ligaspiel (3K Live)', public_url: '' });
+  assert.deepStrictEqual((await anon('GET', '/api/public/tv')).data, { extern_on: false, extern_url: '', extern_label: 'Ligaspiel (3K Live)', public_url: '' }, 'Ligaspiel-Live standardmäßig aus');
   await admin('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
   assert.strictEqual((await anon('PUT', '/api/settings/tv', { extern_url: 'https://x.de' })).status, 401);
   assert.strictEqual((await admin('PUT', '/api/settings/tv', { extern_url: 'javascript:alert(1)' })).status, 400, 'nur http(s)-Links');
   const r = await admin('PUT', '/api/settings/tv', { extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga' });
   assert.strictEqual(r.status, 200);
-  assert.deepStrictEqual((await anon('GET', '/api/public/tv')).data, { extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga', public_url: '' });
+  assert.deepStrictEqual((await anon('GET', '/api/public/tv')).data, { extern_on: false, extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga', public_url: '' }, 'ohne Häkchen bleibt es aus');
+  assert.strictEqual((await admin('PUT', '/api/settings/tv', { extern_on: true, extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga' })).data.extern_on, true);
+  // Häkchen „Ligaspiel-Live anbieten“ aus: Link bleibt gespeichert, der Fernseher zeigt direkt das Turnier-Live
+  assert.strictEqual((await admin('PUT', '/api/settings/tv', { extern_on: false, extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga' })).status, 200);
+  assert.deepStrictEqual((await anon('GET', '/api/public/tv')).data, { extern_on: false, extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga', public_url: '' });
+  assert.strictEqual((await admin('PUT', '/api/settings/tv', { extern_on: true, extern_url: 'https://live.3k-darts.com/mandant/123', extern_label: 'Liga' })).data.extern_on, true);
   // Internetadresse für die QR-Codes: nur Admin darf sie setzen, lesen darf jeder (Tablet)
   assert.strictEqual((await anon('PUT', '/api/settings/public', { public_url: 'https://x.de' })).status, 401);
   assert.strictEqual((await admin('PUT', '/api/settings/public', { public_url: 'dart.verein.de' })).status, 200);

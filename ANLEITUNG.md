@@ -190,7 +190,7 @@ Danach neu starten:
 sudo reboot
 ```
 
-Nach dem Neustart zeigt der Fernseher von selbst **„Was soll der Fernseher zeigen?“** im Vollbild.
+Nach dem Neustart zeigt der Fernseher von selbst die **Turnier-Live-Ansicht** im Vollbild (mit Häkchen „Ligaspiel-Live am Fernseher anbieten“ in der Verwaltung zuerst die Auswahl **„Was soll der Fernseher zeigen?“**).
 Die Tastatur kann jetzt abgezogen werden.
 
 Das Skript sorgt außerdem dafür, dass sich der Bildschirm nicht abschaltet und der Pi sich automatisch anmeldet.
@@ -247,6 +247,9 @@ Gilt für **Android-Tablets mit Chrome**.
   (Standard 225 % = zwei Boards füllen den Fernseher).
 - **Auswahl** unten links → zurück zur Auswahl.
 - Den Mauszeiger einfach liegen lassen – er verschwindet nach ein paar Sekunden.
+- Die Auswahl mit dem Ligaspiel gibt es nur, wenn in der Verwaltung unter **Boards → Fernseher** das Häkchen
+  **„Ligaspiel-Live am Fernseher anbieten“** gesetzt ist (standardmäßig aus). Ohne Häkchen zeigt der Fernseher sofort die
+  Turnier-Live-Ansicht, ganz ohne Auswahl.
 
 ---
 

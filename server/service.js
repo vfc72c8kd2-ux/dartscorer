@@ -1620,10 +1620,18 @@ function createService(db, emitter) {
   // =====================================================================
   // Einstellungen (Fernseher)
   // =====================================================================
-  /** Fernseher: Link für Ligaspiele bei 3K Live (oder einer anderen externen Live-Seite). */
+  /**
+   * Fernseher: Link für Ligaspiele bei 3K Live (oder einer anderen externen Live-Seite).
+   * extern_on: Auswahl am Fernseher anbieten (Nutzerwunsch 15.12.2026); aus = /tv zeigt sofort die Turnier-Live-Ansicht.
+   * Ohne gespeicherten Wert gilt „aus“ (Nutzerwunsch: standardmäßig erst einmal aus).
+   */
   function tvSettings() {
-    const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
-    return { extern_url: get('tv_extern_url'), extern_label: get('tv_extern_label') || 'Ligaspiel (3K Live)', public_url: get('public_url') };
+    const row = (k) => q('SELECT value FROM settings WHERE key=?').get(k);
+    const get = (k) => (row(k) || {}).value || '';
+    return {
+      extern_on: (row('tv_extern_on') || {}).value === '1',
+      extern_url: get('tv_extern_url'), extern_label: get('tv_extern_label') || 'Ligaspiel (3K Live)', public_url: get('public_url'),
+    };
   }
 
   /**
@@ -1646,6 +1654,7 @@ function createService(db, emitter) {
     const put = q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value');
     put.run('tv_extern_url', url);
     put.run('tv_extern_label', label);
+    if (data.extern_on !== undefined) put.run('tv_extern_on', data.extern_on ? '1' : '0');
     events.emit('tv');
     return tvSettings();
   }

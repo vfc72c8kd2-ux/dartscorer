@@ -255,9 +255,17 @@ async function deleteTeam(t) {
 function tvCard(tv) {
   const url = h('input', { type: 'url', placeholder: 'https://live.3k-darts.com/…', value: tv.extern_url || '' });
   const label = h('input', { type: 'text', maxlength: 40, placeholder: 'Ligaspiel (3K Live)', value: tv.extern_url ? tv.extern_label : '' });
+  // Häkchen aus (Nutzerwunsch 15.12.2026): keine Auswahl am Fernseher, /tv zeigt sofort die Turnier-Live-Ansicht
+  const on = h('input', { type: 'checkbox', checked: !!tv.extern_on });
+  const fields = h('div.grid', { style: 'grid-template-columns:2fr 1fr;gap:.6rem;align-items:end' },
+    h('label', 'Link für Ligaspiele', url),
+    h('label', 'Name auf dem Knopf', label));
+  const sync = () => { url.disabled = label.disabled = !on.checked; fields.style.opacity = on.checked ? '' : '.5'; };
+  on.addEventListener('change', sync);
+  sync();
   const save = async () => {
     try {
-      await api('PUT', '/api/settings/tv', { extern_url: url.value, extern_label: label.value });
+      await api('PUT', '/api/settings/tv', { extern_on: on.checked, extern_url: url.value, extern_label: label.value });
       toast('Gespeichert – der Fernseher übernimmt den Link sofort', true);
     } catch (e) { toast(e.message); }
   };
@@ -266,9 +274,8 @@ function tvCard(tv) {
     h('p.muted', 'Am Fernseher ', h('strong', '/tv'), ' öffnen: Dort wählt man mit der Maus zwischen unserer Turnier-Live-Ansicht und den ',
       'Ligaspielen. Für Ligaspiele hier den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
       '(auf live.3k-darts.com euren Verein oder eure Liga öffnen und die Adresse aus der Adresszeile kopieren).'),
-    h('div.grid', { style: 'grid-template-columns:2fr 1fr;gap:.6rem;align-items:end' },
-      h('label', 'Link für Ligaspiele', url),
-      h('label', 'Name auf dem Knopf', label)),
+    h('label.check', { style: 'margin:.2rem 0 .8rem' }, on, ' Ligaspiel-Live am Fernseher anbieten (z. B. 3K). Ohne Häkchen zeigt der Fernseher sofort die Turnier-Live-Ansicht.'),
+    fields,
     h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
 }
 

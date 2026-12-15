@@ -28,6 +28,8 @@ function choose(view) {
 }
 
 function route() {
+  // Ligaspiel-Live in der Verwaltung abgeschaltet: keine Auswahl, sofort Turnier-Live (ohne Knopf „Auswahl“)
+  if (!settings.extern_on) return show('/live?tv', { back: false });
   const view = location.hash.slice(1);
   if (view === 'turnier') return show('/live?tv');
   if (view === 'liga' && settings.extern_url) return show(settings.extern_url, { zoomable: true });
@@ -49,6 +51,7 @@ function applyZoom(frame, label) {
 }
 
 function menu() {
+  shown = '';
   const ext = !!settings.extern_url;
   root.replaceChildren(h('div.tv-menu',
     h('h1', 'Dart Live'),
@@ -63,10 +66,15 @@ function menu() {
     h('p.muted.tv-hint', 'Zurück zu dieser Auswahl: Knopf „Auswahl“ unten links.')));
 }
 
-function show(src, { zoomable = false } = {}) {
+let shown = '';
+function show(src, { zoomable = false, back: withBack = true } = {}) {
+  // Gleiche Ansicht nicht neu laden (z. B. wenn in der Verwaltung nur gespeichert wurde)
+  const key = `${src}|${withBack}`;
+  if (shown === key && root.querySelector('iframe')) return;
+  shown = key;
   const frame = h('iframe.tv-frame', { src, allow: 'fullscreen; autoplay', referrerpolicy: 'no-referrer' });
   const back = h('button.tv-back', { title: 'Zurück zur Auswahl', onclick: () => { location.hash = ''; } }, 'Auswahl');
-  if (!zoomable) { root.replaceChildren(frame, back); return; }
+  if (!zoomable) { root.replaceChildren(...(withBack ? [frame, back] : [frame])); return; }
   const label = h('span.tv-zoom-val');
   const step = (d) => {
     zoom = ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, ZOOMS.indexOf(zoom) + d))];
@@ -85,9 +93,9 @@ window.addEventListener('hashchange', route);
 try {
   const es = new EventSource('/api/live/stream');
   es.addEventListener('tv', async () => {
-    const before = settings.extern_url;
+    const before = `${settings.extern_on}|${settings.extern_url}`;
     try { const res = await fetch('/api/public/tv'); if (res.ok) settings = await res.json(); } catch { /* egal */ }
-    if (settings.extern_url !== before || !location.hash) route();
+    if (`${settings.extern_on}|${settings.extern_url}` !== before || !location.hash) route();
   });
 } catch { /* egal */ }
 load();
