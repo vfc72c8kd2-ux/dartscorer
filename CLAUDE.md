@@ -187,6 +187,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **Pfeil für Pfeil** (Double/Triple vorwählen, dann Zahl; 25, Bull, 0; ⌫ letzter Pfeil; OK = Rest der Pfeile 0).
   Automatisch eingetragen nach 3 Pfeilen, bei Checkout (Dart-Anzahl und Bull-Finish ergeben sich) und bei Bust
   (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
+  Hochkant: Double/Triple mindestens 52 px hoch (bis 88), 25/Bull/0/⌫/Undo/OK 48–76 px (Nutzer 15.12.2026: Double/Triple waren nur 20 px hoch; Block am Ende von `scorer.css`). Quer (≥ 761 px breit): links Double/Triple ⅓, Sondertasten ⅔ der Höhe; bei ≤ 520 px Höhe kleinere Pfeil-Kästchen und flacherer Anwurf-Balken.
 - **Vollbild beim ersten Antippen** (Nutzerwunsch, Adresszeile störte ohne installierte App): `enterFullscreen` in scorer.js
   (`pointerdown` im Capture, `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
   abschaltbar im Menü („Vollbild aus-/einschalten“, localStorage `dm_fullscreen`).

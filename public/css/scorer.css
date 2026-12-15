@@ -323,3 +323,25 @@ body.scorer { --font-display: "Rajdhani", ui-sans-serif, system-ui, sans-serif; 
 .key.ok { background: var(--color-paper-2); color: var(--color-go); box-shadow: inset 0 0 0 2px var(--color-go); }
 .key.ok:hover { background: var(--color-paper-3); }
 .key.ok:active { background: color-mix(in oklab, var(--color-go) 18%, var(--color-paper-2)); box-shadow: inset 0 0 0 2px var(--color-go); }
+
+/* Pfeil für Pfeil hochkant: Double/Triple und Sondertasten groß genug zum Tippen (Nutzer 15.12.2026: waren nur 20 px hoch) */
+@media (max-width: 760px), (orientation: portrait) {
+  .s-darts .d-side { grid-template-rows: auto auto auto; }
+  .s-darts .d-mods .key { min-height: clamp(52px, 7dvh, 88px); font-size: clamp(1.3rem, 3.2dvh, 2rem); }
+  .s-darts .d-extra { grid-auto-rows: clamp(48px, 6dvh, 76px); }
+  .s-darts .d-extra .key { min-height: 0; }
+}
+
+/* Pfeil für Pfeil quer: Double/Triple ein Drittel, Sondertasten zwei Drittel der Höhe neben den Zahlen */
+@media (orientation: landscape) and (min-width: 761px) {
+  .s-darts .d-side { grid-template-rows: auto minmax(0, 1fr) minmax(0, 2fr); }
+  .s-darts .d-mods .key { min-height: 0; height: 100%; font-size: clamp(1.1rem, 3.4dvh, 1.8rem); }
+  .s-darts .d-extra { grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .s-darts .d-extra .key { min-height: 0; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .s-darts .d-slots { margin: 0; }
+  .s-darts .dslot { font-size: 1.2rem; }
+  .s-starter { padding-top: 2px; padding-bottom: 2px; }
+  .s-starter-btn { min-height: 38px; }
+}
