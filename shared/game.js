@@ -10,7 +10,8 @@
 'use strict';
 
 /**
- * @param {object} match  { start_score, legs_to_win, double_out, starter, bull_after }
+ * @param {object} match  { start_score, legs_to_win, double_out, starter, bull_after, draw_ok }
+ *   draw_ok: Best of 2 Legs (legs_to_win = 2) – nach 1:1 endet das Spiel unentschieden (Nutzerwunsch 15.12.2026).
  * @param {Array}  visits [{ leg, slot, score, darts, bust, bull }] in Wurfreihenfolge
  *                 bull = 1: Ausbullen – slot hat den Bullwurf und damit das Leg gewonnen
  */
@@ -30,6 +31,10 @@ function computeState(match, visits) {
   let leg = newLeg(1, firstStarter, start);
   legs.push(leg);
   let winner = null;
+  let draw = false;
+  // Unentschieden möglich (Best of 2): Stand legs_to_win − 1 beidseitig beendet das Spiel
+  const drawAt = match.draw_ok ? match.legs_to_win - 1 : null;
+  const isDraw = () => drawAt != null && legsWon[0] === drawAt && legsWon[1] === drawAt;
 
   for (const v of visits) {
     const slot = v.slot;
@@ -41,6 +46,7 @@ function computeState(match, visits) {
       leg.bull = true;
       legsWon[slot]++;
       if (legsWon[slot] >= match.legs_to_win) { winner = slot; break; }
+      if (isDraw()) { draw = true; break; }
       leg = newLeg(leg.number + 1, (firstStarter + leg.number) % 2, start);
       legs.push(leg);
       continue;
@@ -69,6 +75,7 @@ function computeState(match, visits) {
       leg.winner = slot;
       legsWon[slot]++;
       if (legsWon[slot] >= match.legs_to_win) { winner = slot; break; }
+      if (isDraw()) { draw = true; break; }
       leg = newLeg(leg.number + 1, (firstStarter + leg.number) % 2, start);
       legs.push(leg);
     } else {
@@ -78,7 +85,7 @@ function computeState(match, visits) {
 
   // Ausbullen nötig: beide haben im Leg die Grenze erreicht, ohne zu checken
   const bullAfter = Number(match.bull_after) || 0;
-  const bullOff = winner === null && bullAfter > 0 && leg.darts[0] >= bullAfter && leg.darts[1] >= bullAfter;
+  const bullOff = winner === null && !draw && bullAfter > 0 && leg.darts[0] >= bullAfter && leg.darts[1] >= bullAfter;
 
   // Ergebnis von der Turnierleitung eingetragen (z. B. Spieler musste weg): zählt statt der Aufnahmen.
   // Geworfene Aufnahmen bleiben für die Statistik (Average usw.) erhalten.
@@ -86,7 +93,8 @@ function computeState(match, visits) {
   if (manual) {
     legsWon[0] = Number(match.manual_legs1);
     legsWon[1] = Number(match.manual_legs2);
-    winner = legsWon[0] > legsWon[1] ? 0 : 1;
+    draw = !!match.draw_ok && legsWon[0] === legsWon[1];
+    winner = draw ? null : legsWon[0] > legsWon[1] ? 0 : 1;
   }
 
   const players = stats.map((s, i) => ({
@@ -107,21 +115,22 @@ function computeState(match, visits) {
     checkoutAttempts: s.checkoutAttempts,
     checkoutRate: s.checkoutAttempts ? round2((s.checkouts / s.checkoutAttempts) * 100) : 0,
     bestLeg: s.bestLeg,
-    suggestion: winner === null ? Darts.checkoutSuggestion(leg.remaining[i], doubleOut) : null,
+    suggestion: winner === null && !draw ? Darts.checkoutSuggestion(leg.remaining[i], doubleOut) : null,
     // Doppel: welcher Partner (0/1) ist bei dieser Seite als Nächstes dran?
     // Die Partner wechseln sich ab; im nächsten Leg beginnt der jeweils andere.
     thrower: match.kind === 'double' ? (leg.visits.filter((v) => v.slot === i).length + leg.number - 1) % 2 : 0,
   }));
 
   return {
-    finished: winner !== null,
+    finished: winner !== null || draw,
+    draw,
     manual,
     bullOff: bullOff && !manual,
     bullAfter,
     winner,
     currentLeg: leg.number,
     legStarter: leg.starter,
-    turn: winner === null ? leg.turn : null,
+    turn: winner === null && !draw ? leg.turn : null,
     players,
     legs: legs.map((l) => ({ number: l.number, starter: l.starter, winner: l.winner, visits: l.visits })),
     lastVisit: visits.length ? pickVisit(visits[visits.length - 1]) : null,

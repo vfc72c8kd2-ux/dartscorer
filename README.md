@@ -240,6 +240,9 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 
 - **Best of je Phase:** Gruppenphase, K.-o.-Runde und optional „ab Achtelfinale/Viertelfinale/Halbfinale/Finale“
   mit eigenem Best of (gilt auch für die Trostrunde).
+- **Best of 2 Legs (Unentschieden möglich):** für Gruppenphase und Jeder gegen jeden (Einzel und Doppel) sowie für
+  freie Spiele am Tablet. Nach 1:1 ist das Spiel vorbei und zählt als Unentschieden (je 1 Punkt, Sieg 2 Punkte);
+  ein Sieg ist nur 2:0. Nicht im K.-o., in Ligen oder bei Mannschaften. Die Tabelle zeigt dann die Spalte „U“.
 - **Legs je Gruppengröße:** Beim Starten eines Turniers mit Gruppenphase zeigt die Teilnehmerliste die entstehenden
   Gruppengrößen (z. B. „2 × 4er, 1 × 3er“); für jede Größe ist „Best of …“ wählbar – etwa 4er-Gruppen Best of 3,
   3er-Gruppen Best of 5, damit kleine Gruppen nicht zu früh fertig sind.

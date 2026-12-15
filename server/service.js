@@ -14,6 +14,8 @@ function createService(db, emitter) {
   const err = (msg, status) => { const e = new Error(msg); e.status = status; return e; };
   const notFound = (what) => err(`${what} nicht gefunden.`, 404);
   const conflict = (msg) => err(msg, 409);
+  // Einstellung „Best of 2 Legs“ (Unentschieden möglich) in competitions.legs_to_win und group_legs
+  const BO2 = 0;
   const intIn = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
   const bool = (v) => !(v === false || v === 0 || v === '0' || v === 'false' || v == null || v === '');
   const startScore = (v) => ([301, 501, 701].includes(Number(v)) ? Number(v) : 501);
@@ -370,7 +372,11 @@ function createService(db, emitter) {
     const mode = ['single', 'double', 'team'].includes(data.mode) ? data.mode : 'single';
     let format = ['ko', 'roundrobin', 'groups_ko'].includes(data.format) ? data.format : 'ko';
     if (kind === 'league') format = 'roundrobin';
-    const legs = intIn(data.legs_to_win, 1, 21, 3);
+    // 0 = Best of 2 Legs (Unentschieden möglich) – nur Turniere mit Einzel/Doppel in Gruppenphase bzw. Jeder gegen jeden
+    let legs = intIn(data.legs_to_win, BO2, 21, 3);
+    if (legs === BO2 && (kind === 'league' || mode === 'team' || format === 'ko')) {
+      throw userError('Best of 2 Legs (mit Unentschieden) gibt es nur für Gruppenphase und Jeder gegen jeden im Turnier, nicht im K.-o., in Ligen oder bei Mannschaften.');
+    }
     const schema = String(data.game_schema || 'EEEEDDEEEE').toUpperCase().replace(/[^ED]/g, '');
     if (mode === 'team' && (schema.length < 1 || schema.length > 30)) throw userError('Spielplan der Begegnung: 1–30 Spiele aus E (Einzel) und D (Doppel).');
     const vals = {
@@ -381,7 +387,7 @@ function createService(db, emitter) {
       consolation: format !== 'roundrobin' && bool(data.consolation) ? 1 : 0,
       start_score: startScore(data.start_score),
       legs_to_win: legs,
-      ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs),
+      ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs || 2),
       ko_late_from: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_from, 0, 5, null),
       ko_late_legs: data.ko_late_from === '' || data.ko_late_from == null ? null : intIn(data.ko_late_legs, 1, 21, null),
       bull_after: bullAfter(data.bull_after),
@@ -454,8 +460,10 @@ function createService(db, emitter) {
       const clean = {};
       for (const [size, legs] of Object.entries(groupLegs)) {
         const sz = parseInt(size, 10);
-        if (sz >= 2 && sz <= 64) clean[sz] = intIn(legs, 1, 21, null);
+        if (sz >= 2 && sz <= 64) clean[sz] = intIn(legs, BO2, 21, null);
       }
+      const cc = getComp(id);
+      if (Object.values(clean).includes(BO2) && (cc.kind === 'league' || cc.mode === 'team')) throw userError('Best of 2 Legs gibt es nicht für Ligen und Mannschaften.');
       q('UPDATE competitions SET group_legs=? WHERE id=? AND status=?').run(JSON.stringify(clean), id, 'draft');
     }
     const c = getComp(id);
@@ -589,10 +597,13 @@ function createService(db, emitter) {
       // Legs je Gruppengröße (z. B. 3er-Gruppe Best of 5, 4er-Gruppe Best of 3)
       const size = q('SELECT COUNT(*) AS n FROM entrants WHERE competition_id=? AND group_no=?').get(c.id, f.group_no).n;
       const byGroup = parseGroupLegs(c.group_legs);
-      if (byGroup[size]) legs = byGroup[size];
+      if (byGroup[size] != null) legs = byGroup[size];
     }
-    const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, bull_after)
-                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`);
+    // Best of 2 Legs: zwei Legs zum Sieg, 1:1 = unentschieden (nie im K.-o.)
+    const drawOk = legs === BO2 && f.stage !== 'ko' && f.stage !== 'consolation' ? 1 : 0;
+    if (legs === BO2) legs = 2;
+    const ins = q(`INSERT INTO games (fixture_id, game_no, kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, bull_after, draw_ok)
+                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,${drawOk})`);
     if (c.mode === 'team') {
       [...c.game_schema].forEach((t, i) => ins.run(f.id, i + 1, t === 'D' ? 'double' : 'single', null, null, null, null, 'waiting', c.start_score, legs, c.double_out, c.bull_after));
     } else {
@@ -871,7 +882,8 @@ function createService(db, emitter) {
       score1 = g.legs1;
       score2 = g.legs2;
       status = g.status === 'waiting' ? 'pending' : g.status;
-      if (g.status === 'finished') winner = g.winner_side === 0 ? f.entrant1_id : f.entrant2_id;
+      // Best of 2 mit 1:1: kein Sieger → Unentschieden (Tabelle: 1 Punkt je Seite)
+      if (g.status === 'finished' && g.winner_side != null) winner = g.winner_side === 0 ? f.entrant1_id : f.entrant2_id;
     }
     const wasFinished = f.status === 'finished';
     const isFinished = status === 'finished';
@@ -1045,9 +1057,11 @@ function createService(db, emitter) {
     if (all.length !== 2 * n || all.some((x) => !x) || new Set(all).size !== all.length) throw userError(`Bitte ${2 * n} verschiedene Spieler wählen.`);
     all.forEach(getPlayer);
     const boardId = data.board_id ? Number(data.board_id) : null;
-    const id = Number(q(`INSERT INTO games (kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, board_id, bull_after)
-                         VALUES (?,?,?,?,?,'pending',?,?,?,?,?)`).run(kind, a[0], a[1] ?? null, b[0], b[1] ?? null,
-      startScore(data.start_score), intIn(data.legs_to_win, 1, 21, 3), data.double_out === undefined || bool(data.double_out) ? 1 : 0, boardId, bullAfter(data.bull_after)).lastInsertRowid);
+    // legs_to_win 0 = Best of 2 Legs (1:1 unentschieden)
+    const ltw = intIn(data.legs_to_win, BO2, 21, 3);
+    const id = Number(q(`INSERT INTO games (kind, a1, a2, b1, b2, status, start_score, legs_to_win, double_out, board_id, bull_after, draw_ok)
+                         VALUES (?,?,?,?,?,'pending',?,?,?,?,?,?)`).run(kind, a[0], a[1] ?? null, b[0], b[1] ?? null,
+      startScore(data.start_score), ltw === BO2 ? 2 : ltw, data.double_out === undefined || bool(data.double_out) ? 1 : 0, boardId, bullAfter(data.bull_after), ltw === BO2 ? 1 : 0).lastInsertRowid);
     emitGame(id);
     return getGame(id);
   }
@@ -1672,8 +1686,11 @@ function createService(db, emitter) {
     const l2 = Number(legs2);
     const need = g.legs_to_win;
     if (![l1, l2].every((n) => Number.isInteger(n) && n >= 0)) throw userError('Bitte die Legs als ganze Zahlen eintragen.');
-    if (!((l1 === need && l2 < need) || (l2 === need && l1 < need))) {
-      throw userError(`Ungültiges Ergebnis: Eine Seite braucht genau ${need} Leg${need > 1 ? 's' : ''} (Best of ${2 * need - 1}).`);
+    const draw = g.draw_ok && l1 === need - 1 && l2 === need - 1;
+    const ok = g.draw_ok ? draw || (l1 === need && l2 === 0) || (l2 === need && l1 === 0) : (l1 === need && l2 < need) || (l2 === need && l1 < need);
+    if (!ok) {
+      throw userError(g.draw_ok ? `Ungültiges Ergebnis: Best of 2 endet ${need}:0, 0:${need} oder ${need - 1}:${need - 1}.`
+        : `Ungültiges Ergebnis: Eine Seite braucht genau ${need} Leg${need > 1 ? 's' : ''} (Best of ${2 * need - 1}).`);
     }
     const result = tx(db, () => {
       q('UPDATE games SET manual_legs1=?, manual_legs2=? WHERE id=?').run(l1, l2, id);

@@ -81,6 +81,10 @@ wie hier gearbeitet wird.
   Freilos-Berechtigten auf Freilos-Plätze (möglichst mit gleichem Gruppenplatz) und verteilt dann je (Gruppenplatz, Freilos ja/nein)
   so um, dass Duelle derselben Gruppe möglichst spät kommen (Kosten 50^(8 − Runde), Runde = höchstes Bit von Platz-XOR).
   Der Plan beim Start (`G:g:r` nach `seedOrder`) ist schon über Kreuz; Sicherheitsnetz gegen Gruppen-Duelle in Runde 1 bleibt.
+- **Best of 2 Legs** (Nutzerwunsch 15.12.2026, Unentschieden möglich): nur Gruppenphase / Jeder gegen jeden mit Einzel/Doppel
+  und freie Spiele; nicht K.-o., Liga, Mannschaft. In `competitions.legs_to_win` und `group_legs` steht dafür **0** (`BO2`),
+  die Spiele bekommen `legs_to_win = 2` + `games.draw_ok = 1`; `computeState` beendet bei 1:1 mit `draw` (kein Sieger,
+  Begegnung ohne `winner_entrant_id`, Tabelle 1 Punkt je Seite). Von Hand nur 2:0, 0:2, 1:1. Tabelle zeigt „U“, wenn es Unentschieden gibt.
 - Best of: Gruppenphase, K.-o., optional „mehr Legs ab Achtelfinale/Viertelfinale/Halbfinale/Finale“;
   zusätzlich **Best of je Gruppengröße** (z. B. 4er Bo3, 3er Bo5), gewählt beim Start.
 - **Gruppen gleichmäßig abarbeiten:** Freies Board bekommt die Gruppe mit der meisten offenen Spielzeit

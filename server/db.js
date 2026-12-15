@@ -212,6 +212,8 @@ function openDb(file) {
   if (!gameCols.includes('walkover')) db.exec('ALTER TABLE games ADD COLUMN walkover INTEGER NOT NULL DEFAULT 0');
   // Am Tablet auf „Spiel starten“ gedrückt: Spiel gilt schon vor dem ersten Wurf als laufend (Live/Fernseher)
   if (!gameCols.includes('opened')) db.exec('ALTER TABLE games ADD COLUMN opened INTEGER NOT NULL DEFAULT 0');
+  // Best of 2 Legs: 1:1 = unentschieden (Gruppenphase, Jeder gegen jeden, freie Spiele)
+  if (!gameCols.includes('draw_ok')) db.exec('ALTER TABLE games ADD COLUMN draw_ok INTEGER NOT NULL DEFAULT 0');
   // Boards, auf denen ein Wettbewerb gespielt wird (JSON-Liste von Board-IDs; leer = alle Boards)
   if (!compCols.includes('boards')) db.exec('ALTER TABLE competitions ADD COLUMN boards TEXT');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);

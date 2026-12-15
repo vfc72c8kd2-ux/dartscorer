@@ -1409,3 +1409,65 @@ test('Leg-Average: Punkte im laufenden Leg je 3 Darts, im neuen Leg wieder von v
   assert.strictEqual(st.players[0].legAverage, 0);
   assert.strictEqual(st.players[0].average, 150.5);
 });
+
+test('Best of 2 Legs: 1:1 ist unentschieden', () => {
+  const m = { start_score: 101, legs_to_win: 2, double_out: 1, draw_ok: 1 };
+  // Leg 1 an Seite 0, Leg 2 an Seite 1 → Spiel vorbei, kein Sieger
+  let st = play(m, [{ score: 101, darts: 3 }, { score: 101, darts: 3 }]);
+  assert.strictEqual(st.finished, true);
+  assert.strictEqual(st.draw, true);
+  assert.strictEqual(st.winner, null);
+  assert.strictEqual(st.turn, null);
+  // 2:0 → normaler Sieg
+  st = play(m, [{ score: 101, darts: 3 }, { score: 0 }, { score: 101, darts: 3 }]);
+  assert.strictEqual(st.finished, true);
+  assert.strictEqual(st.draw, false);
+  assert.strictEqual(st.winner, 0);
+  // ohne draw_ok geht es nach 1:1 weiter (Best of 3)
+  st = play({ ...m, draw_ok: 0 }, [{ score: 101, darts: 3 }, { score: 101, darts: 3 }]);
+  assert.strictEqual(st.finished, false);
+});
+
+test('Best of 2 Legs: Jeder gegen jeden mit Unentschieden, nicht im K.-o./Liga/Mannschaft', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C'].map(player);
+  assert.throws(() => svc.saveCompetition({ name: 'K', kind: 'tournament', format: 'ko', legs_to_win: 0 }), /Best of 2/);
+  assert.throws(() => svc.saveCompetition({ name: 'L', kind: 'league', legs_to_win: 0 }), /Best of 2/);
+  assert.throws(() => svc.saveCompetition({ name: 'M', kind: 'tournament', mode: 'team', format: 'roundrobin', legs_to_win: 0 }), /Best of 2/);
+  const c = svc.saveCompetition({ name: 'RR', kind: 'tournament', format: 'roundrobin', start_score: 301, legs_to_win: 0 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const games = comp.fixtures.map((f) => f.games[0]);
+  assert.ok(games.every((g) => g.draw_ok === 1 && g.legs_to_win === 2));
+  // Spiel 1: 1:1 am Tablet
+  const gid = games[0].id;
+  const legWin = (side) => {
+    const before = svc.getGame(gid).state.players[side].legsWon;
+    let m = svc.getGame(gid);
+    while (m.state.players[side].legsWon === before) {
+      const rem = m.state.players[m.state.turn].remaining;
+      m = svc.addVisit(gid, { score: m.state.turn === side ? (rem > 170 ? Math.min(180, rem - 40) : rem) : 0 });
+    }
+    return m;
+  };
+  legWin(0);
+  const g = legWin(1);
+  assert.strictEqual(g.status, 'finished');
+  assert.strictEqual(g.winner_side, null);
+  assert.throws(() => svc.addVisit(gid, { score: 60 }), /beendet/);
+  // Spiel 2 von Hand 1:1, Spiel 3 von Hand 2:0
+  assert.throws(() => svc.setResult(games[1].id, { legs1: 2, legs2: 1 }), /Best of 2/);
+  svc.setResult(games[1].id, { legs1: 1, legs2: 1 });
+  svc.setResult(games[2].id, { legs1: 2, legs2: 0 });
+  comp = svc.getCompetition(c.id);
+  assert.strictEqual(comp.status, 'finished');
+  const fx = comp.fixtures;
+  assert.ok(fx.slice(0, 2).every((f) => f.status === 'finished' && f.winner_entrant_id == null));
+  const rows = comp.standings;
+  assert.strictEqual(rows.reduce((a, r) => a + r.points, 0), 6, 'je Spiel 2 Punkte verteilt');
+  assert.ok(rows.some((r) => r.drawn === 2), 'wer zweimal 1:1 spielt, hat 2 Unentschieden');
+  // Freies Spiel Best of 2
+  const f = svc.createFriendly({ a: [player('X')], b: [player('Y')], legs_to_win: 0 });
+  assert.strictEqual(f.draw_ok, 1);
+  assert.strictEqual(f.legs_to_win, 2);
+});

@@ -260,6 +260,8 @@ Gilt für **Android-Tablets mit Chrome**.
 
 2. **Teilnehmer** auswählen → **Auslosen & Spielplan erstellen**.
     Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
+    **Best of 2** heißt: Nach 1:1 ist das Spiel unentschieden (je 1 Punkt). Das gibt es nur in der Gruppenphase,
+    bei Jeder gegen jeden und bei freien Spielen, nicht im K.-o.
 
 3. Am Fernseher **„Turnier-Live“** anklicken.
 4. Die Tablets zeigen **von selbst das nächste Spiel** ihres Boards – mit Schreiber.

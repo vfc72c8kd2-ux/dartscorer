@@ -122,7 +122,7 @@ function restClass(remaining, doubleOut) {
 }
 
 /** "Best of 5 Legs" */
-function bestOf(g) { return `Best of ${g.legs_to_win * 2 - 1} Legs`; }
+function bestOf(g) { return g.draw_ok ? 'Best of 2 Legs' : `Best of ${g.legs_to_win * 2 - 1} Legs`; }
 
 /** Überschrift einer Mannschaftsbegegnung: „DC A – DC B 2:0 (6:1)“ */
 function fixtureTitle(g) {

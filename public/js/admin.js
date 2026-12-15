@@ -87,9 +87,14 @@ function formData(form) {
   return data;
 }
 
-/** Auswahl „Best of 1 … Best of 13“; Wert = Legs zum Sieg. */
-function bestOfSelect(name, value, disabled) {
-  return select(name, value, [1, 2, 3, 4, 5, 6, 7].map((l) => [l, `Best of ${l * 2 - 1}`]), disabled);
+/** „Best of 5“; Wert = Legs zum Sieg, 0 = Best of 2 (Unentschieden möglich). */
+const boLabel = (l) => (l === 0 ? 'Best of 2' : `Best of ${l * 2 - 1}`);
+const boShort = (l) => (l === 0 ? 'Bo2' : `Bo${l * 2 - 1}`);
+const BO_VALUES = (withBo2) => (withBo2 ? [1, 0, 2, 3, 4, 5, 6, 7] : [1, 2, 3, 4, 5, 6, 7]);
+
+/** Auswahl „Best of 1 … Best of 13“ (mit withBo2 auch „Best of 2“); Wert = Legs zum Sieg. */
+function bestOfSelect(name, value, disabled, withBo2) {
+  return select(name, value, BO_VALUES(withBo2).map((l) => [l, boLabel(l)]), disabled);
 }
 
 function select(name, value, options, disabled) {
@@ -602,7 +607,7 @@ async function competitionDialog(c) {
       h('input', { name: 'game_schema', value: v('game_schema', 'EEEEDDEEEE'), disabled: locked, placeholder: 'z. B. EEEEDDEEEE' })),
     h('div.fields',
       h('div.field', h('label', 'Spiel'), select('start_score', v('start_score', 501), [[301, '301'], [501, '501'], [701, '701']], locked)),
-      fld('legs_to_win', isLeague ? 'Modus' : 'Gruppenphase / Jeder gegen jeden', bestOfSelect('legs_to_win', v('legs_to_win', 2), locked)),
+      fld('legs_to_win', isLeague ? 'Modus' : 'Gruppenphase / Jeder gegen jeden', bestOfSelect('legs_to_win', v('legs_to_win', 2), locked, !isLeague)),
       !isLeague && fld('ko_legs_to_win', 'K.-o.-Runde', bestOfSelect('ko_legs_to_win', v('ko_legs_to_win', 3), locked)),
     ),
     !isLeague && (fields.ko_late = h('div.fields',
@@ -633,6 +638,12 @@ async function competitionDialog(c) {
     }
     if (fields.legs_to_win) fields.legs_to_win.querySelector('label').textContent = isLeague ? 'Modus' : format === 'groups_ko' ? 'Gruppenphase' : 'Modus';
     if (fields.consolation) fields.consolation.hidden = format === 'roundrobin';
+    // Best of 2 (Unentschieden) nur in Gruppenphase / Jeder gegen jeden mit Einzel oder Doppel
+    const bo2 = form.elements.legs_to_win.querySelector('option[value="0"]');
+    if (bo2) {
+      bo2.hidden = bo2.disabled = format === 'ko' || mode === 'team';
+      if (bo2.disabled && form.elements.legs_to_win.value === '0') form.elements.legs_to_win.value = '2';
+    }
     form.querySelector('.hint-consolation').textContent = format === 'roundrobin' || !form.elements.consolation?.checked ? ''
       : format === 'ko' ? 'Trostrunde: Die Verlierer der ersten K.-o.-Runde spielen ein eigenes K.-o.-Turnier.'
         : 'Trostrunde: Wer in der Gruppenphase ausscheidet, spielt ein eigenes K.-o.-Turnier.';
@@ -666,7 +677,7 @@ async function deleteCompetition(c) {
 
 function groupBestOf(c, groupNo) {
   const g = c.fixtures.find((f) => f.stage === 'group' && f.group_no === groupNo && f.games.length);
-  return g ? `Best of ${g.games[0].legs_to_win * 2 - 1}` : '';
+  return g ? (g.games[0].draw_ok ? 'Best of 2' : boLabel(g.games[0].legs_to_win)) : '';
 }
 
 const LATE_ROUND = { 0: 'Finale', 1: 'Halbfinale', 2: 'Viertelfinale', 3: 'Achtelfinale' };
@@ -681,15 +692,15 @@ function groupLegsLabel(c) {
   const sizes = [...new Set(c.entrants.map((e) => e.group_no).filter(Boolean))]
     .map((g) => c.entrants.filter((e) => e.group_no === g).length);
   const uniq = [...new Set(sizes)].sort((a, b) => a - b);
-  const legsFor = (size) => (c.group_legs && c.group_legs[size]) || c.legs_to_win;
-  if (uniq.length < 2 && !(uniq[0] && c.group_legs && c.group_legs[uniq[0]])) return `Gruppe Bo${c.legs_to_win * 2 - 1}`;
-  return uniq.map((s) => `${s}er-Gruppe Bo${legsFor(s) * 2 - 1}`).join(', ');
+  const legsFor = (size) => c.group_legs?.[size] ?? c.legs_to_win;
+  if (uniq.length < 2 && !(uniq[0] && c.group_legs?.[uniq[0]] != null)) return `Gruppe ${boShort(c.legs_to_win)}`;
+  return uniq.map((s) => `${s}er-Gruppe ${boShort(legsFor(s))}`).join(', ');
 }
 
 async function viewCompetition(id) {
   const [c, boards] = await Promise.all([api('GET', `/api/competitions/${id}`), api('GET', '/api/boards')]);
   const settings = [MODE[c.mode], FORMAT[c.format], c.start_score, c.double_out ? 'Double Out' : 'Single Out',
-    c.format === 'roundrobin' ? `Best of ${c.legs_to_win * 2 - 1}` : c.format === 'ko' ? koLegsLabel(c)
+    c.format === 'roundrobin' ? boLabel(c.legs_to_win) : c.format === 'ko' ? koLegsLabel(c)
       : `${groupLegsLabel(c)} / ${koLegsLabel(c)}`,
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
     c.bull_after && `Ausbullen ab ${c.bull_after} Darts`,
@@ -772,11 +783,11 @@ async function entrantsEditor(c) {
     groupLegsBox.replaceChildren(
       h('div.muted', { style: 'font-size:.85rem;margin-bottom:.4rem' }, `Gruppen: ${sizes.map(([s, k]) => `${k} × ${s}er`).join(', ')}`),
       ...sizes.map(([size]) => {
-        const cur = groupLegs[size] || c.legs_to_win;
+        const cur = groupLegs[size] ?? c.legs_to_win;
         return h('label.row', { style: 'gap:.6rem;margin:.25rem 0;color:var(--text);font-size:.95rem' },
           h('span', { style: 'min-width:5.5rem' }, `${size}er-Gruppe`),
           h('select', { style: 'width:auto', onchange: (e) => { groupLegs[size] = Number(e.target.value); } },
-            [1, 2, 3, 4, 5, 6, 7].map((l) => h('option', { value: l, selected: l === cur }, `Best of ${l * 2 - 1}`))));
+            BO_VALUES(c.mode !== 'team').map((l) => h('option', { value: l, selected: l === cur }, boLabel(l)))));
       }),
     );
   };
@@ -924,7 +935,8 @@ function resultDialog(g, after) {
   };
   openDialog(h('div.stack',
     h('h2', { style: 'margin:0' }, manual ? 'Ergebnis ändern' : 'Ergebnis eintragen'),
-    h('p.muted', { style: 'margin:0' }, `Für Spiele, die nicht zu Ende gespielt werden (z. B. ein Spieler muss weg). Best of ${2 * need - 1}: der Sieger hat ${need} Leg${need > 1 ? 's' : ''}.`
+    h('p.muted', { style: 'margin:0' }, `Für Spiele, die nicht zu Ende gespielt werden (z. B. ein Spieler muss weg). `
+      + (g.draw_ok ? `Best of 2: ${need}:0, 0:${need} oder ${need - 1}:${need - 1} (Unentschieden).` : `Best of ${2 * need - 1}: der Sieger hat ${need} Leg${need > 1 ? 's' : ''}.`)
       + (live ? ` Aktueller Stand: ${g.legs1}:${g.legs2}.` : '') + ' Bereits geworfene Aufnahmen bleiben für die Statistik erhalten.'),
     h('div.row', { style: 'justify-content:center;align-items:center;gap:1rem;flex-wrap:nowrap' },
       h('div', { style: 'text-align:right;font-weight:700;flex:1' }, g.names[0]), inputs[0], h('b', ':'), inputs[1],
@@ -933,8 +945,9 @@ function resultDialog(g, after) {
       [0, 1].map((side) => h('button.small', { type: 'button', onclick: () => {
         // Sieger bekommt die nötigen Legs, der andere behält seine bisher gewonnenen
         inputs[side].value = need;
-        inputs[1 - side].value = live ? (side ? g.legs1 : g.legs2) : 0;
-      } }, `${g.names[side]} gewinnt`))),
+        inputs[1 - side].value = live && !g.draw_ok ? (side ? g.legs1 : g.legs2) : 0; // Best of 2: Sieg nur 2:0
+      } }, `${g.names[side]} gewinnt`)),
+      g.draw_ok && h('button.small', { type: 'button', onclick: () => { inputs[0].value = inputs[1].value = need - 1; } }, 'Unentschieden')),
     h('div.row.spread', { style: 'margin-top:.5rem' },
       manual ? h('button.danger', { type: 'button', onclick: remove }, 'Ergebnis löschen') : h('span'),
       h('div.row', { style: 'gap:.5rem' },
@@ -968,12 +981,13 @@ function rounds(fixtures, word, ctx) {
 
 function standingsTable(rows, c, qualifiers = 0) {
   const team = c.mode === 'team';
+  const draws = team || rows.some((r) => r.drawn); // Spalte U auch bei Best of 2
   return h('div.table-wrap', h('table',
     h('thead', h('tr', h('th', '#'), h('th', team ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler'), h('th.r', 'Sp'), h('th.r', 'S'),
-      team && h('th.r', 'U'), h('th.r', 'N'), team && h('th.r', 'Spiele'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
+      draws && h('th.r', 'U'), h('th.r', 'N'), team && h('th.r', 'Spiele'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
     h('tbody', rows.map((r, i) => h('tr' + (r.withdrawn ? '.out' : qualifiers && i < qualifiers ? '.qual' : ''),
       h('td.num', i + 1), h('td', h('strong', r.name), r.withdrawn && h('span.out-tag', 'zurückgezogen'), r.byH2h && h('span.muted', ' (dV)')), h('td.r.num', r.played), h('td.r.num', r.won),
-      team && h('td.r.num', r.drawn), h('td.r.num', r.lost), team && h('td.r.num', `${r.scoreFor}:${r.scoreAgainst}`),
+      draws && h('td.r.num', r.drawn), h('td.r.num', r.lost), team && h('td.r.num', `${r.scoreFor}:${r.scoreAgainst}`),
       h('td.r.num', `${r.legsFor}:${r.legsAgainst}`), h('td.r.num', (r.legDiff > 0 ? '+' : '') + r.legDiff),
       h('td.r.num', fmtAvg(r.average)), h('td.r.num', h('strong', r.points)),
     ))),
