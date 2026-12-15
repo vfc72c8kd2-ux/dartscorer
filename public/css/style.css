@@ -255,3 +255,10 @@ select.pick { width: 100%; min-height: 36px; padding: var(--space-2xs) var(--spa
   .games-table td.gm-actions:empty { display: none; }
   .games-table .pick-wrap { min-width: 0; }
 }
+
+/* Kreuz oben rechts in Fenstern (statt Knopf „Schließen“, Nutzerwunsch 15.12.2026); bleibt beim Scrollen stehen */
+.dlg-x { position: sticky; top: calc(6px - var(--space-lg)); z-index: 2; float: right; width: 44px; height: 44px; min-height: 0; padding: 0;
+  margin: calc(6px - var(--space-lg)) calc(6px - var(--space-lg)) 0 var(--space-xs); border-radius: 999px;
+  background: var(--color-paper-2); box-shadow: none; color: var(--color-muted); }
+.dlg-x:hover { background: color-mix(in oklab, var(--color-ink) 8%, var(--color-paper-2)); color: var(--color-ink); }
+.dlg-x:active { transform: none; box-shadow: none; background: color-mix(in oklab, var(--color-ink) 14%, var(--color-paper-2)); }

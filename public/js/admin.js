@@ -72,7 +72,7 @@ liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh })
 function openDialog(content, wide = false) {
   dialog.classList.toggle('wide', !!wide);
   dialog.classList.toggle('xl', wide === 'xl');   // Spielbericht: fast bildschirmbreit
-  dialog.replaceChildren(content);
+  dialog.replaceChildren(closeX(closeDialog), content);
   dialog.showModal();
 }
 function closeDialog() { dialog.close(); }
@@ -1018,7 +1018,6 @@ function withdrawDialog(c) {
       e.withdrawn
         ? h('button.small', { type: 'button', onclick: () => act(e, false) }, 'Rückzug aufheben')
         : h('button.small.danger', { type: 'button', onclick: () => act(e, true) }, 'Zieht zurück')))),
-    h('div.row', { style: 'justify-content:flex-end' }, h('button', { type: 'button', onclick: closeDialog }, 'Schließen')),
   ));
 }
 
@@ -1064,7 +1063,7 @@ async function fixtureDialog(fxId, compId) {
     h('td.r.gm-actions', resultButton(g, { after: () => fixtureDialog(fxId, compId) })),
   ));
   openDialog(h('div',
-    h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`), h('button.small', { onclick: closeDialog }, 'Schließen')),
+    h('div.row.spread', h('h2', { style: 'margin:0' }, `${f.name1} – ${f.name2}`)),
     h('div.row', { style: 'gap:.6rem;align-items:center;flex-wrap:wrap' },
       h('span.muted', `Heim: ${f.name1}, Gast: ${f.name2}`),
       !f.games.some((g) => g.status === 'live' || g.status === 'finished') && h('button.small', { type: 'button', onclick: async () => {

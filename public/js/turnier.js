@@ -261,9 +261,8 @@ async function openGame(id) {
     const d = vs.reduce((n, v) => n + v.darts, 0);
     return d ? fmt1((vs.reduce((n, v) => n + (v.bust || v.bull ? 0 : v.score), 0) / d) * 3) : '–';
   };
-  dialog.replaceChildren(h('div.gd',
-    h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(', ')),
-      h('button.small', { onclick: () => dialog.close() }, 'Schließen')),
+  dialog.replaceChildren(closeX(() => dialog.close()), h('div.gd',
+    h('div.row.spread', h('div.muted', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label, g.board_name].filter(Boolean).join(', '))),
     h('div.gd-score',
       h('div' + (st.winner === 0 ? '.win' : ''), g.names[0]),
       h('div.gd-legs', `${p0.legsWon} : ${p1.legsWon}`),

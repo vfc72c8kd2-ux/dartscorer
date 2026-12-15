@@ -277,14 +277,14 @@ function startMenu(data) {
   const close = () => dialog.close();
   const who = h('p.muted', { style: 'margin:0' });
   dialog.replaceChildren(
+    closeX(close),
     h('h2', 'Menü'),
     who,
     h('div.s-menu',
       data.boards.length > 0 && h('button', { onclick: () => { close(); renderBoardPicker(data.boards); } }, 'Board wechseln'),
       h('button', { onclick: () => { close(); location.hash = 'list'; } }, 'Spieleliste'),
       h('button', { onclick: () => { close(); toggleFullscreen(); } }, autoFullscreen ? 'Vollbild ausschalten' : 'Vollbild einschalten'),
-      h('button', { onclick: () => { close(); logout(); } }, 'Abmelden'),
-      h('button.primary', { onclick: close }, 'Zurück')),
+      h('button', { onclick: () => { close(); logout(); } }, 'Abmelden')),
   );
   api('GET', '/api/auth/me').then(({ user }) => { if (user) who.textContent = `Angemeldet als ${user.username} (${ROLE_LABEL[user.role]})`; }).catch(() => {});
   dialog.onclose = null;
@@ -570,14 +570,14 @@ function updatePreview() {
 function openMenu() {
   const close = () => dialog.close();
   dialog.replaceChildren(
+    closeX(close),
     h('h2', 'Menü'),
     h('div.s-menu',
       h('button', { onclick: () => { close(); toggleInputMode(); } },
         inputMode === 'darts' ? 'Eingabe: ganze Aufnahme' : 'Eingabe: jeden Pfeil einzeln'),
       h('button', { onclick: () => { close(); location.hash = ''; } }, 'Zur Spieleliste'),
       h('button', { onclick: () => { close(); toggleFullscreen(); } }, autoFullscreen ? 'Vollbild ausschalten' : 'Vollbild einschalten'),
-      h('button.danger', { onclick: () => { close(); abortGame(); } }, 'Partie abbrechen'),
-      h('button.primary', { onclick: close }, 'Zurück zum Spiel')),
+      h('button.danger', { onclick: () => { close(); abortGame(); } }, 'Partie abbrechen')),
   );
   dialog.onclose = null;
   dialog.showModal();

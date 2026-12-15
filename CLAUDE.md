@@ -304,6 +304,10 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 (`.fx-board`, Nutzerwunsch wegen langer Namen): je Spieler eine Zeile Name (… gekürzt, voller Name als `title`) · Ø · Legs;
 Fuß = Hinweis links, „Im Scorer …“ + „Ergebnis eintragen“ rechts (Fuß entfällt, wenn leer).
 
+**Fenster schließen** (Nutzerwunsch 15.12.2026): Kreuz oben rechts (`closeX` in common.js, `.dlg-x` in style.css, bleibt beim Scrollen stehen)
+statt Knöpfen „Schließen“/„Zurück“; Verwaltung bekommt es in `openDialog` automatisch. „Abbrechen“ neben „Speichern“ bleibt. Fragen, die eine
+Antwort brauchen (Bullfinish?, Wer hat geworfen?), haben kein Kreuz.
+
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 
 ## Offene Punkte / Ideen

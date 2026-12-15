@@ -121,6 +121,12 @@ function restClass(remaining, doubleOut) {
   return Darts.isCheckoutPossible(remaining, !!doubleOut) ? 'co' : '';
 }
 
+/** Kreuz oben rechts zum Schließen eines Fensters (statt Knopf „Schließen“, Nutzerwunsch 15.12.2026). */
+function closeX(onclick) {
+  return h('button.dlg-x', { type: 'button', onclick, 'aria-label': 'Schließen', title: 'Schließen',
+    html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' });
+}
+
 /** "Best of 5 Legs" */
 function bestOf(g) { return g.draw_ok ? 'Best of 2 Legs' : `Best of ${g.legs_to_win * 2 - 1} Legs`; }
 
