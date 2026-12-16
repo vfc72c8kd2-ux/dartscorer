@@ -73,6 +73,11 @@ wie hier gearbeitet wird.
 - **Keine Setzliste.** Teilnehmer werden nur ausgewählt (Liste alphabetisch); Gruppen und K.-o.-Paarungen werden beim Start **immer ausgelost**.
 - Formate: K.-o., Jeder gegen jeden, Gruppenphase + K.-o.; jeweils optional Trostrunde
   (K.-o.: Verlierer der 1. Runde · Gruppen + K.-o.: in der Gruppe Ausgeschiedene).
+- **Spiel um Platz 3** (Nutzerwunsch 16.12.2026, Häkchen `competitions.third_place`, K.-o. und Gruppen + K.-o., nur Haupt-K.-o.,
+  ab 4 im K.-o.): `createThirdPlace` legt eine `ko`-Begegnung in der Final-Runde an (`position 1`, `src1/2 = L:<Halbfinale>`;
+  Spalte `stage` hat einen CHECK, darum keine eigene Stufe). Erkennung `isThird` (ko + Quelle `L:`), `is_third` in Spielen und
+  Begegnungen. Legs wie das Finale, Vorschlag **vor** dem Finale, Schreiber wie im Halbfinale (Viertelfinal-Verlierer),
+  Anzeige unter dem Finale, Sieger-Karte zeigt „Platz 3“.
 - Erste K.-o.-Runde nach Gruppen: **keine Paarung aus derselben Gruppe** (wird automatisch getauscht).
 - **Freilose nach Gruppen: Gruppensieger zuerst** (dann Zweite …); innerhalb desselben Platzes wenigste abgegebene Legs der
   Gruppenphase, Gleichstand → höherer Average (Wunsch des Nutzers; Zwischenstände „nur Average“ bzw. „Legs vor Platz“ verworfen). `S.byesByRecord` in `syncGroupStage` (K.-o. und Trostrunde).
@@ -174,6 +179,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   Seiten. Tablet: `startOnServer` in `pick` und nach neuem freien Spiel (nur mit Board, offline still), `leftGame` beim Verlassen ohne
   Wurf/offene Eingaben → `close`. Board wechseln/entfernen und „Partie abbrechen“ setzen `opened` zurück. Folge: Heim/Gast-Tausch nur
   bis zum Start des ersten Spiels; Spieler/Schreiber gelten ab Start als beschäftigt.
+- **Freies Spiel ohne Wurf verlassen = gelöscht** (Nutzer 16.12.2026: am Board 2 standen über 10 offene „Karsten vs Florian“):
+  `closeGame` löscht freie Spiele ohne Aufnahme (`{deleted: true}`), Turnier-/Ligaspiele werden wie bisher nur wieder offen.
+  Aufräumen alter Reste: `deleteIdleFriendlies`, `POST /api/games/cleanup-friendly`, Knopf „Offene freie Spiele löschen“ unter Boards → Spielaufruf.
 - Ein laufendes Spiel kann kein anderes Tablet übernehmen; ein zugewiesenes nur nach Rückfrage.
 - **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.

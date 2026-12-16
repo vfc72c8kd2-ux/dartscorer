@@ -1471,3 +1471,76 @@ test('Best of 2 Legs: Jeder gegen jeden mit Unentschieden, nicht im K.-o./Liga/M
   assert.strictEqual(f.draw_ok, 1);
   assert.strictEqual(f.legs_to_win, 2);
 });
+
+test('Turnierspiel ohne Wurf verlassen: bleibt bestehen und ist wieder offen', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B'].map(player);
+  const board = svc.saveBoard({ name: 'Board 1' });
+  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  const gid = svc.startCompetition(c.id).fixtures[0].games[0].id;
+  svc.setBoard(gid, board.id);
+  assert.strictEqual(svc.openGame(gid).status, 'live');
+  const g = svc.closeGame(gid);
+  assert.strictEqual(g.id, gid);
+  assert.strictEqual(g.status, 'pending');
+  assert.strictEqual(svc.deleteIdleFriendlies().deleted, 0, 'Aufräumen lässt Turnierspiele in Ruhe');
+  assert.ok(svc.getGame(gid));
+});
+
+test('Spiel um Platz 3: Halbfinal-Verlierer, Legs wie Finale, vor dem Finale, Sieger = Platz 3', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'Cup', kind: 'tournament', format: 'ko', third_place: true, start_score: 301, legs_to_win: 1, ko_legs_to_win: 1, ko_late_from: 0, ko_late_legs: 2 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  let comp = svc.startCompetition(c.id);
+  const third = comp.fixtures.find((f) => f.is_third);
+  assert.ok(third, 'Spiel um Platz 3 angelegt');
+  assert.strictEqual(third.round, comp.rounds.ko);
+  assert.strictEqual(third.placeholder1, 'Verlierer Halbfinale 1');
+  // Bis zum Ende der Halbfinals spielen
+  const semis = () => svc.getCompetition(c.id).fixtures.filter((f) => f.stage === 'ko' && f.round === comp.rounds.ko - 1);
+  for (let guard = 0; guard < 20 && semis().some((f) => f.status !== 'finished'); guard++) {
+    win(svc, svc.listGames({ status: 'pending,live' }).filter((g) => g.round < comp.rounds.ko)[0].id, 0);
+  }
+  comp = svc.getCompetition(c.id);
+  const t = comp.fixtures.find((f) => f.is_third);
+  const losers = semis().map((f) => (f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id));
+  assert.deepStrictEqual([t.entrant1_id, t.entrant2_id], losers);
+  assert.strictEqual(t.games[0].legs_to_win, 2, 'gleiche Legs wie das Finale');
+  assert.strictEqual(t.games[0].label, 'Spiel um Platz 3');
+  // Schreiber: keiner der Halbfinal-Verlierer schreibt sein eigenes Spiel
+  assert.ok(!losers.includes(t.games[0].marker_id));
+  const open = svc.listGames({ status: 'pending,live' });
+  assert.strictEqual(open.length, 2);
+  assert.strictEqual(open[0].label, 'Spiel um Platz 3', 'Platz 3 wird vor dem Finale vorgeschlagen');
+  win(svc, open[0].id, 1);
+  assert.strictEqual(svc.getCompetition(c.id).status, 'running', 'Finale fehlt noch');
+  win(svc, open[1].id, 0);
+  comp = svc.getCompetition(c.id);
+  assert.strictEqual(comp.status, 'finished');
+  assert.strictEqual(comp.fixtures.find((f) => f.is_third).winner_entrant_id, losers[1]);
+});
+
+test('Spiel um Platz 3: nur mit mindestens 4 im K.-o., auch nach Gruppen', () => {
+  const { svc, player } = setup();
+  const three = svc.saveCompetition({ name: 'Drei', format: 'ko', third_place: true, ...S301 });
+  svc.setEntrants(three.id, ['A', 'B', 'C'].map(player).map((p) => ({ player1_id: p })));
+  assert.ok(!svc.startCompetition(three.id).fixtures.some((f) => f.is_third));
+  const gr = svc.saveCompetition({ name: 'Gruppen', format: 'groups_ko', groups_count: 2, qualifiers: 2, third_place: true, ...S301 });
+  svc.setEntrants(gr.id, ['D', 'E', 'F', 'G', 'H', 'I'].map(player).map((p) => ({ player1_id: p })));
+  const comp = svc.startCompetition(gr.id);
+  assert.strictEqual(comp.fixtures.filter((f) => f.is_third).length, 1);
+  for (let guard = 0; guard < 40; guard++) {
+    const open = svc.listGames({ status: 'pending,live' });
+    if (!open.length) break;
+    win(svc, open[0].id, 0);
+  }
+  const done = svc.getCompetition(gr.id);
+  assert.strictEqual(done.status, 'finished');
+  assert.ok(done.fixtures.find((f) => f.is_third).winner_entrant_id);
+  // Ohne Häkchen kein Spiel um Platz 3
+  const plain = svc.saveCompetition({ name: 'Ohne', format: 'ko', ...S301 });
+  svc.setEntrants(plain.id, ['J', 'K', 'L', 'M'].map(player).map((p) => ({ player1_id: p })));
+  assert.ok(!svc.startCompetition(plain.id).fixtures.some((f) => f.is_third));
+});

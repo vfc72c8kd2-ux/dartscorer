@@ -163,7 +163,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   function createTraining(day) {
     const t = trainingTemplate() || {};
     const [y, m, d] = day.split('-');
-    const keys = ['format', 'groups_count', 'qualifiers', 'consolation', 'start_score', 'legs_to_win', 'ko_legs_to_win',
+    const keys = ['format', 'groups_count', 'qualifiers', 'consolation', 'third_place', 'start_score', 'legs_to_win', 'ko_legs_to_win',
       'ko_late_from', 'ko_late_legs', 'bull_after', 'double_out', 'boards', 'location'];
     const data = { name: `Training ${d}.${m}.${y}`, kind: 'tournament', mode: 'single', date: day };
     for (const k of keys) if (t[k] !== undefined && t[k] !== null) data[k] = t[k];

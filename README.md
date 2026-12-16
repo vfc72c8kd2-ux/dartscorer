@@ -6,7 +6,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 
 - **Spielerverwaltung** – Spieler anlegen, bearbeiten, löschen; Statistiken (Spiele, Siege, 3-Dart-Average).
 - **Einzel, Doppel und Mannschaft** – Teilnehmer sind Spieler, Doppelpaare oder Mannschaften (mit Kader).
-- **Turniere** – K.-o.-System, Jeder gegen jeden oder **Gruppenphase + K.-o.**, jeweils optional mit **Trostrunde**.
+- **Turniere** – K.-o.-System, Jeder gegen jeden oder **Gruppenphase + K.-o.**, jeweils optional mit **Trostrunde** und **Spiel um Platz 3**.
   Gruppen und Paarungen werden beim Start ausgelost, Freilose automatisch.
   Best of je Phase: z. B. Gruppenphase Best of 3, K.-o. Best of 3 und **ab Halbfinale Best of 5**.
 - **Ligen** – Spieltage nach dem Kreissystem, optional Hin- und Rückrunde, automatische Tabelle
@@ -227,6 +227,9 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    Ein **freies Spiel** wird gelöscht. Ein **Turnier-/Ligaspiel** verliert alle Würfe, das Board wird frei und das Spiel
    ist wieder offen – es kann später neu gestartet werden. Beendete Spiele lassen sich nicht abbrechen
    (dafür „Letzte Aufnahme korrigieren“).
+10. **Freies Spiel ohne Wurf verlassen** (z. B. über „Zur Spieleliste“): Das Spiel wird automatisch gelöscht, damit sich
+   keine „offenen“ freien Spiele am Board sammeln. Ältere Reste lassen sich in der Verwaltung unter **Boards → Spielaufruf →
+   „Offene freie Spiele löschen“** entfernen (nur freie Spiele ohne Wurf; angefangene und beendete bleiben).
 
 ## Turnierformate
 
@@ -236,6 +239,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
 | K.-o. + Trostrunde | Die Verlierer der ersten Runde spielen ein eigenes K.-o.-Turnier |
 | Gruppen + K.-o. | Gruppen werden ausgelost, jeder gegen jeden in der Gruppe; die besten *n* je Gruppe kommen weiter (Gruppensieger gegen Zweite anderer Gruppen) |
 | Gruppen + K.-o. + Trostrunde | Alle in der Gruppenphase Ausgeschiedenen spielen ein eigenes K.-o.-Turnier |
+| Spiel um Platz 3 (Häkchen, K.-o. und Gruppen + K.-o.) | Die beiden Verlierer der Halbfinals spielen um Platz 3; gleiches Best of wie das Finale, wird vor dem Finale aufgerufen; ab 4 Teilnehmern in der K.-o.-Runde |
 | Jeder gegen jeden / Liga | Spieltage nach dem Kreissystem, optional Hin- und Rückrunde |
 
 - **Best of je Phase:** Gruppenphase, K.-o.-Runde und optional „ab Achtelfinale/Viertelfinale/Halbfinale/Finale“
@@ -324,6 +328,7 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | K.-o., ab 2. Runde | die **Verlierer der Vorrunde** in der Reihenfolge, in der sie frei geworden sind (wer zuerst ausscheidet, schreibt zuerst), jeder höchstens ein Spiel. Sind alle Spiele der Runde besetzt, haben die übrigen Verlierer frei. Reichen die Verlierer nicht, schreiben noch aktive Spieler |
 | Gruppen + K.-o. | Wer in der Gruppenphase ausscheidet, muss **mindestens ein K.-o.-Spiel** schreiben – in der Reihenfolge, in der die Spieler mit ihrer Gruppe fertig wurden. Sie sind vor den K.-o.-Verlierern dran; reicht die erste K.-o.-Runde nicht für alle, geht die Pflicht in die nächste Runde über |
 | Trostrunde | wie K.-o. |
+| Spiel um Platz 3 | wie ein Halbfinale: Verlierer des Viertelfinales (bei nur 4 Spielern freie Spieler) |
 | Liga (Einzel/Doppel) | Teilnehmer der Liga |
 | Mannschaft | **keine Person, sondern eine Mannschaft:** ungerade Spiele (1, 3, 5 …) schreibt die **Gastmannschaft**, gerade Spiele die **Heimmannschaft** (Liga-Regel). Angezeigt als „Schreiber: Dartfreunde Nord (Gast)“; von Hand ändern ist hier nicht möglich |
 

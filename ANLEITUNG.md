@@ -257,6 +257,8 @@ Gilt für **Android-Tablets mit Chrome**.
 
 1. Verwaltung → **Turniere & Ligen** → neues Turnier, z. B. **Gruppenphase + K.-o.**
     (Startpunktzahl, Best of, Ausbullen nach Wunsch).
+    Häkchen **„Spiel um Platz 3“**: Die beiden Verlierer der Halbfinals spielen um Platz 3 – mit demselben Best of
+    wie das Finale und vor dem Finale (geht ab 4 Spielern in der K.-o.-Runde).
 
 2. **Teilnehmer** auswählen → **Auslosen & Spielplan erstellen**.
     Dabei kann je Gruppengröße ein eigenes „Best of“ gewählt werden (z. B. 4er-Gruppe Bo3, 3er-Gruppe Bo5).
@@ -340,7 +342,8 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 | Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
 | Vollbild | schaltet sich beim ersten Antippen ein; oben **Menü** → **Vollbild ausschalten** bzw. **einschalten** (gilt für dieses Gerät) |
 | Partie abbrechen | oben **Menü** → **Partie abbrechen** (Turnierspiel wird wieder offen, freies Spiel gelöscht) |
-| Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** |
+| Andere Partie, Spieleliste | oben **Menü** → **Zur Spieleliste** (ein freies Spiel ohne Wurf wird dabei gelöscht) |
+| Viele alte offene freie Spiele | Verwaltung → **Boards** → **Spielaufruf** → **Offene freie Spiele löschen** |
 | Bullfinish | Nach einem Checkout, bei dem der letzte Dart ins Bull gegangen sein kann, fragt das Tablet „Bullfinish?“ → **Ja** oder **Nein** |
 | Highlight im Doppel | bei 180, 171er, Highfinish und Bullfinish fragt das Tablet „Wer hat geworfen?“ → den richtigen Partner antippen |
 | Ausbullen | erscheint von selbst, wenn beide die Dart-Grenze erreicht haben → Gewinner antippen |

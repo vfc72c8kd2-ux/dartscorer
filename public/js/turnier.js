@@ -152,14 +152,17 @@ function bracketTab(c, stage) {
       h('span.kb-avg', played && f.status !== 'bye' && c.mode !== 'team' ? `Ø ${avg1(g[`points${n}`], g[`darts${n}`])}` : ''),
       h('span.kb-score', score));
   };
+  const match = (f) => {
+    const g = f.games[0];
+    const played = g && (g.status === 'live' || g.status === 'finished');
+    return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
+      cell(f, 1), cell(f, 2));
+  };
   return h('div.card', h('div.kb', Array.from({ length: rounds }, (_, r) => h('div.kb-round',
     h('h3', roundName(r + 1, rounds)),
-    fx.filter((f) => f.round === r + 1).sort((a, b) => a.position - b.position).map((f) => {
-      const g = f.games[0];
-      const played = g && (g.status === 'live' || g.status === 'finished');
-      return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
-        cell(f, 1), cell(f, 2));
-    })))));
+    fx.filter((f) => f.round === r + 1 && !f.is_third).sort((a, b) => a.position - b.position).map(match),
+    // Spiel um Platz 3 unter dem Finale
+    r + 1 === rounds && fx.filter((f) => f.is_third).map((f) => [h('h3', { style: 'margin-top:1rem' }, 'Spiel um Platz 3'), match(f)])))));
 }
 
 // ---------------- Statistik (Rangliste) ----------------

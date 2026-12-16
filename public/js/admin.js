@@ -491,9 +491,23 @@ async function viewBoards() {
             h('td', boardSelect(g, boards)));
         })),
       )) : h('p.muted', 'Keine offenen Spiele.'),
+      idleFriendlies(open),
     ),
     updateCard(),
   );
+}
+
+/** Knopf „Offene freie Spiele löschen“: freie Spiele, in denen noch nicht geworfen wurde. */
+function idleFriendlies(open) {
+  const idle = open.filter((g) => !g.fixture_id).length;
+  if (!idle) return null;
+  const run = async () => {
+    if (!confirm(`${idle} offene${idle === 1 ? 's' : ''} freie${idle === 1 ? 's' : ''} Spiel${idle === 1 ? '' : 'e'} ohne Wurf löschen? Angefangene und beendete Spiele bleiben.`)) return;
+    try { const r = await api('POST', '/api/games/cleanup-friendly'); toast(`${r.deleted} freie Spiele gelöscht`, true); render(); } catch (e) { toast(e.message); }
+  };
+  return h('div.row', { style: 'justify-content:space-between;align-items:center;gap:.6rem;margin-top:.8rem;flex-wrap:wrap' },
+    h('span.muted', `${idle} freie${idle === 1 ? 's' : ''} Spiel${idle === 1 ? '' : 'e'} ohne Wurf`),
+    h('button.small.danger', { type: 'button', onclick: run }, 'Offene freie Spiele löschen'));
 }
 
 function boardSelect(g, boards) {
@@ -619,6 +633,7 @@ async function competitionDialog(c) {
     h('div.row', { style: 'gap:1.5rem;margin-bottom:.8rem' },
       h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: v('double_out', 1) !== 0, disabled: locked }), 'Double Out'),
       isLeague && h('label.check', h('input', { type: 'checkbox', name: 'double_round', checked: !!v('double_round', 0), disabled: locked }), 'Hin- und Rückrunde'),
+      !isLeague && (fields.third_place = h('label.check', h('input', { type: 'checkbox', name: 'third_place', checked: !!v('third_place', 0), disabled: locked }), 'Spiel um Platz 3')),
       !isLeague && (fields.consolation = h('label.check', h('input', { type: 'checkbox', name: 'consolation', checked: !!v('consolation', 0), disabled: locked }), 'Trostrunde'))),
     h('p.muted.hint-consolation', { style: 'font-size:.82rem;margin-top:-.4rem' }),
     h('div.row', { style: 'justify-content:flex-end' },
@@ -638,6 +653,7 @@ async function competitionDialog(c) {
     }
     if (fields.legs_to_win) fields.legs_to_win.querySelector('label').textContent = isLeague ? 'Modus' : format === 'groups_ko' ? 'Gruppenphase' : 'Modus';
     if (fields.consolation) fields.consolation.hidden = format === 'roundrobin';
+    if (fields.third_place) fields.third_place.hidden = format === 'roundrobin';
     // Best of 2 (Unentschieden) nur in Gruppenphase / Jeder gegen jeden mit Einzel oder Doppel
     const bo2 = form.elements.legs_to_win.querySelector('option[value="0"]');
     if (bo2) {
@@ -705,7 +721,7 @@ async function viewCompetition(id) {
     c.mode === 'team' && `${c.game_schema.length} Spiele (${c.game_schema})`,
     c.bull_after && `Ausbullen ab ${c.bull_after} Darts`,
     c.boards && `nur ${boards.filter((b) => c.boards.includes(b.id)).map((b) => b.name).join(', ')}`,
-    c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
+    c.third_place && 'mit Spiel um Platz 3', c.consolation && 'mit Trostrunde', c.double_round && 'Hin- & Rückrunde'].filter(Boolean);
   const header = h('div.card',
     h('div.row.spread',
       h('div',
@@ -725,12 +741,14 @@ async function viewCompetition(id) {
   const ctx = { c, boards };
   const body = [];
   const champion = (stage) => {
-    const f = c.fixtures.find((x) => x.stage === stage && x.round === c.rounds[stage]);
+    const f = c.fixtures.find((x) => x.stage === stage && x.round === c.rounds[stage] && !x.is_third);
     return f && f.winner_entrant_id ? (f.winner_entrant_id === f.entrant1_id ? f.name1 : f.name2) : null;
   };
   if (c.status === 'finished') {
     const champ = c.format === 'roundrobin' ? c.standings[0]?.name : champion('ko');
-    if (champ) body.push(h('div.card.champ', h('h2', { style: 'margin:0' }, `Sieger: ${champ}`)));
+    const third = c.fixtures.find((x) => x.is_third && x.winner_entrant_id);
+    if (champ) body.push(h('div.card.champ', h('h2', { style: 'margin:0' }, `Sieger: ${champ}`),
+      third && h('p', { style: 'margin:.3rem 0 0' }, `Platz 3: ${third.winner_entrant_id === third.entrant1_id ? third.name1 : third.name2}`)));
   }
   if (c.format === 'roundrobin') {
     body.push(h('div.card', h('h2', 'Tabelle'), standingsTable(c.standings, c)));
@@ -963,7 +981,9 @@ function bracket(fixtures, rounds, ctx) {
   for (let r = 1; r <= rounds; r++) {
     cols.push(h('div.round',
       h('h3', roundName(r, rounds)),
-      fixtures.filter((f) => f.round === r).map((f) => fixtureRow(f, ctx))));
+      fixtures.filter((f) => f.round === r && !f.is_third).map((f) => fixtureRow(f, ctx)),
+      // Spiel um Platz 3 unter dem Finale
+      r === rounds && fixtures.filter((f) => f.is_third).map((f) => [h('h3', { style: 'margin-top:1rem' }, 'Spiel um Platz 3'), fixtureRow(f, ctx)])));
   }
   return h('div.bracket', cols);
 }

@@ -105,6 +105,7 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.get('/api/games', anyUser, wrap((req) => svc.listGames({ status: req.query.status, board: req.query.board })));
   app.post('/api/games', anyUser, wrap((req) => svc.createFriendly(req.body)));
   app.get('/api/games/:id', anyUser, wrap((req) => svc.getGame(id(req))));
+  app.post('/api/games/cleanup-friendly', admin, wrap(() => svc.deleteIdleFriendlies()));
   app.delete('/api/games/:id', admin, wrap((req) => { svc.deleteGame(id(req)); }));
   // Schreiber dürfen ein Spiel auf ihr Board holen; laufende Spiele nur Admins umhängen (force)
   app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force, takeOver: !!req.body.take_over })));

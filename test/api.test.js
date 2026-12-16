@@ -166,7 +166,7 @@ test('Fernseher: Link für Ligaspiele speichern (nur Admin), öffentlich lesbar'
   assert.strictEqual((await anon('GET', '/api/public/tv')).data.public_url, 'https://dart.verein.de');
 });
 
-test('Spiel starten am Tablet: sofort live, ohne Wurf verlassen = wieder offen', async (t) => {
+test('Spiel starten am Tablet: sofort live, freies Spiel ohne Wurf verlassen = gelöscht, Aufräumen', async (t) => {
   const { server, base } = await startServer();
   t.after(() => server.close());
   const api = client(base);
@@ -174,7 +174,8 @@ test('Spiel starten am Tablet: sofort live, ohne Wurf verlassen = wieder offen',
   const a = (await api('POST', '/api/players', { name: 'A' })).data;
   const b = (await api('POST', '/api/players', { name: 'B' })).data;
   const board = (await api('POST', '/api/boards', { name: 'Board 1' })).data;
-  const id = (await api('POST', '/api/games', { a: [a.id], b: [b.id], start_score: 501, legs_to_win: 2, board_id: board.id })).data.id;
+  const newGame = async () => (await api('POST', '/api/games', { a: [a.id], b: [b.id], start_score: 501, legs_to_win: 2, board_id: board.id })).data.id;
+  let id = await newGame();
   const liveIds = async () => (await client(base)('GET', '/api/live')).data.live.map((g) => g.id);
 
   assert.strictEqual((await api('GET', `/api/games/${id}`)).data.status, 'pending');
@@ -188,10 +189,22 @@ test('Spiel starten am Tablet: sofort live, ohne Wurf verlassen = wieder offen',
   // Anwurf tauschen geht weiterhin bis zum ersten Wurf
   assert.strictEqual((await api('PUT', `/api/games/${id}/starter`, { starter: 1 })).status, 200);
 
-  // Ohne Wurf zurück zur Liste → wieder offen
+  // Ohne Wurf zurück zur Liste → freies Spiel wird gelöscht (sonst sammeln sich offene Spiele am Board)
   r = await api('POST', `/api/games/${id}/close`);
-  assert.strictEqual(r.data.status, 'pending');
+  assert.strictEqual(r.data.deleted, true);
+  assert.strictEqual((await api('GET', `/api/games/${id}`)).status, 404);
   assert.deepStrictEqual(await liveIds(), []);
+
+  // Aufräumen in der Verwaltung: nur freie Spiele ohne Wurf
+  const idle = await newGame();
+  const thrown = await newGame();
+  await api('POST', `/api/games/${thrown}/visits`, { score: 60 });
+  r = await api('POST', '/api/games/cleanup-friendly');
+  assert.strictEqual(r.data.deleted, 1);
+  assert.strictEqual((await api('GET', `/api/games/${idle}`)).status, 404);
+  assert.strictEqual((await api('GET', `/api/games/${thrown}`)).status, 200, 'angefangenes Spiel bleibt');
+  await api('POST', `/api/games/${thrown}/abort`);
+  id = await newGame();
 
   // Nach dem ersten Wurf bleibt es beim Verlassen live, auch wenn der Wurf zurückgenommen wird
   await api('POST', `/api/games/${id}/open`);

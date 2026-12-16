@@ -216,6 +216,8 @@ function openDb(file) {
   if (!gameCols.includes('draw_ok')) db.exec('ALTER TABLE games ADD COLUMN draw_ok INTEGER NOT NULL DEFAULT 0');
   // Boards, auf denen ein Wettbewerb gespielt wird (JSON-Liste von Board-IDs; leer = alle Boards)
   if (!compCols.includes('boards')) db.exec('ALTER TABLE competitions ADD COLUMN boards TEXT');
+  // Spiel um Platz 3 (Verlierer der Halbfinals) im K.-o.
+  if (!compCols.includes('third_place')) db.exec('ALTER TABLE competitions ADD COLUMN third_place INTEGER NOT NULL DEFAULT 0');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }

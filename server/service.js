@@ -314,6 +314,7 @@ function createService(db, emitter) {
       name2: names.get(f.entrant2_id) || null,
       placeholder1: byeRank.has(f.id) && f.src2 === 'BYE' ? byeRank.get(f.id) : otherWinner(f, f.src1) ? 'Weiterer Gruppensieger' : placeholder(f.src1, byId),
       placeholder2: byeRank.has(f.id) && f.src1 === 'BYE' ? byeRank.get(f.id) : otherWinner(f, f.src2) ? 'Weiterer Gruppensieger' : placeholder(f.src2, byId),
+      is_third: isThird(f),
       games: games.filter((g) => g.fixture_id === f.id),
       lineups: c.mode === 'team' ? fixtureLineups(f.id) : undefined,
       squads: c.mode === 'team' ? [squadOf(f.id, 0), squadOf(f.id, 1)] : undefined,
@@ -331,6 +332,7 @@ function createService(db, emitter) {
     const [t, a, b] = src.split(':');
     if (t === 'G') return `${b}. Gruppe ${groupLetter(Number(a))}`;
     const f = byId.get(Number(a));
+    if (f && t === 'L' && f.stage === 'ko') return `Verlierer Halbfinale ${f.position + 1}`;
     const label = f ? `${f.stage === 'consolation' ? 'Trost ' : ''}R${f.round}/${f.position + 1}` : a;
     return `${t === 'W' ? 'Sieger' : 'Verlierer'} ${label}`;
   }
@@ -385,6 +387,7 @@ function createService(db, emitter) {
       groups_count: intIn(data.groups_count, 1, 32, 2),
       qualifiers: intIn(data.qualifiers, 1, 16, 2),
       consolation: format !== 'roundrobin' && bool(data.consolation) ? 1 : 0,
+      third_place: format !== 'roundrobin' && bool(data.third_place) ? 1 : 0,
       start_score: startScore(data.start_score),
       legs_to_win: legs,
       ko_legs_to_win: intIn(data.ko_legs_to_win, 1, 21, legs || 2),
@@ -484,6 +487,7 @@ function createService(db, emitter) {
         for (const m of S.roundRobin(ids, !!c.double_round)) insertFixture(id, { stage: 'league', round: m.round, e1: m.a, e2: m.b });
       } else if (c.format === 'ko') {
         const r1 = createBracket(id, 'ko', ids);
+        if (c.third_place && ids.length >= 4) createThirdPlace(id);
         if (c.consolation) {
           // Trostrunde: Verlierer der ersten Runde (nur echte Spiele, keine Freilose)
           const losers = r1.filter((f) => f.slots.every((s) => typeof s === 'number')).map((f) => `L:${f.id}`);
@@ -503,6 +507,7 @@ function createService(db, emitter) {
         const ko = [];
         for (let r = 1; r <= c.qualifiers; r++) for (let g = 1; g <= G; g++) ko.push(`G:${g}:${r}`);
         createBracket(id, 'ko', ko);
+        if (c.third_place && ko.length >= 4) createThirdPlace(id);
         if (c.consolation) {
           // Trostrunde: alle, die in der Gruppenphase ausscheiden
           const rest = [];
@@ -553,6 +558,17 @@ function createService(db, emitter) {
       prev = cur;
     }
     return first;
+  }
+
+  /**
+   * Spiel um Platz 3: die beiden Verlierer der Halbfinals. Liegt in der Final-Runde der K.-o.-Phase
+   * (gleiche Legs wie das Finale), erkennbar an den Quellen „L:“ (isThird).
+   */
+  function createThirdPlace(compId) {
+    const last = q(`SELECT MAX(round) AS n FROM fixtures WHERE competition_id=? AND stage='ko'`).get(compId).n;
+    const semis = q(`SELECT id FROM fixtures WHERE competition_id=? AND stage='ko' AND round=? ORDER BY position`).all(compId, last - 1);
+    if (last < 2 || semis.length !== 2) return;
+    insertFixture(compId, { stage: 'ko', round: last, position: 1, src1: `L:${semis[0].id}`, src2: `L:${semis[1].id}` });
   }
 
   // =====================================================================
@@ -671,6 +687,9 @@ function createService(db, emitter) {
     }
   }
 
+  /** Spiel um Platz 3 (K.-o.-Begegnung, deren Plätze aus Verlierern kommen). */
+  const isThird = (f) => f.stage === 'ko' && String(f.src1 || '').startsWith('L:');
+
   const loserOf = (f) => (f.status !== 'finished' || f.winner_entrant_id == null ? null
     : f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id);
 
@@ -698,14 +717,16 @@ function createService(db, emitter) {
         WHERE x.competition_id=? AND x.stage='ko' AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, g.id).map((r) => r.marker_id));
       groupOwing = out.filter((p) => !wrote.has(p));
     }
-    if (isKo && f.round > 1) {
+    // Spiel um Platz 3: schreiben wie ein Halbfinale (Verlierer des Viertelfinales), nicht die Halbfinal-Verlierer selbst
+    const round = isThird(f) ? f.round - 1 : f.round;
+    if (isKo && round > 1) {
       // Verlierer der Vorrunde in der Reihenfolge, in der sie frei geworden sind
       const prev = q(`SELECT x.*, (SELECT MAX(v.id) FROM visits v JOIN games g2 ON g2.id=v.game_id WHERE g2.fixture_id=x.id) AS done_at
         FROM fixtures x WHERE x.competition_id=? AND x.stage=? AND x.round=? AND x.status='finished'
-        ORDER BY done_at, x.id`).all(c.id, f.stage, f.round - 1);
+        ORDER BY done_at, x.id`).all(c.id, f.stage, round - 1);
       // Wer in dieser Runde schon schreibt, hat seine Pflicht erfüllt
       const writing = new Set(q(`SELECT g.marker_id FROM games g JOIN fixtures x ON x.id=g.fixture_id
-        WHERE x.competition_id=? AND x.stage=? AND x.round=? AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, f.stage, f.round, g.id).map((r) => r.marker_id));
+        WHERE x.competition_id=? AND x.stage=? AND x.round=? AND g.id<>? AND g.marker_id IS NOT NULL`).all(c.id, f.stage, round, g.id).map((r) => r.marker_id));
       const losers = prev.map(loserOf).filter(Boolean).flatMap((eid) => entrantPlayers(byId.get(eid))).filter((p) => !writing.has(p));
       const stillIn = new Set(ents.flatMap(entrantPlayers));
       groupOut.forEach((p) => stillIn.delete(p));
@@ -949,7 +970,8 @@ function createService(db, emitter) {
           f.score1 AS fx_score1, f.score2 AS fx_score2, f.legs1 AS fx_legs1, f.legs2 AS fx_legs2, f.status AS fx_status,
           c.name AS competition_name, c.kind AS competition_kind, c.mode AS competition_mode,
           e1.team_id AS team1_id, e2.team_id AS team2_id, t1.name AS team1_name, t2.name AS team2_name,
-          (SELECT MAX(round) FROM fixtures x WHERE x.competition_id=f.competition_id AND x.stage=f.stage) AS stage_rounds
+          (SELECT MAX(round) FROM fixtures x WHERE x.competition_id=f.competition_id AND x.stage=f.stage) AS stage_rounds,
+          (f.stage='ko' AND f.src1 LIKE 'L:%') AS is_third
         FROM games g
         LEFT JOIN boards b ON b.id=g.board_id
         LEFT JOIN players pm ON pm.id=g.marker_id
@@ -992,6 +1014,7 @@ function createService(db, emitter) {
     const parts = [];
     if (g.stage === 'group') parts.push(`Gruppe ${groupLetter(g.group_no)}`, `Runde ${g.round}`);
     else if (g.stage === 'league') parts.push(g.competition_kind === 'league' ? `Spieltag ${g.round}` : `Runde ${g.round}`);
+    else if (g.is_third) parts.push('Spiel um Platz 3');
     else parts.push((g.stage === 'consolation' ? 'Trostrunde, ' : '') + roundName(g.round, g.stage_rounds));
     if (g.competition_mode === 'team') parts.push(`Spiel ${g.game_no}, ${g.kind === 'double' ? 'Doppel' : 'Einzel'}`);
     return parts.join(', ');
@@ -1045,6 +1068,7 @@ function createService(db, emitter) {
       || (STAGE_ORDER[a.stage] ?? 0) - (STAGE_ORDER[b.stage] ?? 0)
       || (a.status !== 'finished' ? groupPrio(a, b) : 0)
       || (a.round ?? 0) - (b.round ?? 0) || (a.group_no ?? 0) - (b.group_no ?? 0)
+      || (b.is_third || 0) - (a.is_third || 0) // Spiel um Platz 3 vor dem Finale
       || (a.position ?? 0) - (b.position ?? 0) || a.game_no - b.game_no || a.id - b.id);
   }
 
@@ -1112,7 +1136,15 @@ function createService(db, emitter) {
   /** Tablet verlässt ein gestartetes Spiel ohne Wurf: wieder „nächstes Spiel“ statt laufend. */
   function closeGame(id) {
     const g = getGame(id);
-    if (!g.opened || g.visits.length || g.status === 'finished') return g;
+    if (g.visits.length || g.status === 'finished') return g;
+    // Freies Spiel ohne einen Wurf wird gelöscht – sonst sammeln sich „offene“ Spiele am Board (Nutzer 16.12.2026)
+    if (!g.fixture_id) {
+      q('DELETE FROM games WHERE id=?').run(id);
+      events.emit('game', id);
+      events.emit('boards');
+      return { deleted: true };
+    }
+    if (!g.opened) return g;
     tx(db, () => {
       q('UPDATE games SET opened=0 WHERE id=?').run(id);
       syncGame(id);
@@ -1817,6 +1849,16 @@ function createService(db, emitter) {
     return result;
   }
 
+  /** Alle freien Spiele ohne einen einzigen Wurf löschen (Aufräumen in der Verwaltung); liefert die Anzahl. */
+  function deleteIdleFriendlies() {
+    const ids = q(`SELECT id FROM games WHERE fixture_id IS NULL AND status <> 'finished'
+      AND NOT EXISTS (SELECT 1 FROM visits v WHERE v.game_id = games.id)`).all().map((r) => r.id);
+    for (const id of ids) q('DELETE FROM games WHERE id=?').run(id);
+    for (const id of ids) events.emit('game', id);
+    if (ids.length) events.emit('boards');
+    return { deleted: ids.length };
+  }
+
   function deleteGame(id) {
     const g = q('SELECT * FROM games WHERE id=?').get(id);
     if (!g) throw notFound('Spiel');
@@ -1831,7 +1873,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
     gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
-    listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, tvSettings, saveTvSettings, savePublicUrl,
+    listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
   };
 }
 
