@@ -79,13 +79,40 @@ async function viewCompetition(id, tab, sub) {
 function gameRow(g, no) {
   const played = g.status === 'live' || g.status === 'finished';
   const side = (i) => h('div.tg-side' + (g.winner_side === i ? '.win' : ''),
-    h('span.tg-name', h('span.tg-n', g.names[i]), played && h('span.tg-avg', avg1(g[`points${i + 1}`], g[`darts${i + 1}`]))),
+    h('span.tg-name', h('span.tg-n', g.names[i]), played && h('span.tg-avg', avg1(g[`points${i + 1}`], g[`darts${i + 1}`])), hlMark(g, i)),
     h('span.tg-legs', played ? g[`legs${i + 1}`] : ''));
   return h('button.tg', { onclick: () => played && openGame(g.id), disabled: !played },
     h('span.tg-no', no),
     h('div.tg-main', side(0), side(1)),
     h('div.tg-info',
       g.status === 'live' ? h('span.badge.live', 'live') : played ? statsIcon() : h('span.tg-open', 'offen')));
+}
+
+/** Text eines Highlights: „180“, „Highfinish 121“, „Shortleg 15 Darts“ … */
+function hlText(e) {
+  if (e.kind === 'highscore') return String(e.value);
+  if (e.kind === 'highfinish') return `Highfinish ${e.value}`;
+  if (e.kind === 'bullfinish') return `Bullfinish ${e.value}`;
+  return `Shortleg ${e.value} Darts`;
+}
+
+/** Kleiner Stern hinter dem Namen, wenn diese Seite im Spiel ein Highlight hatte (Anzahl ab 2). */
+function hlMark(g, side) {
+  const list = (g && g.highlights || []).filter((e) => e.side === side);
+  if (!list.length) return null;
+  const text = list.map(hlText).join(', ');
+  return h('span.hl', { title: text, 'aria-label': `Highlight: ${text}` }, starSvg(), list.length > 1 && h('span.hl-n', list.length));
+}
+
+function starSvg() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const star = document.createElementNS(ns, 'path');
+  star.setAttribute('d', 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.6L12 17.3l-5.9 3.3 1.3-6.6-4.9-4.6 6.6-.8z');
+  svg.append(star);
+  return svg;
 }
 
 /** Statistik-Symbol (Balkendiagramm) als kleine runde Schaltfläche. */
@@ -147,7 +174,7 @@ function bracketTab(c, stage) {
     // Freilos: kein Ergebnis anzeigen
     const score = played && f.status !== 'bye' ? f[`score${n}`] : '';
     return h('div.kb-row' + (won ? '.win' : f.status === 'finished' ? '.lose' : ''),
-      h('span.kb-name', name),
+      h('span.kb-who', h('span.kb-name', name), hlMark(g, n - 1)),
       // Spalte immer anlegen, damit das Ergebnis rechts in seinem Kästchen bleibt
       h('span.kb-avg', played && f.status !== 'bye' && c.mode !== 'team' ? `Ø ${avg1(g[`points${n}`], g[`darts${n}`])}` : ''),
       h('span.kb-score', score));
@@ -271,6 +298,9 @@ async function openGame(id) {
       h('div.gd-legs', `${p0.legsWon} : ${p1.legsWon}`),
       h('div' + (st.winner === 1 ? '.win' : ''), g.names[1])),
     g.marker_name && h('div.muted', { style: 'text-align:center;margin-top:-.4rem' }, `Schreiber: ${g.marker_name}`),
+    // Highlights des Spiels je Spieler (gleiche Zeichen wie in der Spieleliste)
+    (g.highlights || []).length > 0 && h('div.gd-hl', [...new Set(g.highlights.map((e) => e.name))].map((name) =>
+      h('div', h('span.hl', starSvg()), h('b', name), ': ', g.highlights.filter((e) => e.name === name).map(hlText).join(', ')))),
     h('table.gd-stats', h('tbody',
       row('Ø 3-Dart', (p) => fmt1(p.average), better('average')),
       row('Ø First 9', (p) => fmt1(p.first9Average), better('first9Average')),

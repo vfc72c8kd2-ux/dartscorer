@@ -300,6 +300,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - Reiter „Statistik“: Rangliste je Spieler (`playerStats`, `/api/public/competitions/:id/stats?phase=alle|gruppe|ko`),
   Standard nach Average sortiert, Spalten antippbar; Platz/Name bleiben beim seitlichen Wischen stehen.
   Kein m/w/d-Filter (Geschlecht wird nicht erfasst). Knopf „Live“ öffnet `/live` in neuem Tab.
+- **Highlight-Stern** (Nutzerwunsch 17.12.2026): `publicCompetition` hängt an jedes Spiel `highlights` (aus `records`: Art, Wert,
+  Seite, Name), `gameDetail` ebenso; turnier.js `hlMark` = goldener SVG-Stern (`--color-highlight`) hinter dem Namen der Seite in Spieleliste
+  und K.-o.-Baum, ab 2 mit Anzahl, Liste als `title`; Spiel-Fenster zeigt Kasten „Name: 180, Highfinish 121 …“ (`.gd-hl`). Nur `/turnier`, nicht Verwaltung.
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 

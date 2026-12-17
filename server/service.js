@@ -1514,7 +1514,10 @@ function createService(db, emitter) {
       };
     });
     const { visits, ...rest } = g;
-    return { ...rest, legs };
+    // Highlights des Spiels (wie in den Bestleistungen), für die Liste im Spiel-Fenster
+    const r = recordsOf([q('SELECT * FROM games WHERE id=?').get(id)]);
+    const highlights = ['highscore', 'highfinish', 'bullfinish', 'shortgame'].flatMap((kind) => r[kind].map((e) => ({ kind, value: e.value, side: e.side, name: e.name })));
+    return { ...rest, legs, highlights };
   }
 
   /** Öffentliche Liste der gestarteten Wettbewerbe. */
@@ -1525,6 +1528,16 @@ function createService(db, emitter) {
   function publicCompetition(id) {
     const c = getCompetition(id);
     if (c.status === 'draft') throw notFound('Wettbewerb');
+    // Highlights je Spiel und Seite (Stern in der Spieleliste und im K.-o.-Baum, Nutzerwunsch 17.12.2026)
+    const r = records(id);
+    const byGame = new Map();
+    for (const kind of ['highscore', 'highfinish', 'bullfinish', 'shortgame']) {
+      for (const e of r[kind]) {
+        if (!byGame.has(e.game_id)) byGame.set(e.game_id, []);
+        byGame.get(e.game_id).push({ kind, value: e.value, side: e.side, name: e.name });
+      }
+    }
+    for (const f of c.fixtures) for (const g of f.games) g.highlights = byGame.get(g.id) || [];
     return c;
   }
 

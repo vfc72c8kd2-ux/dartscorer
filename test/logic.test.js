@@ -1544,3 +1544,17 @@ test('Spiel um Platz 3: nur mit mindestens 4 im K.-o., auch nach Gruppen', () =>
   svc.setEntrants(plain.id, ['J', 'K', 'L', 'M'].map(player).map((p) => ({ player1_id: p })));
   assert.ok(!svc.startCompetition(plain.id).fixtures.some((f) => f.is_third));
 });
+
+test('Highlights je Spiel und Seite in der öffentlichen Turnieransicht (Stern)', () => {
+  const { svc, player } = setup();
+  const c = svc.saveCompetition({ name: 'Cup', format: 'ko', start_score: 501, legs_to_win: 1, ko_legs_to_win: 1 });
+  svc.setEntrants(c.id, ['A', 'B'].map(player).map((p) => ({ player1_id: p })));
+  const g = svc.startCompetition(c.id).fixtures[0].games[0];
+  const first = g.state ? g.state.turn : 0;
+  for (const score of [180, 0, 180, 0]) svc.addVisit(g.id, { score });
+  svc.addVisit(g.id, { score: 141, darts: 3 });
+  const pub = svc.publicCompetition(c.id).fixtures[0].games[0];
+  const mine = pub.highlights.filter((e) => e.side === first).map((e) => `${e.kind}:${e.value}`).sort();
+  assert.deepStrictEqual(mine, ['highfinish:141', 'highscore:180', 'highscore:180', 'shortgame:9']);
+  assert.ok(!pub.highlights.some((e) => e.side !== first), 'Gegner hat keine Highlights');
+});

@@ -121,3 +121,10 @@ dialog[open] { overscroll-behavior: contain; }
 .kb-match { box-shadow: 0 0 0 1px var(--color-rule); }
 .kb-match:active { transform: none; }
 .live-btn { border-radius: var(--radius-pill); }
+
+/* Highlight-Stern (180, 171+, Highfinish, Bullfinish, Shortleg) hinter dem Namen */
+.hl { flex: none; display: inline-flex; align-items: center; gap: 1px; align-self: center; color: var(--color-highlight); font: 700 var(--text-xs)/1 var(--font-body); font-variant-numeric: lining-nums tabular-nums; }
+.hl svg { width: 1em; height: 1em; fill: currentColor; }
+.kb-who { display: flex; align-items: center; gap: var(--space-xs); min-width: 0; }
+.gd-hl { display: grid; gap: var(--space-2xs); margin: var(--space-sm) 0; padding: var(--space-sm) var(--space-md); border-radius: var(--radius-input); background: var(--color-paper-3); font-size: var(--text-sm); }
+.gd-hl .hl { margin-right: var(--space-xs); font-size: 1rem; vertical-align: -0.1em; }

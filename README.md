@@ -30,7 +30,9 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger grün), Tabellen,
   K.-o.-Baum mit Averages, Event-Average, **Statistik-Rangliste** (Average, Spiele, Siege, 180, 171+, High-Finish,
   bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Bestleistungen** (Shortgame 9–18 Darts, 180er, Highscore 171–177 (getrennte Kategorien),
-  Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. Antippen eines Spiels zeigt die Highlights:
+  Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. **Goldener Stern** hinter dem Namen in der Spieleliste und im
+  K.-o.-Baum: Der Spieler hatte in diesem Spiel ein Highlight (180, 171–177, Highfinish ab 100, Bullfinish, Shortleg bis 18 Darts),
+  ab zwei mit Anzahl; im Spiel-Fenster stehen sie einzeln. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
   fragt das Tablet nach jedem Checkout, bei dem ein Bull möglich war, groß in der Mitte „Bullfinish?“ mit **Ja** / **Nein**.
