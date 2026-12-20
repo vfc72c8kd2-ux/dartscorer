@@ -303,6 +303,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Highlight-Stern** (Nutzerwunsch 17.12.2026): `publicCompetition` hängt an jedes Spiel `highlights` (aus `records`: Art, Wert,
   Seite, Name), `gameDetail` ebenso; turnier.js `hlMark` = goldener SVG-Stern (`--color-highlight`) hinter dem Namen der Seite in Spieleliste
   und K.-o.-Baum, ab 2 mit Anzahl, Liste als `title`; Spiel-Fenster zeigt Kasten „Name: 180, Highfinish 121 …“ (`.gd-hl`). Nur `/turnier`, nicht Verwaltung.
+- **Reiter „Highlights“** (früher „Bestleistungen“, Nutzerwunsch 20.12.2026; Unterreiter „Nach Highlight-Art“ / „Nach Spieler“, Hash bleibt `rekorde`).
+  **Wischen am Handy** zwischen den Reitern (turnier.js `tabNav`, `touchstart/touchend` am `document`: ≥ 60 px, waagerecht ≥ 1,5 × senkrecht,
+  < 700 ms; nicht in seitlich scrollenden Bereichen (`scrollsSideways`: Statistik-Tabelle, K.-o.-Baum, Reiterleiste) und nicht bei offenem
+  Spiel-Fenster); kurzes Hereingleiten von `.tn-body` (aus bei `prefers-reduced-motion`).
 - Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 

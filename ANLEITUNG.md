@@ -323,6 +323,7 @@ Alle seine offenen Spiele gewinnt der Gegner kampflos, und er wird nicht mehr al
 Aus Versehen gedrückt? Im selben Fenster **„Rückzug aufheben“**.
 
 **Statistiken** für alle: `http://<Pi-Adresse>/turnier` (auch ohne Anmeldung, z. B. am Handy).
+Am Handy wechselt man durch Wischen nach links oder rechts zwischen Spiele, Tabelle, K.O., Statistik und Highlights.
 Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steht zu jedem Leg der Average beider Spieler
 („Ø 98.3 : 75.0“), aufgeklappt mit allen Aufnahmen.
 

@@ -29,8 +29,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
 - **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger grün), Tabellen,
   K.-o.-Baum mit Averages, Event-Average, **Statistik-Rangliste** (Average, Spiele, Siege, 180, 171+, High-Finish,
-  bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Bestleistungen** (Shortgame 9–18 Darts, 180er, Highscore 171–177 (getrennte Kategorien),
-  Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. **Goldener Stern** hinter dem Namen in der Spieleliste und im
+  bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Highlights** (Reiter, früher „Bestleistungen“: Shortgame 9–18 Darts, 180er, Highscore 171–177 (getrennte Kategorien),
+  Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. **Am Handy wischen** (links/rechts) wechselt zwischen den Reitern. **Goldener Stern** hinter dem Namen in der Spieleliste und im
   K.-o.-Baum: Der Spieler hatte in diesem Spiel ein Highlight (180, 171–177, Highfinish ab 100, Bullfinish, Shortleg bis 18 Darts),
   ab zwei mit Anzahl; im Spiel-Fenster stehen sie einzeln. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.

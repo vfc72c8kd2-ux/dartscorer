@@ -12,10 +12,40 @@ const pub = (url) => fetch(url).then(async (r) => { if (!r.ok) throw new Error((
 // Averages mit Punkt (Nutzerwunsch 13.12.2026: „Average überall mit Punkt“)
 const fmt1 = (n) => (n || 0).toFixed(1);
 const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1) : '–');
-const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.-o.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Bestleistungen' };
+const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.O.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Highlights' };
 
 window.addEventListener('hashchange', route);
 route();
+
+// Am Handy zwischen den Reitern wischen (Nutzerwunsch 20.12.2026): links = nächster, rechts = vorheriger Reiter.
+// Nicht in Bereichen, die selbst seitlich scrollen (Statistik-Tabelle, K.-o.-Baum, Reiterleiste), und nicht im Spiel-Fenster.
+let tabNav = null; // { id, tabs, tab } des gerade angezeigten Turniers
+let swipeDir = 0;
+let touch = null;
+const scrollsSideways = (el) => {
+  for (; el && el !== document.body; el = el.parentElement) {
+    const ox = getComputedStyle(el).overflowX;
+    if ((ox === 'auto' || ox === 'scroll') && el.scrollWidth > el.clientWidth + 2) return true;
+  }
+  return false;
+};
+document.addEventListener('touchstart', (e) => {
+  touch = e.touches.length === 1 && !dialog.open && tabNav && !scrollsSideways(e.target)
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!touch || !tabNav) return;
+  const p = e.changedTouches[0];
+  const dx = p.clientX - touch.x;
+  const dy = p.clientY - touch.y;
+  const quick = Date.now() - touch.t < 700;
+  touch = null;
+  if (!quick || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const i = tabNav.tabs.indexOf(tabNav.tab) + (dx < 0 ? 1 : -1);
+  if (i < 0 || i >= tabNav.tabs.length) return;
+  swipeDir = dx < 0 ? 1 : -1;
+  location.hash = `#/c/${tabNav.id}/${tabNav.tabs[i]}`;
+}, { passive: true });
 
 // Bei neuen Würfen/Ergebnissen still aktualisieren
 let t = null;
@@ -31,8 +61,17 @@ function soft() {
 
 async function route() {
   const m = location.hash.match(/^#\/c\/(\d+)(?:\/(\w+))?(?:\/(\w+))?/);
+  if (!m) tabNav = null;
   current = m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
   try { app.replaceChildren(await current()); } catch (e) { app.replaceChildren(h('div.empty', e.message)); }
+  // Nach dem Wischen: aktiven Reiter sichtbar machen, neuer Inhalt gleitet kurz von der Seite herein
+  const on = app.querySelector('.tn-tabs a.on');
+  if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const body = app.querySelector('.tn-body');
+  if (swipeDir && body && body.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    body.animate([{ transform: `translateX(${swipeDir * 40}px)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 200, easing: 'ease-out' });
+  }
+  swipeDir = 0;
 }
 
 // ---------------- Übersicht ----------------
@@ -59,6 +98,7 @@ async function viewCompetition(id, tab, sub) {
   const darts = games.reduce((n, g) => n + g.darts1 + g.darts2, 0);
   const tabs = ['spiele', c.format !== 'ko' && 'tabelle', c.format !== 'roundrobin' && 'ko', c.consolation && 'trost', 'statistik', 'rekorde'].filter(Boolean);
   if (!tabs.includes(tab)) tab = 'spiele';
+  tabNav = { id, tabs, tab };
   let body;
   if (tab === 'spiele') body = gamesTab(c, sub);
   else if (tab === 'tabelle') body = tablesTab(c);
@@ -72,7 +112,7 @@ async function viewCompetition(id, tab, sub) {
       h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
       h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
     h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
-    body);
+    h('div.tn-body', body));
 }
 
 /** Spielzeile wie im Turnierportal: Namen mit Average, Sieger grün, Legs rechts. */
@@ -165,7 +205,7 @@ function standings(rows, c, qualifiers) {
 function bracketTab(c, stage) {
   const fx = c.fixtures.filter((f) => f.stage === stage);
   const rounds = c.rounds[stage] || 0;
-  if (!fx.length) return h('div.card.empty', 'Noch kein K.-o.-Baum.');
+  if (!fx.length) return h('div.card.empty', 'Noch kein K.O.-Baum.');
   const cell = (f, n) => {
     const g = f.games[0];
     const played = g && (g.status === 'live' || g.status === 'finished');
@@ -217,7 +257,7 @@ async function statsTab(c, phase) {
     statSort = statSort.key === k ? { key: k, desc: !statSort.desc } : { key: k, desc: def.desc };
     route();
   };
-  const phases = [['alle', 'Alle Spiele'], c.format !== 'ko' && ['gruppe', c.format === 'roundrobin' ? 'Liga' : 'Gruppenphase'], c.format !== 'roundrobin' && ['ko', 'K.-o.']].filter(Boolean);
+  const phases = [['alle', 'Alle Spiele'], c.format !== 'ko' && ['gruppe', c.format === 'roundrobin' ? 'Liga' : 'Gruppenphase'], c.format !== 'roundrobin' && ['ko', 'K.O.']].filter(Boolean);
   return h('div.stack',
     phases.length > 1 && h('nav.tn-sub', phases.map(([k, l]) => h('a' + (k === phase ? '.on' : ''), { href: `#/c/${c.id}/statistik/${k}` }, l))),
     rows.length ? h('div.card.st-card', h('div.st-wrap', h('table.st-table',
@@ -231,7 +271,7 @@ async function statsTab(c, phase) {
       : h('div.card.empty', 'Noch keine gespielten Spiele.'));
 }
 
-// ---------------- Bestleistungen ----------------
+// ---------------- Highlights (früher „Bestleistungen“) ----------------
 async function recordsTab(c, sub) {
   const r = await pub(`/api/public/competitions/${c.id}/records`);
   // 180 und 171–177 sind getrennte Kategorien (wie bei 3K, Nutzerwunsch)
@@ -246,7 +286,7 @@ async function recordsTab(c, sub) {
     { key: 'bullfinish', title: 'Bullfinish', unit: '' },
   ];
   const nav = h('nav.tn-sub',
-    h('a' + (!byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde` }, 'Nach Bestleistungsart'),
+    h('a' + (!byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde` }, 'Nach Highlight-Art'),
     h('a' + (byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde/spieler` }, 'Nach Spieler'));
   if (!byPlayer) {
     return h('div.stack', nav, sections.map((s) => {
@@ -272,9 +312,9 @@ async function recordsTab(c, sub) {
   }
   const list = [...players].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'de'));
   return h('div.stack', nav, list.length ? list.map(([name, items]) => h('div.card.rec',
-    h('h2', name, h('span.muted', { style: 'font-size:.85rem;margin-left:.5rem' }, `${items.length} Bestleistung${items.length > 1 ? 'en' : ''}`)),
+    h('h2', name, h('span.muted', { style: 'font-size:.85rem;margin-left:.5rem' }, `${items.length} Highlight${items.length > 1 ? 's' : ''}`)),
     h('table', h('tbody', items.map((e) => h('tr', { class: 'clickable', onclick: () => openGame(e.game_id) },
-      h('td', e.title), h('td.r.num', h('strong', `${e.value}${e.unit ? ' ' + e.unit : ''}`)))))))) : h('div.card.empty', 'Noch keine Bestleistungen.'));
+      h('td', e.title), h('td.r.num', h('strong', `${e.value}${e.unit ? ' ' + e.unit : ''}`)))))))) : h('div.card.empty', 'Noch keine Highlights.'));
 }
 
 // ---------------- Spieldetails (Highlights) ----------------
