@@ -63,6 +63,8 @@ const es = liveStream({
     } else if (!gameId) softRenderList();
   },
   boards: () => { if (!gameId) softRenderList(); },
+  // Verbindung war weg: Änderungen aus dieser Zeit nachholen (Ergebnis der Turnierleitung, neues nächstes Spiel)
+  reconnect: () => { if (gameId) reloadGame(); else softRenderList(); },
   // Spiel wurde gelöscht (z. B. auf einem anderen Gerät abgebrochen)
   removed: ({ id }) => {
     if (gameId && id === gameId && aborting !== id) { Outbox.discard(id); toast('Diese Partie wurde abgebrochen.'); location.hash = ''; }
@@ -78,9 +80,16 @@ function route() {
   if (id) openGame(id); else { gameId = null; match = null; releaseWake(); renderList(); }
 }
 
-/** Spiel am Tablet gestartet: gilt sofort als laufend (Live/Fernseher), nicht erst ab dem ersten Wurf. */
+/**
+ * Spiel am Tablet gestartet: gilt sofort als laufend (Live/Fernseher), nicht erst ab dem ersten Wurf.
+ * false = Server lehnt ab, weil an diesem Board noch ein anderes Spiel läuft.
+ */
 async function startOnServer(id) {
-  try { await api('POST', `/api/games/${id}/open`); } catch { /* offline: läuft dann ab der ersten Aufnahme */ }
+  try { await api('POST', `/api/games/${id}/open`); } catch (e) {
+    if (e.status === 409) { toast(e.message); return false; }
+    /* offline: läuft dann ab der ersten Aufnahme */
+  }
+  return true;
 }
 
 /** Spiel ohne einen einzigen Wurf verlassen: wieder „nächstes Spiel“ statt laufend. */
@@ -317,6 +326,9 @@ async function pick(g, data, { starter } = {}) {
     if (g.status === 'live') return toast(`Dieses Spiel läuft auf ${g.board_name}.`);
     if (!confirm(`Das Spiel ist ${g.board_name} zugewiesen. Trotzdem auf ${board.name} spielen?`)) return;
   }
+  // An einem Board läuft immer nur ein Spiel – prüfen, bevor das neue Spiel hierher geholt wird
+  const running = myId && data.games.find((x) => x.board_id === myId && x.status === 'live' && x.id !== g.id);
+  if (running) return toast(`Auf ${board.name} läuft noch ${running.names[0]} gegen ${running.names[1]}. Bitte erst zu Ende spielen oder abbrechen.`);
   if (g.needs_lineup) {
     const saved = await new Promise((resolve) => {
       dialog.replaceChildren(lineupForm(g, data.teams, (ng) => { dialog.close(); resolve(ng); }, () => { dialog.close(); resolve(null); }));
@@ -334,7 +346,7 @@ async function pick(g, data, { starter } = {}) {
   if (starter != null && starter !== (g.starter || 0)) {
     try { await api('PUT', `/api/games/${g.id}/starter`, { starter }); } catch (e) { if (e.status) toast(e.message); }
   }
-  if (myId) await startOnServer(g.id);
+  if (myId && !await startOnServer(g.id)) { renderList(); return; }
   location.hash = `game=${g.id}`;
 }
 
@@ -369,7 +381,10 @@ function friendlyForm(players, offline) {
         kind: d.kind, a: dbl ? [d.a1, d.a2] : [d.a1], b: dbl ? [d.b1, d.b2] : [d.b1],
         start_score: d.start_score, legs_to_win: d.legs_to_win, bull_after: d.bull_after, double_out: form.elements.double_out.checked, board_id: board?.id || null,
       });
-      if (board?.id) await startOnServer(g.id);
+      if (board?.id && !await startOnServer(g.id)) {
+        await api('POST', `/api/games/${g.id}/close`).catch(() => {}); // freies Spiel ohne Wurf wieder löschen
+        return;
+      }
       location.hash = `game=${g.id}`;
     } catch (err) { toast(err.message); }
   };
@@ -409,8 +424,9 @@ async function openGame(id) {
   dartBuf = []; dartMult = 1;
   requestWake();
   if (Outbox.entry(id)) refreshView(); // sofort lokalen Stand zeigen
+  const since = Outbox.rev(id);
   try {
-    Outbox.setServer(await api('GET', `/api/games/${id}`));
+    Outbox.setServer(await api('GET', `/api/games/${id}`), { since });
   } catch (e) {
     if (e.status === 401) return;
     if (!Outbox.entry(id)) {
@@ -425,7 +441,12 @@ async function openGame(id) {
 }
 
 async function reloadGame() {
-  try { if (Outbox.setServer(await api('GET', `/api/games/${gameId}`))) refreshView(); } catch { /* offline */ }
+  const id = gameId;
+  const since = Outbox.rev(id);
+  try { if (Outbox.setServer(await api('GET', `/api/games/${id}`), { since }) && gameId === id) refreshView(); } catch (e) {
+    // Spiel gibt es nicht mehr (gelöscht, während die Verbindung weg war)
+    if (e.status === 404 && gameId === id && aborting !== id) { Outbox.discard(id); toast('Diese Partie wurde abgebrochen.'); location.hash = ''; }
+  }
 }
 
 /** Name(n) einer Seite, im Doppel mit hervorgehobenem Werfer. */
@@ -715,7 +736,8 @@ function swapStarter() { return setStarter(match.starter ? 0 : 1); }
 
 async function setStarter(side) {
   try {
-    Outbox.setServer(await api('PUT', `/api/games/${gameId}/starter`, { starter: side }));
+    const since = Outbox.rev(gameId);
+    Outbox.setServer(await api('PUT', `/api/games/${gameId}/starter`, { starter: side }), { since });
     refreshView();
   } catch (e) { toast(e.status ? e.message : 'Anwurf tauschen geht nur mit Verbindung.'); }
 }
@@ -916,6 +938,7 @@ function renderFinished() {
     ['Ø 3-Dart', (p) => avgDot(p.average)],
     ['Ø First 9', (p) => avgDot(p.first9Average)],
     ['180', (p) => p.count180],
+    ['171+', (p) => p.count171],
     ['140+', (p) => p.count140],
     ['100+', (p) => p.count100],
     ['Höchstes Finish', (p) => p.highestFinish || '–'],

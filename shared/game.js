@@ -132,7 +132,7 @@ function computeState(match, visits) {
     legStarter: leg.starter,
     turn: winner === null && !draw ? leg.turn : null,
     players,
-    legs: legs.map((l) => ({ number: l.number, starter: l.starter, winner: l.winner, visits: l.visits })),
+    legs: legs.map((l) => ({ number: l.number, starter: l.starter, winner: l.winner, bull: !!l.bull, visits: l.visits })),
     lastVisit: visits.length ? pickVisit(visits[visits.length - 1]) : null,
   };
 }

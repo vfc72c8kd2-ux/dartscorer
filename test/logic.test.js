@@ -468,6 +468,36 @@ test('K.-o.: Best of 3, ab Halbfinale Best of 5', () => {
   assert.strictEqual(c2.ko_late_from, null);
 });
 
+test('Ausbullen: Spieldetails kennzeichnen das Leg (nicht „Finish 0“)', () => {
+  const { svc, player } = setup();
+  const g = svc.createFriendly({ a: [player('A')], b: [player('B')], legs_to_win: 1, bull_after: 9 });
+  for (let i = 0; i < 6; i++) svc.addVisit(g.id, { score: 26 });
+  svc.addVisit(g.id, { bull: true, winner: 1 });
+  const leg = svc.gameDetail(g.id).legs[0];
+  assert.strictEqual(leg.bull, true);
+  assert.strictEqual(leg.finish, null);
+  assert.strictEqual(leg.visits.at(-1).bull, true);
+});
+
+test('An einem Board läuft immer nur ein Spiel', () => {
+  const { svc, player } = setup();
+  const [a, b, c] = ['A', 'B', 'C'].map(player);
+  const [b1, b2] = ['Board 1', 'Board 2'].map((name) => svc.saveBoard({ name }).id);
+  const g1 = svc.createFriendly({ a: [a], b: [b], board_id: b1 });
+  const g2 = svc.createFriendly({ a: [a], b: [c], board_id: b1 });
+  svc.openGame(g1.id);
+  assert.throws(() => svc.openGame(g2.id), (e) => e.status === 409 && /Auf Board 1 läuft noch A gegen B/.test(e.message));
+  svc.openGame(g1.id); // dasselbe Spiel noch einmal öffnen geht
+  svc.addVisit(g1.id, { score: 60 });
+  // laufendes Spiel nicht auf ein Board umhängen, an dem schon eins läuft
+  svc.setBoard(g2.id, b2, { takeOver: true });
+  svc.openGame(g2.id);
+  svc.addVisit(g2.id, { score: 60 });
+  assert.throws(() => svc.setBoard(g2.id, b1, { force: true }), /läuft noch/);
+  svc.abortGame(g1.id);
+  assert.strictEqual(svc.setBoard(g2.id, b1, { force: true }).board_id, b1);
+});
+
 test('Ausbullen ab 45 Darts', () => {
   const { svc, player } = setup();
   const g0 = svc.createFriendly({ a: [player('A')], b: [player('B')], start_score: 501, legs_to_win: 2, bull_after: 45 });

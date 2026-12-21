@@ -9,7 +9,7 @@ wie hier gearbeitet wird.
 
 - **Sprache:** Mit dem Nutzer Deutsch, einfach und ohne Fachjargon (der Nutzer ist kein Entwickler und arbeitet oft am Handy).
   Die gesamte Oberfläche, Fehlermeldungen, Kommentare, Commit-Messages und das README sind auf **Deutsch**.
-- **Tests:** `npm test` (Node-Testrunner, ~25 Tests). Vor jedem Commit ausführen; neue Regeln bekommen einen Test.
+- **Tests:** `npm test` (Node-Testrunner, knapp 80 Tests). Vor jedem Commit ausführen; neue Regeln bekommen einen Test.
   Wo möglich eine Gegenprobe machen (Regel abschalten → Test muss scheitern).
 - **Im Browser prüfen:** Server starten (`PORT=3123 DB_FILE=<scratch>/t.db ADMIN_PASSWORD=… npm start`) und mit
   Playwright durchklicken; Screenshots dem Nutzer schicken. Bei Oberflächen-Änderungen immer ansehen, nicht nur testen.
@@ -186,6 +186,12 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Partie abbrechen** (Tablet, „Menü“ → „Partie abbrechen“, auch Rolle Schreiber; `abortGame`, `POST /api/games/:id/abort`):
   freies Spiel → gelöscht; Wettbewerbsspiel → alle Aufnahmen gelöscht, Board frei, wieder offen. Beendete Spiele nicht.
   Nur online; offene Outbox-Eingaben des Spiels werden verworfen.
+- **An einem Board läuft immer nur ein Spiel** (21.12.2026): `openGame` und das Umhängen laufender Spiele lehnen mit 409 ab (`checkBoardFree`),
+  das Tablet zeigt „Auf Board 1 läuft noch …“. `addVisit` prüft das bewusst nicht (offline geworfene Aufnahmen dürfen nicht verloren gehen).
+- **Nach einem Verbindungsaussetzer neu laden** (21.12.2026): `liveStream({ reconnect })` in common.js, für Scorer, Verwaltung, Turnierseite und `/tv`
+  (vorher zeigte das Tablet das alte nächste Spiel). **Verspätete Antworten:** vor jeder Abfrage `Outbox.rev(id)` merken und als `since`
+  an `Outbox.setServer` geben; wurde inzwischen etwas eingegeben, wird die Antwort verworfen (Test: `test/outbox.test.js`).
+- Knöpfe in der Kopfzeile des Scorers 48 px hoch (flaches Querformat 42 px), vorher 32 px.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
 - **Checkout-Wege** (Double Out) aus fester Tabelle nach dartcoach.de/dart-checkout (`CHECKOUT_TABLE` in `shared/darts.js`,
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).

@@ -67,7 +67,7 @@ function softRefresh() {
     } catch { /* ignorieren */ }
   }, 400);
 }
-liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh });
+liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh, reconnect: softRefresh });
 
 function openDialog(content, wide = false) {
   dialog.classList.toggle('wide', !!wide);

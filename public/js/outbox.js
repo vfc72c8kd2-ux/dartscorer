@@ -35,6 +35,10 @@ const Outbox = (() => {
     ids.slice(15).forEach((id) => { if (!store[id].ops.length) delete store[id]; });
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch { /* Speicher voll/gesperrt */ }
   }
+  // Zähler je Spiel: steigt bei jeder Eingabe und jeder Antwort auf eine Eingabe (siehe setServer)
+  const revs = {};
+  const bump = (id) => { revs[id] = (revs[id] || 0) + 1; };
+  const rev = (id) => revs[id] || 0;
   function emit(matchId, info) { listeners.forEach((fn) => fn(matchId, info)); }
 
   function uid() {
@@ -45,11 +49,17 @@ const Outbox = (() => {
 
   const lastServerId = (m) => (m.visits.length ? m.visits[m.visits.length - 1].id : 0);
 
-  /** Server-Stand übernehmen (nur wenn nichts mehr offen ist, sonst würde er Eingaben überdecken). */
-  function setServer(match, { force = false } = {}) {
+  /**
+   * Server-Stand übernehmen (nur wenn nichts mehr offen ist, sonst würde er Eingaben überdecken).
+   * since: Zähler rev(id) vor der Anfrage. Wurde seitdem etwas eingegeben, ist die Antwort veraltet und wird
+   * verworfen – sonst spränge der Stand bei langsamem WLAN zurück und die nächste Aufnahme ginge verloren.
+   */
+  function setServer(match, { since } = {}) {
     const e = store[match.id];
-    if (e && e.ops.length && !force) return false;
-    store[match.id] = { server: match, ops: e && !force ? e.ops : [], touched: Date.now() };
+    if (e && e.ops.length) return false;
+    if (e && since !== undefined && since !== rev(match.id)) return false;
+    // Vorhandenen Eintrag behalten: Die laufende Übertragung (flush) arbeitet mit demselben Objekt
+    if (e) { e.server = match; e.touched = Date.now(); } else store[match.id] = { server: match, ops: [], touched: Date.now() };
     save();
     return true;
   }
@@ -80,6 +90,7 @@ const Outbox = (() => {
     const e = store[matchId];
     const op = { type: 'visit', client_id: uid(), score, darts: darts ?? null, ...extra };
     e.ops.push(op);
+    bump(matchId);
     e.touched = Date.now();
     save();
     emit(matchId);
@@ -122,6 +133,7 @@ const Outbox = (() => {
     } else {
       e.ops.push({ type: 'undo', expect: last.id, expect_client: last.client_id || null });
     }
+    bump(matchId);
     e.touched = Date.now();
     save();
     emit(matchId);
@@ -188,6 +200,7 @@ const Outbox = (() => {
               m = await request('DELETE', `/api/games/${id}/visits/last?${qs}`);
             }
             if (e.ops[0] === op) e.ops.shift();
+            bump(id);
             e.server = m;
             e.touched = Date.now();
             save();
@@ -203,6 +216,7 @@ const Outbox = (() => {
             // Konflikt / ungültig: offene Eingaben dieses Spiels verwerfen
             const dropped = e.ops.length;
             e.ops = [];
+            bump(id);
             try { e.server = await request('GET', `/api/games/${id}`); } catch { /* später */ }
             save();
             emit(Number(id), { conflict: err.message, dropped });
@@ -235,7 +249,7 @@ const Outbox = (() => {
   setTimeout(flush, 0);
 
   return {
-    view, entry, setServer, addVisit, undo, flagBull, setThrower, discard, flush, pendingCount,
+    view, entry, rev, setServer, addVisit, undo, flagBull, setThrower, discard, flush, pendingCount,
     get status() { return status; },
     retryNow() { retryDelay = 1000; flush(); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

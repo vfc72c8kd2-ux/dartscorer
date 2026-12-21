@@ -91,11 +91,11 @@ function show(src, { zoomable = false, back: withBack = true } = {}) {
 window.addEventListener('hashchange', route);
 // Link in der Verwaltung geändert → neu laden (Server-Sent Events wie die Live-Ansicht)
 try {
-  const es = new EventSource('/api/live/stream');
-  es.addEventListener('tv', async () => {
+  const update = async () => {
     const before = `${settings.extern_on}|${settings.extern_url}`;
     try { const res = await fetch('/api/public/tv'); if (res.ok) settings = await res.json(); } catch { /* egal */ }
     if (`${settings.extern_on}|${settings.extern_url}` !== before || !location.hash) route();
-  });
+  };
+  liveStream({ tv: update, reconnect: update });
 } catch { /* egal */ }
 load();

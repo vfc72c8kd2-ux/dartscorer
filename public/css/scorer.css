@@ -3,6 +3,8 @@ body.scorer { height: 100dvh; overflow: clip; user-select: none; -webkit-user-se
 body.scorer #app { height: 100%; display: flex; flex-direction: column; }
 
 .s-top { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-md); background: var(--color-paper); border-bottom: var(--rule-heavy) solid var(--color-ink); }
+/* Knöpfe oben groß genug zum Treffen (vorher 32 px) */
+.s-top button.small { min-height: 48px; padding-inline: var(--space-lg); font-size: var(--text-md); }
 .s-top .title { font: 700 var(--text-md)/1.2 var(--font-body); color: var(--color-ink); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .s-top .conn { width: 10px; height: 10px; background: var(--color-go); }
 .s-top .conn.off { background: var(--color-live); }
@@ -311,6 +313,7 @@ body.scorer { --font-display: "Rajdhani", ui-sans-serif, system-ui, sans-serif; 
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .s-top { padding-block: 2px; }
+  .s-top button.small { min-height: 42px; }
   .sb-grid span { font-size: .7rem; }
   .sb-grid b { font-size: 1rem; }
   .sb-side .checkout { font-size: 1.05rem; min-height: 1.1em; margin-top: 0; }

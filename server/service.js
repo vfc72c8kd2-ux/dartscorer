@@ -1104,6 +1104,7 @@ function createService(db, emitter) {
       if (g.status === 'live') throw conflict(`Dieses Spiel läuft bereits auf ${g.board_name}.`);
       if (!takeOver) throw conflict(`Dieses Spiel wurde gerade ${g.board_name} zugewiesen.`);
     }
+    if (boardId && g.board_id !== boardId && g.visits.length && g.status === 'live') checkBoardFree(boardId, id);
     q('UPDATE games SET board_id=? WHERE id=?').run(boardId, id);
     // Board gewechselt oder entfernt: ein nur gestartetes Spiel (ohne Wurf) muss neu gestartet werden
     if (g.opened && !g.visits.length && g.board_id !== boardId) q('UPDATE games SET opened=0 WHERE id=?').run(id);
@@ -1112,6 +1113,14 @@ function createService(db, emitter) {
     emitGame(id);
     events.emit('boards');
     return getGame(id);
+  }
+
+  /** An einem Board kann nur ein Spiel laufen. */
+  function checkBoardFree(boardId, gameId) {
+    const other = q(`SELECT id FROM games WHERE board_id=? AND status='live' AND id<>?`).get(boardId, gameId);
+    if (!other) return;
+    const o = getGame(other.id);
+    throw conflict(`Auf ${o.board_name} läuft noch ${o.names[0]} gegen ${o.names[1]}. Bitte erst zu Ende spielen oder abbrechen.`);
   }
 
   /**
@@ -1123,6 +1132,7 @@ function createService(db, emitter) {
     if (g.status === 'finished' || g.opened) return g;
     if (g.status === 'waiting') throw userError(g.needs_lineup ? 'Bitte zuerst die Aufstellung eintragen.' : 'Dieses Spiel kann noch nicht gespielt werden.');
     if (!g.board_id) throw userError('Das Spiel hat noch kein Board.');
+    checkBoardFree(g.board_id, id);
     tx(db, () => {
       q('UPDATE games SET opened=1 WHERE id=?').run(id);
       ensureMarker(id);
@@ -1510,7 +1520,7 @@ function createService(db, emitter) {
         darts: [0, 1].map((i) => l.visits.filter((v) => v.slot === i).reduce((n, v) => n + v.darts, 0)),
         finish: l.winner != null && !l.bull ? fin.score : null,
         bullFinish: !!(raw && raw.bull_finish),
-        visits: l.visits.map((v) => ({ slot: v.slot, score: v.score, bust: v.bust, remaining: v.remaining, darts: v.darts })),
+        visits: l.visits.map((v) => ({ slot: v.slot, score: v.score, bust: v.bust, remaining: v.remaining, darts: v.darts, bull: !!v.bull })),
       };
     });
     const { visits, ...rest } = g;

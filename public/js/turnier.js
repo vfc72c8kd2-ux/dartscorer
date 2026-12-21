@@ -49,7 +49,7 @@ document.addEventListener('touchend', (e) => {
 
 // Bei neuen Würfen/Ergebnissen still aktualisieren
 let t = null;
-liveStream({ game: soft, competition: soft });
+liveStream({ game: soft, competition: soft, reconnect: soft });
 function soft() {
   if (dialog.open || !current) return;
   clearTimeout(t);
@@ -363,6 +363,6 @@ async function openGame(id) {
       h('div.gd-visits', [0, 1].map((i) => h('div',
         h('div.muted', { style: 'font-size:.8rem;margin-bottom:.2rem' }, g.names[i] + (l.starter === i ? ', Anwurf' : '') + `, Ø ${legAvg(l, i)}`),
         l.visits.filter((v) => v.slot === i).map((v) => h('div.gd-visit' + (v.bust ? '.bust' : '') + (v.score >= 171 ? '.max' : '') + (v.remaining === 0 ? '.fin' : ''),
-          h('span', v.score), h('span.muted', v.remaining))))))))));
+          h('span', v.bull ? 'Ausbullen' : v.score), h('span.muted', v.remaining))))))))));
   dialog.showModal();
 }

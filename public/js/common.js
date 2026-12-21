@@ -137,7 +137,7 @@ function fixtureTitle(g) {
 }
 
 /** Average mit Punkt (Nutzerwunsch 13.12.2026: überall „72.0“ statt „72,0“). */
-function fmtAvg(n) { return (n || 0).toFixed(2); }
+function fmtAvg(n) { return (n || 0).toFixed(1); }
 
 function fmtDate(s) {
   if (!s) return '';
@@ -156,11 +156,21 @@ function roundName(round, rounds) {
 
 function groupLetter(n) { return String.fromCharCode(64 + n); }
 
-/** Live-Verbindung mit automatischem Reconnect (EventSource macht das selbst). */
+/**
+ * Live-Verbindung mit automatischem Reconnect (EventSource macht das selbst).
+ * handlers.reconnect: läuft, wenn die Verbindung nach einem Aussetzer wieder da ist. Was in der Zwischenzeit passiert
+ * ist, wurde nicht gemeldet, darum muss die Seite dann einmal neu laden.
+ */
 function liveStream(handlers) {
   const es = new EventSource('/api/live/stream');
-  for (const [type, fn] of Object.entries(handlers)) {
+  const { reconnect, ...types } = handlers;
+  for (const [type, fn] of Object.entries(types)) {
     es.addEventListener(type, (e) => fn(JSON.parse(e.data)));
+  }
+  if (reconnect) {
+    let lost = false;
+    es.addEventListener('error', () => { lost = true; });
+    es.addEventListener('open', () => { if (lost) { lost = false; reconnect(); } });
   }
   return es;
 }

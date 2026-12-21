@@ -369,6 +369,8 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
   Der Spielstand wird lokal mit derselben Spiellogik berechnet wie auf dem Server (`shared/game.js`).
 - Kopfzeile: grüner Punkt = alles übertragen, „Übertrage …“, rot „Offline · n wartend“ (antippen = erneut versuchen).
   Noch nicht übertragene Aufnahmen sind gestrichelt umrandet.
+- Ist die Verbindung wieder da, holt sich das Tablet von selbst den aktuellen Stand (nächstes Spiel, eingetragene Ergebnisse).
+- An einem Board läuft immer nur ein Spiel; ein zweites lässt sich erst starten, wenn das erste beendet oder abgebrochen ist.
 - Undo funktioniert auch offline. Nicht übertragene Eingaben überstehen auch ein Neuladen der Seite.
 - Doppelte Übertragung nach Verbindungsabbruch ist ausgeschlossen (Geräte-ID je Aufnahme).
 - Hat ein anderes Gerät dasselbe Spiel inzwischen geändert, erkennt der Server den Konflikt; das Tablet
