@@ -14,9 +14,6 @@ const fmt1 = (n) => (n || 0).toFixed(1);
 const avg1 = (points, darts) => (darts ? ((points / darts) * 3).toFixed(1) : '–');
 const STAGE_TAB = { spiele: 'Spiele', tabelle: 'Tabelle', ko: 'K.O.', trost: 'Trostrunde', statistik: 'Statistik', rekorde: 'Highlights' };
 
-window.addEventListener('hashchange', route);
-route();
-
 // Am Handy zwischen den Reitern wischen (Nutzerwunsch 20.12.2026): links = nächster, rechts = vorheriger Reiter.
 // Nicht in Bereichen, die selbst seitlich scrollen (Statistik-Tabelle, K.-o.-Baum, Reiterleiste), und nicht im Spiel-Fenster.
 let tabNav = null; // { id, tabs, tab } des gerade angezeigten Turniers
@@ -366,3 +363,7 @@ async function openGame(id) {
           h('span', v.bull ? 'Ausbullen' : v.score), h('span.muted', v.remaining))))))))));
   dialog.showModal();
 }
+
+// Erst ganz am Ende starten: vorher sind die mit let/const angelegten Werte oben noch nicht da (Seite blieb sonst leer)
+window.addEventListener('hashchange', route);
+route();

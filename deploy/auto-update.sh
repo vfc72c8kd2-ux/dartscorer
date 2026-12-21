@@ -9,7 +9,7 @@
 #      Abhängigkeiten nur bei Bedarf neu installieren
 #   3. Probelauf: neue Version mit einer Kopie der Datenbank auf einem Nebenport starten
 #   4. startet sie nicht → zurück auf die vorherige Version (diese Version wird beim nächsten Mal übersprungen)
-# Ergebnis steht in /var/lib/dartscorer/update-status.json (Verwaltung → Boards → „Updates“).
+# Ergebnis steht in /var/lib/dartscorer/update-status.json (Verwaltung → Einstellungen → „Updates“).
 # Ausschalten: Datei /var/lib/dartscorer/auto-update-aus (macht der Knopf in der Verwaltung).
 # Eine fest eingestellte ältere Version (git checkout v1.0) wird nie automatisch ersetzt.
 #

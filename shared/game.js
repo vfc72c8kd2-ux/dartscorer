@@ -192,11 +192,41 @@ function buildVisit(match, state, input) {
   return { leg: state.currentLeg, slot, score, darts, bust: bust ? 1 : 0, bull_finish: bullFinish };
 }
 
+/**
+ * Ältere Aufnahme im laufenden Leg korrigieren (Nutzerwunsch 21.12.2026, nur laufendes Leg).
+ * Liefert { score, darts, bust, bull_finish } für die Aufnahme an Stelle index. Wirft, wenn die späteren Aufnahmen des
+ * Spielers dann nicht mehr passen oder das Leg damit beendet wäre (dafür gibt es Undo). Ein als Bust eingetragener
+ * späterer Wurf bleibt Bust; er lässt sich selbst korrigieren.
+ */
+function editVisit(match, visits, index, scoreInput) {
+  const state = computeState(match, visits);
+  const v = visits[index];
+  if (!v) throw userError('Diese Aufnahme gibt es nicht mehr.');
+  if (state.finished) throw userError('Das Spiel ist bereits beendet.');
+  if (v.leg !== state.currentLeg) throw userError('Nur Aufnahmen im laufenden Leg lassen sich korrigieren.');
+  const score = scoreInput === '' || scoreInput == null ? NaN : Number(scoreInput);
+  if (!Darts.isValidVisitScore(score)) throw userError(`${scoreInput ?? ''} ist keine gültige Aufnahme.`);
+  const min = match.double_out ? 2 : 1; // kleinster Rest, mit dem es weitergeht
+  let rem = match.start_score;
+  let bust = 0;
+  visits.forEach((x, i) => {
+    if (x.leg !== v.leg || x.slot !== v.slot) return;
+    if (i === index) {
+      if (rem - score === 0) throw userError('Damit wäre das Leg beendet. Bitte mit Undo zurückgehen und den Checkout neu eintragen.');
+      if (rem - score < min) bust = 1; else rem -= score;
+    } else if (!x.bust) {
+      rem -= x.score;
+      if (i > index && rem < min) throw userError('Das passt nicht zu den späteren Aufnahmen: Der Rest würde zu klein. Bitte zuerst die spätere Aufnahme korrigieren.');
+    }
+  });
+  return { score, darts: 3, bust, bull_finish: 0 };
+}
+
 function userError(msg) {
   const e = new Error(msg);
   e.status = 400;
   return e;
 }
 
-return { computeState, buildVisit, userError };
+return { computeState, buildVisit, editVisit, userError };
 });

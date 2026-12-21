@@ -348,3 +348,39 @@ body.scorer { --font-display: "Rajdhani", ui-sans-serif, system-ui, sans-serif; 
   .s-starter { padding-top: 2px; padding-bottom: 2px; }
   .s-starter-btn { min-height: 38px; }
 }
+
+/* Aufnahme korrigieren (Menü): Aufnahmen des laufenden Legs je Spieler, danach eigenes Ziffernfeld */
+.fix-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); margin-top: var(--space-md); }
+.fix-cols > div { display: grid; align-content: start; gap: var(--space-xs); min-width: 0; }
+.fix-name { font: 700 var(--text-lg)/1.2 var(--font-body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fix-row { display: flex; justify-content: space-between; align-items: center; min-height: 48px; padding: 0 var(--space-md); font-size: var(--text-lg); font-variant-numeric: tabular-nums; }
+.fix-row span { color: var(--color-ink-2); }
+.fix-row.fix-head { min-height: 0; font-size: var(--text-sm); }
+.fix-val { display: grid; place-items: center; min-height: 64px; margin-top: var(--space-sm); border: 2px solid var(--color-rule); border-radius: var(--radius-card); font: 700 2.6rem/1 var(--font-display); }
+.fix-info { min-height: 2.6em; margin: var(--space-xs) 0; text-align: center; font: 500 var(--text-md)/1.3 var(--font-body); color: var(--color-ink-2); }
+.fix-info.bad { color: var(--color-next); }
+.fix-pad { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
+.fix-pad .key { min-height: clamp(44px, 9dvh, 72px); touch-action: none; }
+.fix-pad .key:not(.ok) { background: color-mix(in oklab, var(--color-ink) 10%, var(--color-paper-2)); }
+.fix-pad .key.ok { font-size: var(--text-lg); }
+.fix-pad .key:disabled { opacity: .4; }
+.fix-back { width: 100%; min-height: 48px; margin-top: var(--space-sm); }
+@media (max-height: 520px) {
+  .fix-val { min-height: 48px; margin-top: 0; font-size: 2rem; }
+  .fix-info { min-height: 1.3em; }
+  .fix-back { min-height: 42px; }
+}
+
+/* Spielende: alles ohne Scrollen, Knöpfe und Countdown bleiben unten sichtbar */
+.s-finished { padding-block: clamp(6px, 2dvh, var(--space-lg)); }
+.s-finished .winner { margin-block: clamp(2px, 1dvh, 12px) clamp(6px, 2dvh, 24px); font-size: clamp(1.8rem, 7dvh, 4rem); }
+.s-finished table { margin-bottom: clamp(6px, 2dvh, var(--space-lg)); }
+.s-finished td, .s-finished th { padding-block: clamp(1px, .9dvh, 12px); }
+.s-finished .row button { min-height: clamp(42px, 7dvh, 60px); }
+@media (max-height: 520px) {
+  .s-finished { padding-block: 4px; }
+  .s-finished td, .s-finished th { padding-block: 1px; font-size: .85rem; line-height: 1.2; }
+  .s-finished #auto-next { margin-top: 2px !important; }
+}
+/* Meldungen am Spielende oben, damit sie die Knöpfe nicht verdecken */
+body:has(.s-finished) .toast { bottom: auto; top: var(--space-sm); }

@@ -45,3 +45,33 @@ test('Tablet: verspätete Server-Antwort überschreibt keine neuere Aufnahme', a
   // ohne neue Eingabe wird der Server-Stand übernommen
   assert.strictEqual(Outbox.setServer(game(), { since: Outbox.rev(1) }), true);
 });
+
+test('Tablet: Aufnahme korrigieren offline, danach Übertragung in der richtigen Reihenfolge', async () => {
+  let online = false;
+  const sent = [];
+  const Outbox = load(async (url, opt) => {
+    if (!online) throw new Error('offline');
+    sent.push([opt.method, JSON.parse(opt.body).score]);
+    const e = Outbox.entry(1); // Server bestätigt: Stand nach dieser Eingabe
+    const b = JSON.parse(opt.body);
+    const vs = e.server.visits.map((v) => ({ ...v }));
+    if (opt.method === 'POST') vs.push({ id: vs.length + 1, leg: 1, slot: vs.length % 2, score: b.score, darts: 3, bust: 0, client_id: b.client_id });
+    else vs.find((v) => v.client_id === b.client_id).score = b.score;
+    return { ok: true, status: 200, json: async () => game(vs) };
+  });
+  Outbox.setServer(game());
+  Outbox.addVisit(1, 100);
+  Outbox.addVisit(1, 26);
+  const first = Outbox.view(1).visits[0];
+  Outbox.edit(1, first, 140);
+  assert.strictEqual(Outbox.view(1).state.players[0].remaining, 361);
+  assert.throws(() => Outbox.edit(1, first, 179), /keine gültige/);
+  assert.strictEqual(Outbox.view(1).pending, 3);
+  await tick();
+  online = true;
+  Outbox.retryNow();
+  await tick();
+  assert.deepStrictEqual(sent, [['POST', 100], ['POST', 26], ['PUT', 140]]);
+  assert.strictEqual(Outbox.pendingCount(), 0);
+  assert.strictEqual(Outbox.view(1).state.players[0].remaining, 361);
+});

@@ -66,6 +66,8 @@ const Outbox = (() => {
 
   function entry(matchId) { return store[matchId] || null; }
 
+  const sameVisit = (v, ref) => (ref.client_id ? v.client_id === ref.client_id : v.id === ref.visit_id);
+
   /** Lokaler Stand: Server-Aufnahmen + offene Operationen. */
   function view(matchId) {
     const e = store[matchId];
@@ -81,6 +83,9 @@ const Outbox = (() => {
         } catch { /* ungültig geworden – Server entscheidet */ }
       } else if (op.type === 'undo') {
         visits.pop();
+      } else if (op.type === 'edit') {
+        const i = visits.findIndex((v) => sameVisit(v, op));
+        try { Object.assign(visits[i], Game.editVisit(m, visits, i, op.score)); } catch { /* Server entscheidet */ }
       }
     }
     return { ...m, visits, state: Game.computeState(m, visits), pending: e.ops.length };
@@ -119,6 +124,20 @@ const Outbox = (() => {
     else e.ops.push({ type: 'thrower', client_id: clientId, player_id: playerId });
     e.touched = Date.now();
     save();
+    flush();
+  }
+
+  /** Ältere Aufnahme im laufenden Leg korrigieren; ref = { client_id, id } der Aufnahme. Wirft, wenn es nicht passt. */
+  function edit(matchId, ref, score) {
+    const e = store[matchId];
+    const v = view(matchId);
+    const op = { type: 'edit', client_id: ref.client_id || null, visit_id: ref.id, score: Number(score) };
+    Game.editVisit(e.server, v.visits, v.visits.findIndex((x) => sameVisit(x, op)), score);
+    e.ops.push(op);
+    bump(matchId);
+    e.touched = Date.now();
+    save();
+    emit(matchId);
     flush();
   }
 
@@ -193,6 +212,8 @@ const Outbox = (() => {
               m = await request('PUT', `/api/games/${id}/bullfinish`, { client_id: op.client_id, value: 1 });
             } else if (op.type === 'thrower') {
               m = await request('PUT', `/api/games/${id}/thrower`, { client_id: op.client_id, player_id: op.player_id });
+            } else if (op.type === 'edit') {
+              m = await request('PUT', `/api/games/${id}/visits`, { client_id: op.client_id, visit_id: op.visit_id, score: op.score });
             } else {
               const qs = new URLSearchParams();
               if (op.expect_client) qs.set('expect_client', op.expect_client);
@@ -249,7 +270,7 @@ const Outbox = (() => {
   setTimeout(flush, 0);
 
   return {
-    view, entry, rev, setServer, addVisit, undo, flagBull, setThrower, discard, flush, pendingCount,
+    view, entry, rev, setServer, addVisit, edit, undo, flagBull, setThrower, discard, flush, pendingCount,
     get status() { return status; },
     retryNow() { retryDelay = 1000; flush(); },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },

@@ -1,6 +1,6 @@
 'use strict';
 /*
- * Anzeige des automatischen Updates in der Verwaltung (Boards → „Updates“).
+ * Anzeige des automatischen Updates in der Verwaltung (Einstellungen → „Updates“).
  * Das Update selbst macht deploy/auto-update.sh beim Hochfahren; hier wird nur gelesen, was es festgehalten hat,
  * und die Datei zum Ausschalten angelegt bzw. entfernt (im Datenordner, gehört dem Programm).
  */
@@ -32,7 +32,7 @@ function createUpdateInfo({ dataDir = null, unitFile = '/etc/systemd/system/dart
   function setEnabled(on) {
     if (!dataDir) throw Object.assign(new Error('Kein Datenordner – automatisches Update gibt es nur auf dem Vereinsrechner.'), { status: 400 });
     if (on) fs.rmSync(file('auto-update-aus'), { force: true });
-    else fs.writeFileSync(file('auto-update-aus'), 'Automatisches Update beim Hochfahren ist ausgeschaltet (Verwaltung → Boards → Updates).\n');
+    else fs.writeFileSync(file('auto-update-aus'), 'Automatisches Update beim Hochfahren ist ausgeschaltet (Verwaltung → Einstellungen → Updates).\n');
     return status();
   }
 

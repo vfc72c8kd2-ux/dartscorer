@@ -214,7 +214,7 @@ Das Gerät muss im **Vereins-WLAN** sein.
     Ein gemeinsames Konto reicht für alle Tablets.
 
 5. **Spieler** → alle Spieler anlegen, die mitspielen.
-6. Optional: **Boards → Fernseher** → Link für Ligaspiele bei 3K Live eintragen
+6. Optional: **Einstellungen → Fernseher** → Link für Ligaspiele bei 3K Live eintragen
     (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).
 
 ---
@@ -247,7 +247,7 @@ Gilt für **Android-Tablets mit Chrome**.
   (Standard 225 % = zwei Boards füllen den Fernseher).
 - **Auswahl** unten links → zurück zur Auswahl.
 - Den Mauszeiger einfach liegen lassen – er verschwindet nach ein paar Sekunden.
-- Die Auswahl mit dem Ligaspiel gibt es nur, wenn in der Verwaltung unter **Boards → Fernseher** das Häkchen
+- Die Auswahl mit dem Ligaspiel gibt es nur, wenn in der Verwaltung unter **Einstellungen → Fernseher** das Häkchen
   **„Ligaspiel-Live am Fernseher anbieten“** gesetzt ist (standardmäßig aus). Ohne Häkchen zeigt der Fernseher sofort die
   Turnier-Live-Ansicht, ganz ohne Auswahl.
 
@@ -295,15 +295,15 @@ Turnier schon läuft. Die anderen Boards zeigen dann keine Spiele dieses Turnier
 **QR-Code am Tablet:** Beim nächsten Spiel zeigt jedes Tablet einen großen QR-Code. Wer ihn mit dem Handy scannt
 (Kamera-App), sieht Tabellen, Spiele und Statistik des Turniers. Das Handy muss dafür im Vereins-WLAN sein –
 außer Live und Statistiken sind auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel): Dann unter
-**Boards → „Von außen erreichbar“** die Internetadresse eintragen (z. B. `https://dart.meinverein.de`). Die QR-Codes
+**Einstellungen → „Von außen erreichbar“** die Internetadresse eintragen (z. B. `https://dart.meinverein.de`). Die QR-Codes
 zeigen ab dem nächsten Neuladen der Tablets dorthin und funktionieren auch im Gastnetz und mit mobilen Daten.
 
-**Statistiken auch bei ausgeschaltetem Rechner:** Unter **Boards → „Kopie bei Cloudflare“** einmal den Schlüssel von
+**Statistiken auch bei ausgeschaltetem Rechner:** Unter **Einstellungen → „Kopie bei Cloudflare“** einmal den Schlüssel von
 Cloudflare einfügen (die Schritte stehen dort). Danach legt der Rechner nach jeder Änderung automatisch eine Kopie der
 Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Internetadresse diese Kopie mit dem Hinweis
 „Stand vom …“. Live gibt es nur, solange der Rechner läuft.
 
-**Online-Anmeldung zum Training** (statt Umfrage in der Gruppe): Unter **Boards → „Online-Anmeldung zum Training“**
+**Online-Anmeldung zum Training** (statt Umfrage in der Gruppe): Unter **Einstellungen → „Online-Anmeldung zum Training“**
 einschalten, den **Trainingstag** (z. B. Mittwoch) festlegen und wählen, von welchem Turnier die Einstellungen
 übernommen werden (Modus, Best of, Boards …). Ein **Vereins-Code** ist freiwillig: Leer = jeder mit dem Link kann sich
 anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link `https://<Internetadresse>/anmeldung` in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt **„Ich bin dabei“**.
@@ -339,6 +339,8 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 | Checkout | Rest eintippen → OK → Anzahl Darts wählen. Oder: grüne Taste **1/2/3 gedrückt halten** |
 | Rest statt Punkte | verbleibenden Rest eintippen → **Rest** (rechts neben der Aufnahmezeile) |
 | Fehler korrigieren | **Undo** nimmt die letzte Aufnahme zurück |
+| Nach dem Spiel | Das Tablet geht nach 30 Sekunden von selbst zum nächsten Spiel (Antippen verlängert). Bei freien Spielen gibt es „Revanche“ mit getauschtem Anwurf |
+| Ältere Aufnahme korrigieren | **Menü**, „Aufnahme korrigieren“: Aufnahme antippen, richtige Punktzahl eintippen, „Speichern“ (nur im laufenden Leg) |
 | Anwurf tauschen | vor dem ersten Wurf: **Anwurf tauschen** oder auf den anderen Spieler tippen |
 | Jeden Pfeil einzeln | oben **Menü** → **Eingabe: jeden Pfeil einzeln**. Dann ggf. **Double/Triple**, danach die Zahl. Nach 3 Pfeilen, bei Checkout oder Überworfen wird automatisch eingetragen |
 | Vollbild | schaltet sich beim ersten Antippen ein; oben **Menü** → **Vollbild ausschalten** bzw. **einschalten** (gilt für dieses Gerät) |
@@ -406,7 +408,7 @@ Alle Befehle im Terminal des Pi, im Ordner `dartscorer` (vorher `cd dartscorer`)
 **Automatisches Update:** Bei jedem Einschalten schaut der Pi, ob es eine neue Version gibt, und spielt sie ein
 (vorher wird gesichert). Das Hochfahren dauert dadurch höchstens etwa eine Minute länger. Ohne Internet startet einfach
 die bisherige Version. Startet eine neue Version nicht richtig, nimmt der Pi von selbst wieder die vorherige.
-In der Verwaltung unter **Boards → Updates** steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
+In der Verwaltung unter **Einstellungen → Updates** steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
 dort lässt sich das automatische Update auch aus- und einschalten.
 
 **Neue Version macht Probleme? Zurück auf die letzte gute Version:**

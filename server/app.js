@@ -20,9 +20,11 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.use(auth.middleware);
   app.use('/api', auth.csrf);
 
+  const SENT = Symbol('Antwort schon verschickt');
   const wrap = (fn) => (req, res) => {
     try {
       const out = fn(req, res);
+      if (out === SENT) return;
       if (out === undefined) res.status(204).end();
       else res.json(out);
     } catch (e) {
@@ -32,6 +34,19 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
     }
   };
   const id = (req) => Number(req.params.id);
+  /**
+   * Öffentliche Antworten einmal berechnen und für alle Zuschauer wiederverwenden, bis sich in der Datenbank etwas ändert
+   * (viele Handys auf der Turnierseite laden nach jeder Aufnahme gleichzeitig neu). total_changes() zählt jede Änderung.
+   */
+  const changes = db.prepare('SELECT total_changes() AS n');
+  let shared = { n: -1, texts: new Map() };
+  const once = (key, fn) => {
+    const { n } = changes.get();
+    if (shared.n !== n) shared = { n, texts: new Map() };
+    if (!shared.texts.has(key)) shared.texts.set(key, JSON.stringify(fn()));
+    return shared.texts.get(key);
+  };
+  const wrapShared = (key, fn) => wrap((req, res) => { res.type('json').send(once(key(req), () => fn(req))); return SENT; });
   const anyUser = auth.requireRole();
   const admin = auth.requireRole('admin');
   const kopie = createKopie({ db, svc, events, ...kopieOptions });
@@ -124,6 +139,7 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.post('/api/fixtures/:id/swap', admin, wrap((req) => svc.swapHomeAway(id(req))));
   app.get('/api/fixtures/:id/highlights', anyUser, wrap((req) => svc.fixtureHighlights(id(req))));
   app.post('/api/games/:id/visits', anyUser, wrap((req) => svc.addVisit(id(req), req.body)));
+  app.put('/api/games/:id/visits', anyUser, wrap((req) => svc.correctVisit(id(req), req.body || {})));
   app.put('/api/games/:id/result', admin, wrap((req) => svc.setResult(id(req), req.body || {})));
   app.delete('/api/games/:id/result', admin, wrap((req) => svc.clearResult(id(req))));
   app.post('/api/games/:id/abort', anyUser, wrap((req) => svc.abortGame(id(req))));
@@ -151,17 +167,19 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   // Automatisches Update beim Hochfahren (deploy/auto-update.sh): Stand anzeigen, ein-/ausschalten
   app.get('/api/settings/update', admin, wrap(() => updates.status()));
   app.put('/api/settings/update', admin, wrap((req) => updates.setEnabled(!!(req.body || {}).enabled)));
-  app.get('/api/public/competitions', wrap(() => svc.publicCompetitions()));
-  app.get('/api/public/competitions/:id', wrap((req) => svc.publicCompetition(id(req))));
-  app.get('/api/public/competitions/:id/records', wrap((req) => svc.records(id(req))));
-  app.get('/api/public/competitions/:id/stats', wrap((req) => svc.playerStats(id(req), String(req.query.phase || 'alle'))));
-  app.get('/api/public/games/:id', wrap((req) => svc.gameDetail(id(req))));
+  const phase = (req) => (['gruppe', 'ko'].includes(req.query.phase) ? req.query.phase : 'alle');
+  app.get('/api/public/competitions', wrapShared(() => 'list', () => svc.publicCompetitions()));
+  app.get('/api/public/competitions/:id', wrapShared((req) => `c${id(req)}`, (req) => svc.publicCompetition(id(req))));
+  app.get('/api/public/competitions/:id/records', wrapShared((req) => `r${id(req)}`, (req) => svc.records(id(req))));
+  app.get('/api/public/competitions/:id/stats', wrapShared((req) => `s${id(req)}:${phase(req)}`, (req) => svc.playerStats(id(req), phase(req))));
+  app.get('/api/public/games/:id', wrapShared((req) => `g${id(req)}`, (req) => svc.gameDetail(id(req))));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
     res.flushHeaders();
-    const send = (type, data) => res.write(`event: ${type}\ndata: ${JSON.stringify(data)}\n\n`);
+    const sendText = (type, text) => res.write(`event: ${type}\ndata: ${text}\n\n`);
+    const send = (type, data) => sendText(type, JSON.stringify(data));
     send('snapshot', liveSnapshot());
-    const onGame = (gameId) => { try { send('game', publicGame(svc.getGame(gameId))); } catch { send('removed', { id: gameId }); } };
+    const onGame = (gameId) => { try { sendText('game', once(`live${gameId}`, () => publicGame(svc.getGame(gameId)))); } catch { send('removed', { id: gameId }); } };
     const onComp = (compId) => send('competition', { id: compId });
     const onBoards = () => send('boards', {});
     const onTv = () => send('tv', {});

@@ -222,3 +222,28 @@ test('Spiel starten am Tablet: sofort live, freies Spiel ohne Wurf verlassen = g
   r = await api('POST', `/api/games/${id}/open`);
   assert.strictEqual(r.status, 400);
 });
+
+test('Turnierseite: wiederverwendete Antworten sind nach jeder Änderung aktuell', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const admin = client(base);
+  const anon = client(base);
+  await admin('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
+  const ids = [];
+  for (const name of ['Anna', 'Ben']) ids.push((await admin('POST', '/api/players', { name })).data.id);
+  const c = (await admin('POST', '/api/competitions', { name: 'T', format: 'roundrobin', legs_to_win: 1 })).data;
+  assert.strictEqual((await anon('GET', `/api/public/competitions/${c.id}`)).status, 404, 'Entwurf nicht öffentlich');
+  await admin('PUT', `/api/competitions/${c.id}/entrants`, { entrants: ids.map((p) => ({ player1_id: p })) });
+  await admin('POST', `/api/competitions/${c.id}/start`, {});
+  const load = async () => (await anon('GET', `/api/public/competitions/${c.id}`)).data.fixtures[0].games[0];
+  const g = await load();
+  assert.deepStrictEqual(await load(), g);
+  await admin('POST', `/api/games/${g.id}/visits`, { score: 180 });
+  assert.strictEqual((await load()).points1, 180);
+  assert.strictEqual((await load()).highlights.length, 1);
+  assert.strictEqual((await anon('GET', `/api/public/competitions/${c.id}/stats?phase=ko`)).data.length, 0);
+  assert.strictEqual((await anon('GET', `/api/public/competitions/${c.id}/stats`)).data.find((x) => x.count180).darts, 3);
+  await admin('DELETE', `/api/games/${g.id}/visits/last`);
+  assert.strictEqual((await load()).points1, 0);
+  assert.strictEqual((await anon('GET', `/api/public/games/${g.id}`)).data.highlights.length, 0);
+});

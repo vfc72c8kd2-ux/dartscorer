@@ -1,7 +1,7 @@
 /*
  * Cloudflare Worker „dartscorer-kopie“: springt ein, wenn der Vereinsrechner (Pi) aus ist.
  *
- * Wird vom Vereinsrechner automatisch bei Cloudflare hochgeladen (Verwaltung → Boards → „Kopie bei Cloudflare“),
+ * Wird vom Vereinsrechner automatisch bei Cloudflare hochgeladen (Verwaltung → Einstellungen → „Kopie bei Cloudflare“),
  * nicht von Hand ändern. Jede Anfrage an die Internetadresse geht zuerst wie bisher über den Tunnel zum Pi.
  * Antwortet der Pi nicht, liefert der Worker die letzte Kopie aus dem Speicher (KV). Jede Seite liegt einzeln dort,
  * damit eine Anfrage nur wenig liest und rechnet: „a:<Pfad mit ?…>“ = Daten (JSON-Text), „f:<Pfad>“ = Datei

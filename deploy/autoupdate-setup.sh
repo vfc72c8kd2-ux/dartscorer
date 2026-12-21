@@ -4,7 +4,7 @@
 # und update.sh aufgerufen; kann gefahrlos mehrfach laufen).
 #   sudo ./deploy/autoupdate-setup.sh
 # Danach schaut der Rechner bei jedem Hochfahren nach einer neuen Version (siehe deploy/auto-update.sh).
-# Ein- und ausschalten in der Verwaltung unter Boards → „Updates“.
+# Ein- und ausschalten in der Verwaltung unter Einstellungen → „Updates“.
 set -euo pipefail
 
 if [[ $EUID -ne 0 ]]; then

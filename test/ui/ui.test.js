@@ -1,0 +1,231 @@
+'use strict';
+/*
+ * Bedienung im echten Browser: Tablet-Scorer, Verwaltung und öffentliche Seiten.
+ * Aufruf: npm run test:ui. Braucht Playwright mit Chromium (keine Abhängigkeit des Programms; auf GitHub richtet
+ * .github/workflows/tests.yml es ein). Fehlt Playwright, werden die Tests übersprungen.
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const { openDb } = require('../../server/db');
+const { createApp } = require('../../server/app');
+
+let chromium;
+try { ({ chromium } = require('playwright')); } catch { /* nicht installiert */ }
+const skip = chromium ? false : 'Playwright ist nicht installiert';
+const PASSWORD = 'geheim123';
+let browser;
+test.before(async () => { if (chromium) browser = await chromium.launch(); });
+test.after(async () => { if (browser) await browser.close(); });
+
+/** Server mit eigener Datenbank und angemeldetem Tablet an Board 1. */
+async function setup(t, { size = [1280, 800], clock = false } = {}) {
+  const db = openDb(':memory:');
+  let port = 0;
+  const env = {};
+  env.start = async () => {
+    const created = createApp(db);
+    if (!created.auth.userCount()) created.auth.createUser({ username: 'chef', password: PASSWORD, role: 'admin' });
+    env.svc = created.svc;
+    env.server = await new Promise((resolve) => { const s = created.app.listen(port, '127.0.0.1', () => resolve(s)); });
+    port = env.server.address().port;
+  };
+  env.stop = () => new Promise((resolve) => { env.server.close(resolve); env.server.closeAllConnections(); });
+  await env.start();
+  const base = `http://127.0.0.1:${port}`;
+  env.players = ['Anna', 'Ben', 'Cem', 'Dora'].map((name) => env.svc.savePlayer({ name }).id);
+  env.board = env.svc.saveBoard({ name: 'Board 1' });
+  const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, hasTouch: true });
+  const errors = [];
+  ctx.on('weberror', (e) => errors.push(e.error().message));
+  t.after(async () => { await ctx.close(); await env.stop(); });
+  await ctx.request.post(`${base}/api/auth/login`, { headers: { 'X-DM': '1' }, data: { username: 'chef', password: PASSWORD } });
+  await ctx.addInitScript((b) => {
+    if (location.protocol === 'about:') return;   // leere Seite vor dem ersten Laden
+    localStorage.setItem('dm_board', JSON.stringify(b));
+    localStorage.setItem('dm_fullscreen', 'off');
+  }, { id: env.board.id, name: env.board.name });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  if (clock) await page.clock.install();
+  return Object.assign(env, {
+    base, ctx, page, errors,
+    tablet: () => page.goto(`${base}/scorer`),
+    key: (text) => page.locator('.s-input .key').filter({ hasText: new RegExp(`^${text}(halten: Check)?$`) }).tap(),
+    /** wartet, bis beide Restzahlen stimmen */
+    rests: (a, b) => page.waitForFunction(([x, y]) => [...document.querySelectorAll('.s-player .rest')].map((e) => e.textContent).join() === `${x},${y}`, [a, b]),
+    menu: async (entry) => { await page.locator('.s-top button', { hasText: 'Menü' }).tap(); await page.locator('dialog[open] button', { hasText: entry }).tap(); },
+    freeGame: (visits = [], extra = {}) => {
+      const g = env.svc.createFriendly({ a: [env.players[0]], b: [env.players[1]], board_id: env.board.id, legs_to_win: 1, ...extra });
+      env.svc.openGame(g.id);
+      for (const score of visits) env.svc.addVisit(g.id, { score });
+      return g.id;
+    },
+    tournament: () => {
+      const c = env.svc.saveCompetition({ name: 'Turnier', format: 'roundrobin', legs_to_win: 1 });
+      env.svc.setEntrants(c.id, env.players.map((p) => ({ player1_id: p })));
+      env.svc.startCompetition(c.id, {});
+      return c.id;
+    },
+  });
+}
+
+test('Tablet: Spiel starten, Anwurf tauschen, eintippen, Undo', { skip }, async (t) => {
+  const e = await setup(t);
+  e.tournament();
+  await e.tablet();
+  await e.page.locator('.nx-start').tap();
+  await e.rests(501, 501);
+  assert.strictEqual(e.svc.listGames({ status: 'live' }).length, 1, 'läuft ab „Spiel starten“');
+  await e.page.locator('.s-starter-btn').tap();
+  await e.page.waitForFunction(() => document.querySelectorAll('.s-player')[1].classList.contains('active'));
+  await e.key(6); await e.key(0); await e.key('OK');
+  await e.rests(501, 441);
+  await e.key(26);                       // Schnelltaste
+  await e.rests(475, 441);
+  await e.key('Undo');
+  await e.rests(501, 441);
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablet: Menü geht in beiden Eingabearten auf, auch nach dem Anwurf-Tausch', { skip }, async (t) => {
+  const e = await setup(t);
+  e.freeGame();
+  await e.tablet();
+  await e.page.locator('.s-starter-btn').tap();
+  await e.menu('jeden Pfeil einzeln');
+  await e.page.locator('.s-darts').waitFor();
+  await e.key('Triple'); await e.key(20); await e.key(20); await e.key(1);
+  await e.page.waitForFunction(() => /,420$|^420,/.test([...document.querySelectorAll('.s-player .rest')].map((x) => x.textContent).join()));
+  await e.menu('ganze Aufnahme');
+  await e.page.locator('.s-pad').waitFor();
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablet: ältere Aufnahme im laufenden Leg korrigieren', { skip }, async (t) => {
+  const e = await setup(t);
+  const id = e.freeGame([100, 26, 60, 45]);
+  await e.tablet();
+  await e.rests(341, 430);
+  await e.menu('Aufnahme korrigieren');
+  await e.page.locator('button.fix-row').first().tap();
+  const pad = (n) => e.page.locator('.fix-pad .key').filter({ hasText: new RegExp(`^${n}$`) }).tap();
+  await pad(1); await pad(4); await pad(0);
+  assert.match(await e.page.locator('.fix-info').innerText(), /Neuer Rest: 301/);
+  await pad('Speichern');
+  await e.rests(301, 430);
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  assert.strictEqual(e.svc.getGame(id).state.players[0].remaining, 301);
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablet: ohne Verbindung weiterspielen, danach übertragen', { skip }, async (t) => {
+  const e = await setup(t);
+  const id = e.freeGame([100]);
+  await e.tablet();
+  await e.rests(401, 501);
+  await e.page.route('**/api/games/**', (r) => r.abort());
+  await e.key(60); await e.key(45);
+  await e.rests(356, 441);
+  assert.strictEqual(e.svc.getGame(id).visits.length, 1);
+  await e.page.unroute('**/api/games/**');
+  await e.page.evaluate(() => Outbox.retryNow());
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  assert.deepStrictEqual(e.svc.getGame(id).visits.map((v) => v.score), [100, 60, 45]);
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablet: verspätete Server-Antwort verwirft keine Aufnahme', { skip }, async (t) => {
+  const e = await setup(t);
+  const id = e.freeGame([100]);
+  await e.tablet();
+  await e.rests(401, 501);
+  let release;
+  const held = new Promise((r) => { release = r; });
+  await e.page.route(`**/api/games/${id}`, async (r) => { const res = await r.fetch(); await held; await r.fulfill({ response: res }); });
+  const late = e.page.evaluate(() => reloadGame());
+  await e.key(60);
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  release();
+  await late;
+  await e.rests(401, 441);
+  await e.key(45);
+  await e.rests(356, 441);
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  assert.deepStrictEqual(e.svc.getGame(id).visits.map((v) => v.score), [100, 60, 45]);
+});
+
+test('Tablet: nach einem Verbindungsaussetzer steht das richtige nächste Spiel da', { skip }, async (t) => {
+  const e = await setup(t);
+  e.tournament();
+  await e.tablet();
+  const before = await e.page.locator('.nx-names').innerText();
+  const next = e.svc.listBoards()[0].next_game_id;
+  await e.stop();
+  e.svc.setResult(next, { legs1: 1, legs2: 0 });   // Turnierleitung trägt ein, das Tablet bekommt nichts mit
+  await new Promise((r) => { setImmediate(r); });
+  await e.start();
+  await e.page.waitForFunction((x) => { const n = document.querySelector('.nx-names'); return n && n.innerText !== x; }, before, { timeout: 15000 });
+  const want = e.svc.liveNext()[0].names;
+  assert.strictEqual((await e.page.locator('.nx-names').innerText()).replace(/\s*gegen\s*/, ' gegen '), want.join(' gegen '));
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablet: Spielende mit Revanche und automatischem Weiter', { skip }, async (t) => {
+  const e = await setup(t, { clock: true });
+  e.freeGame([180, 26, 81, 45], { start_score: 301 });
+  await e.tablet();
+  await e.rests(40, 230);
+  await e.key(4); await e.key(0); await e.key('OK');
+  await e.page.locator('.choice button').first().tap();   // mit einem Dart
+  await e.page.locator('.s-finished').waitFor();
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  await e.page.locator('.s-finished button', { hasText: 'Revanche' }).tap();
+  await e.rests(301, 301);
+  assert.match(await e.page.locator('.s-starter-text').innerText(), /Ben/, 'Anwurf wechselt');
+  // zweites Spiel von der Turnierleitung aus beenden, dann nichts antippen
+  const g = e.svc.listGames({ status: 'live' })[0];
+  for (const score of [180, 26, 81, 45]) e.svc.addVisit(g.id, { score });
+  e.svc.addVisit(g.id, { score: 40, darts: 1 });
+  await e.page.clock.runFor(1000);
+  await e.page.locator('#auto-next', { hasText: 'Weiter in' }).waitFor();
+  await e.page.clock.runFor(31000);
+  await e.page.waitForFunction(() => location.hash === '');
+  assert.deepStrictEqual(e.errors, []);
+});
+
+for (const size of [[1280, 800], [800, 1280], [800, 480], [390, 800]]) {
+  test(`Tablet: alles sichtbar bei ${size.join(' x ')}`, { skip }, async (t) => {
+    const e = await setup(t, { size });
+    e.freeGame();
+    await e.tablet();
+    await e.rests(501, 501);
+    for (const mode of ['ganze Aufnahme', 'Pfeil für Pfeil']) {
+      if (mode !== 'ganze Aufnahme') { await e.menu('jeden Pfeil einzeln'); await e.page.locator('.s-darts').waitFor(); }
+      const cut = await e.page.evaluate(() => [...document.querySelectorAll('.key, .s-top button')].filter((b) => {
+        const r = b.getBoundingClientRect();
+        return r.width < 20 || r.height < 20 || r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1;
+      }).map((b) => b.textContent));
+      assert.deepStrictEqual(cut, [], `${mode}: abgeschnittene Tasten`);
+    }
+  });
+}
+
+test('Verwaltung und öffentliche Seiten laden ohne Fehler', { skip }, async (t) => {
+  const e = await setup(t);
+  const c = e.tournament();
+  e.svc.setBoard(e.svc.listGames({ status: 'pending' })[0].id, e.board.id);
+  for (const [path, title] of [['', 'Übersicht'], ['players', 'Spieler'], ['teams', 'Mannschaften'], ['competitions', 'Turniere & Ligen'],
+    [`competitions/${c}`, 'Turnier'], ['boards', 'Boards'], ['users', 'Benutzer'], ['settings', 'Einstellungen']]) {
+    await e.page.goto(`${e.base}/#/${path}`);
+    await e.page.locator('#app h1', { hasText: title }).first().waitFor();
+    const heads = await e.page.locator('#app h2').allInnerTexts();
+    if (path === 'boards') assert.deepStrictEqual(heads, ['Spielaufruf']);
+    if (path === 'settings') assert.deepStrictEqual(heads, ['Fernseher', 'Von außen erreichbar', 'Kopie bei Cloudflare', 'Online-Anmeldung zum Training', 'Updates']);
+  }
+  for (const [url, sel] of [['/live', '#app h1'], ['/tv', 'iframe'], ['/turnier', '.tn-item'],
+    ...['spiele', 'tabelle', 'statistik', 'rekorde'].map((x) => [`/turnier#/c/${c}/${x}`, '.tn-body'])]) {
+    await e.page.goto(e.base + url);
+    await e.page.locator(sel).first().waitFor();
+  }
+  assert.deepStrictEqual(e.errors, []);
+});

@@ -9,7 +9,7 @@ wie hier gearbeitet wird.
 
 - **Sprache:** Mit dem Nutzer Deutsch, einfach und ohne Fachjargon (der Nutzer ist kein Entwickler und arbeitet oft am Handy).
   Die gesamte Oberfläche, Fehlermeldungen, Kommentare, Commit-Messages und das README sind auf **Deutsch**.
-- **Tests:** `npm test` (Node-Testrunner, knapp 80 Tests). Vor jedem Commit ausführen; neue Regeln bekommen einen Test.
+- **Tests:** `npm test` (Node-Testrunner, gut 80 Tests) und `npm run test:ui` (Bedienung im Browser mit Playwright, `test/ui/`, ca. 20 s; ohne Playwright übersprungen). Vor jedem Commit beide ausführen; neue Regeln bekommen einen Test.
   Wo möglich eine Gegenprobe machen (Regel abschalten → Test muss scheitern).
 - **Im Browser prüfen:** Server starten (`PORT=3123 DB_FILE=<scratch>/t.db ADMIN_PASSWORD=… npm start`) und mit
   Playwright durchklicken; Screenshots dem Nutzer schicken. Bei Oberflächen-Änderungen immer ansehen, nicht nur testen.
@@ -27,7 +27,7 @@ wie hier gearbeitet wird.
   `deploy/auto-update.sh` als Dienst `dartscorer-autoupdate` (oneshot, `Before=dartscorer`, eingerichtet von `autoupdate-setup.sh`,
   das `install-pi.sh` und `update.sh` aufrufen): bis 90 s aufs Netz warten, nur Fast-Forward, Sicherung, `npm ci` nur bei geänderter
   `package.json`, Probelauf auf Port 39123 mit DB-Kopie (`DM_PROBELAUF=1`), sonst zurück + Version überspringen. Nie bei fest
-  eingestellter älterer Version. Anzeige/Ein-Aus: Boards → „Updates“ (`server/update.js`). Folge: `main` ist beim nächsten Hochfahren live. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test`)
+  eingestellter älterer Version. Anzeige/Ein-Aus: Einstellungen → „Updates“ (`server/update.js`). Folge: `main` ist beim nächsten Hochfahren live. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test` und in einem eigenen Lauf `npm run test:ui`)
   bei Push auf `main`/`dev`/`claude/**` und PRs.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
   Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes
@@ -54,11 +54,12 @@ wie hier gearbeitet wird.
 | `shared/darts.js` | Dart-Regeln: gültige Aufnahmen, Checkout-Wege, Bogey-Zahlen (Server **und** Browser) |
 | `shared/game.js` | X01-Spielstand wird immer komplett aus den Aufnahmen berechnet (Server und Tablet offline) |
 | `server/db.js` | Schema + Migrationen (neue Spalten per `ALTER TABLE … ADD COLUMN`, nie Daten verwerfen) |
-| `server/service.js` | Fachlogik: Wettbewerbe, Begegnungen, Spiele, Turnierablauf, Schreiber, Boards |
+| `server/service.js` | Fachlogik: Wettbewerbe, Begegnungen, Spiele, Turnierablauf, Boards; bindet am Ende die folgenden Teile ein |
+| `server/markers.js` · `lineups.js` · `stats.js` · `settings.js` | Teile der Fachlogik: Schreiber · Kader/Aufstellung/Heim-Gast · Bestleistungen und Statistik · Einstellungen |
 | `server/schedule.js` | Reine Planung: K.-o.-Paarungen, Jeder-gegen-jeden, Gruppen, Tabellen |
 | `server/auth.js` | Benutzer, Rollen, Sitzungen, CSRF (`X-DM: 1` bei ändernden Anfragen) |
-| `server/app.js` | API-Routen und Seiten |
-| `public/js/admin.js` | Verwaltung · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
+| `server/app.js` | API-Routen und Seiten; `once()` verwendet öffentliche Antworten (`/api/public/…`, Live-Ereignis) wieder, bis sich die Datenbank ändert (`total_changes()`) |
+| `public/js/admin.js` | Verwaltung (Übersicht, Spieler, Mannschaften, Boards, Benutzer); dazu `admin-competitions.js` (Turniere & Ligen), `admin-report.js` (Spielbericht), `admin-settings.js` (Einstellungen), alle vor `admin.js` geladen · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
 | `ANLEITUNG.md` | Anleitung fürs Vereinsheim; `public/anleitung.html` ist daraus erzeugt (`scripts/anleitung-html.py`, Python `markdown` + `pymdown-extensions`; Listen-Fortsetzungen 4 Leerzeichen einrücken, sonst brechen Codekästen) – bei Änderungen beide pflegen, erreichbar unter `/anleitung.html` |
 | `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk; mit Desktop XDG-Autostart, ohne Desktop X-Server + `~/.xinitrc` + Block in `~/.bash_profile`/`~/.profile` auf tty1; `--check/--disable-other/--restore-other` für fremde Autostarts). Vereins-Pi laut Foto: Raspbian 12, 32-Bit (`rpi-v7`), Benutzer `pi`, Konsole mit Auto-Login, kein Desktop. **Mini-PC** (Debian/Ubuntu) geht auch: ohne `raspi-config` setzt `kiosk-pi.sh` Auto-Login in gdm3/lightdm und Bildschirm-an per `xfconf-query` (Xfce) bzw. `gsettings` (GNOME), sonst „BITTE VON HAND“; Empfehlung Debian + Xfce auf Thin Clients (Verein: Futro S940 bestellt) |
 
@@ -170,7 +171,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **Kein Anwurf-Tausch und kein Anwurf-Punkt auf der Startseite** (Nutzerwunsch: geht im Spiel). Im Spiel vor dem ersten Wurf: deutlicher Anwurf-Balken mit
   „Anwurf tauschen“, zusätzlich Antippen des anderen Spielerfelds. Mehrere freie Boards bekommen verschiedene Begegnungen ohne gemeinsame Spieler.
 - **QR-Code zur Turnierseite** (Wunsch) auf der „Nächstes Spiel“-Anzeige des Tablets (nur Wettbewerbsspiele):
-  `location.origin + /turnier#/c/<id>` bzw. die **Internetadresse** aus Boards → „Von außen erreichbar“ (`settings.public_url`,
+  `location.origin + /turnier#/c/<id>` bzw. die **Internetadresse** aus Einstellungen → „Von außen erreichbar“ (`settings.public_url`,
   `savePublicUrl`, ergänzt `https://`, ohne Schrägstrich am Ende; Tablet merkt sie in localStorage `dm_public_url`; Nutzer hat eine
   Domain bei Cloudflare, Tunnel gibt nur `/live`, `/turnier`, `/api/live|public`, Dateien frei), rechts im Querformat bzw. unten im Hochformat, weißer Kasten. Erzeugt im Browser mit
   `public/js/vendor/qrcode.js` (qrcode-generator 1.4.4, MIT, Kazuhiko Arase – eingebundene Datei, keine npm-Abhängigkeit).
@@ -192,6 +193,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   (vorher zeigte das Tablet das alte nächste Spiel). **Verspätete Antworten:** vor jeder Abfrage `Outbox.rev(id)` merken und als `since`
   an `Outbox.setServer` geben; wurde inzwischen etwas eingegeben, wird die Antwort verworfen (Test: `test/outbox.test.js`).
 - Knöpfe in der Kopfzeile des Scorers 48 px hoch (flaches Querformat 42 px), vorher 32 px.
+- **Nach Spielende** (21.12.2026): nach 30 s (Nutzerwunsch, vorher 60) ohne Berührung zurück zur Startseite (`startAutoNext`, nur mit festem Board, wartet bei offenem
+  Fenster); freie Spiele: Knopf „Revanche“ (`rematch`, Anwurf getauscht, erst wenn alles übertragen ist).
+- **Aufnahme korrigieren** (Nutzerwunsch 21.12.2026, ausdrücklich **nur im laufenden Leg**; Menü, `correctDialog`/`correctEntry` in scorer.js,
+  Regeln `Game.editVisit`, `correctVisit`, Outbox-Operation `edit`): Liste des Legs je Spieler, antippen, neue Zahl. Abgelehnt, wenn spätere
+  Aufnahmen nicht mehr passen oder das Leg damit beendet wäre (→ Undo). Spätere Busts bleiben Bust.
 - Offline-Puffer: Eingaben zuerst lokal, Übertragung mit `client_id` (keine Doppelungen) und `base` (Konflikt → Server-Stand gewinnt).
 - **Checkout-Wege** (Double Out) aus fester Tabelle nach dartcoach.de/dart-checkout (`CHECKOUT_TABLE` in `shared/darts.js`,
   erste Empfehlung, D25 = „Bull“, S25 = „25“). Mindest-Darts/Bull-Finish rechnet weiter der Algorithmus (`shortestPath`).
@@ -249,7 +255,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Weißer Punkt = Anwurf** im laufenden Leg, bleibt fest beim Spieler (normale Ansicht und TV); wer dran ist, zeigt
   der grüne Rahmen. (Ein „ANWURF“-Schild und ein mitwandernder Punkt wurden ausprobiert und abgelehnt.)
 - **Kopie bei Cloudflare** (Nutzerwunsch „Weg 2“: Statistiken erreichbar, auch wenn der Pi aus ist; Pi dauernd an und Server im
-  Internet verworfen): `server/kopie.js` + Worker `deploy/cloudflare-kopie.mjs`. Einrichten mit API-Schlüssel (Boards → „Kopie bei
+  Internet verworfen): `server/kopie.js` + Worker `deploy/cloudflare-kopie.mjs`. Einrichten mit API-Schlüssel (Einstellungen → „Kopie bei
   Cloudflare“, `POST /api/settings/kopie`): Zone aus `public_url` suchen, KV `dartscorer-kopie` anlegen, Worker hochladen (Bindung `KOPIE`),
   Route `<host>/*`. Worker fragt immer zuerst den Pi (Tunnel), nur bei 52x/530/Abbruch Kopie. **Je Seite ein KV-Eintrag** (`a:<Pfad?…>`,
   `f:<Pfad>` mit Metadaten `{t}`, `meta`), weil die kostenlose Stufe nur 10 ms CPU je Anfrage erlaubt (eine große gzip-Kopie war
@@ -265,7 +271,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   sonst nächster (Europe/Berlin). Pi: `importSignups` am Trainingstag beim Start und alle 2 min (`wait.poll`): legt
   „Training TT.MM.JJJJ“ nach Vorlage an (`anm_template`, sonst zuletzt angelegtes Einzel-Turnier; `anm_comp_<Tag>`), neue Namen als
   Spieler (Vergleich ohne Groß/Klein), Zusagen rein, Absagen raus (von Hand Hinzugefügte bleiben); nur solange Entwurf.
-  Einstellungen: Boards → „Online-Anmeldung zum Training“ (`/api/settings/anmeldung`, `anm_on/anm_weekday/anm_code/anm_template`).
+  Einstellungen: Einstellungen → „Online-Anmeldung zum Training“ (`/api/settings/anmeldung`, `anm_on/anm_weekday/anm_code/anm_template`).
   **Liste mit „Entfernen“** (Nutzerwunsch 12.12.2026): `signupList`/`removeSignup` in kopie.js (`GET …/anmeldung/list`, `POST …/remove`),
   Datum wie im Worker (`signupDay`); Entfernen = KV-Eintrag per `/bulk/delete` löschen + aus dem Training (nur Entwurf) austragen, Spieler bleibt.
   `settings.anm_removed` (Schlüssel → Zeitpunkt `t` der entfernten Angabe, 3 Wochen) filtert in `signupKeys`, weil die KV-Liste
@@ -273,7 +279,7 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **Nur „Ich bin dabei“** (Nutzerwunsch 12.12.2026: wer nicht kommt, ist uninteressant): Seite und Verwaltung zeigen nur Angemeldete;
   „Doch nicht dabei? Hier austragen“ speichert intern weiter `c: 0` (Pi trägt aus), wird aber nirgends angezeigt.
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
-  „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Boards → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
+  „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Einstellungen → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage
   `dm_tv_zoom`, Standard 225 % = zwei 3K-Kacheln nebeneinander auf 1920×1080; Liga hat immer 2 Boards). „Auswahl“ unten links zurück; `#turnier`/`#liga` merkt die Wahl.
   **Häkchen „Ligaspiel-Live am Fernseher anbieten (z. B. 3K)“** (Nutzerwunsch 15.12.2026; `settings.tv_extern_on`, fehlt = **aus** (Nutzerwunsch: standardmäßig aus),
@@ -325,6 +331,10 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 (`.fx-board`, Nutzerwunsch wegen langer Namen): je Spieler eine Zeile Name (… gekürzt, voller Name als `title`) · Ø · Legs;
 Fuß = Hinweis links, „Im Scorer …“ + „Ergebnis eintragen“ rechts (Fuß entfällt, wenn leer).
 
+**Seite „Einstellungen“** (Nutzerwunsch 21.12.2026, `#/settings`): Fernseher, Von außen erreichbar, Kopie bei Cloudflare, Online-Anmeldung, Updates
+(vorher alle unter „Boards“); „Boards“ zeigt nur noch Boards und Spielaufruf. Die Seite wird bei Live-Ereignissen nicht neu gezeichnet
+(`softRefresh`), sonst gingen halb ausgefüllte Felder verloren.
+
 **Fenster schließen** (Nutzerwunsch 15.12.2026): Kreuz oben rechts (`closeX` in common.js, `.dlg-x` in style.css, bleibt beim Scrollen stehen)
 statt Knöpfen „Schließen“/„Zurück“; Verwaltung bekommt es in `openDialog` automatisch. „Abbrechen“ neben „Speichern“ bleibt. Fragen, die eine
 Antwort brauchen (Bullfinish?, Wer hat geworfen?), haben kein Kreuz.
@@ -332,6 +342,8 @@ Antwort brauchen (Bullfinish?, Wer hat geworfen?), haben kein Kreuz.
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 
 ## Offene Punkte / Ideen
+
+- Abgelehnt (21.12.2026): Knöpfe „Sicherung herunterladen“ und „Rechner herunterfahren“ in der Verwaltung.
 
 - Test im Vereinsheim und auf einem echten Raspberry Pi steht noch aus.
 - Trainingssimulation (11 Spieler, 3 Gruppen, 3 Boards, 3er Bo5/4er Bo3, K.-o. Bo5, Ausbullen ab 45) dauerte geschätzt

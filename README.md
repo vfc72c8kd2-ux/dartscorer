@@ -22,7 +22,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   die Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), rechts die Aufnahmezeile (getippte Zahl mittig, daneben **Rest**) und das
   Ziffernfeld mit **Undo**, Löschen und einem großen **OK** in der rechten Spalte. Die Tasten zählen schon beim **Aufsetzen des Fingers**,
   so gehen auch bei schnellem Tippen (zwei Finger gleichzeitig, verrutschter Finger) keine Eingaben verloren; „Rest“-Eingabe,
-  Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, Abfrage der Checkout-Darts, Bildschirm bleibt wach.
+  Checkout-Vorschläge (Double Out nach der Tabelle von [dartcoach.de](https://www.dartcoach.de/dart-checkout)), Bust-Erkennung, Undo, **ältere Aufnahme im laufenden Leg korrigieren** (Menü, `PUT /api/games/:id/visits`), Abfrage der Checkout-Darts, Bildschirm bleibt wach.
   Rest im Checkout-Bereich **grün**, Bogey-Zahlen (159, 162, 163, 165, 166, 168, 169) **orange** – auch in der Live-Ansicht.
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
   (kurz tippen = normale Ziffer).
@@ -102,10 +102,10 @@ eigener WLAN-Router (das Pi per LAN-Kabel anschließen). Ein Pi schafft probleml
    (das automatische Wachhalten funktioniert im lokalen Netz ohne HTTPS nicht).
 7. Am Fernseher `http://192.168.1.10/tv` öffnen (**Fernseher-Startseite**, mit der Maus bedienbar): großer Knopf
    **„Turnier-Live“** (unser TV-Modus) oder **„Ligaspiel (3K Live)“**. Der Link für die Ligaspiele wird in der Verwaltung
-   unter **Boards → Fernseher** eingetragen (z. B. die Vereins- oder Ligaseite bei live.3k-darts.com). Die gewählte Ansicht
+   unter **Einstellungen → Fernseher** eingetragen (z. B. die Vereins- oder Ligaseite bei live.3k-darts.com). Die gewählte Ansicht
    füllt den Bildschirm; **„Auswahl“** unten links führt zurück. Die 3K-Seite lässt sich dort mit **− / +** vergrößern
    (Standard 225 %: zwei Boards füllen einen Full-HD-Fernseher; der Wert bleibt auf dem Gerät gespeichert). Der TV-Modus allein geht weiterhin über `/live?tv`.
-   Ohne Häkchen bei **„Ligaspiel-Live am Fernseher anbieten“** (Boards → Fernseher) gibt es keine Auswahl: `/tv` zeigt sofort
+   Ohne Häkchen bei **„Ligaspiel-Live am Fernseher anbieten“** (Einstellungen → Fernseher) gibt es keine Auswahl: `/tv` zeigt sofort
    die Turnier-Live-Ansicht, ohne Knopf „Auswahl“. Der eingetragene Link bleibt gespeichert. **Standardmäßig ist das Häkchen aus.**
    Die Kacheln füllen immer den ganzen Bildschirm: 1 Spiel groß, 2 Spiele nebeneinander (so groß wie bei 4), 3–4 als 2 × 2 (bei ungerader Anzahl steht die letzte Kachel mittig), 6 als 2 × 3 …
    Die nächsten Begegnungen erscheinen als gleich große orange Kacheln „Nächstes Spiel“ mit „Bitte an Board …“.
@@ -371,7 +371,8 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
   Noch nicht übertragene Aufnahmen sind gestrichelt umrandet.
 - Ist die Verbindung wieder da, holt sich das Tablet von selbst den aktuellen Stand (nächstes Spiel, eingetragene Ergebnisse).
 - An einem Board läuft immer nur ein Spiel; ein zweites lässt sich erst starten, wenn das erste beendet oder abgebrochen ist.
-- Undo funktioniert auch offline. Nicht übertragene Eingaben überstehen auch ein Neuladen der Seite.
+- Nach Spielende geht das Tablet 30 Sekunden nach der letzten Berührung von selbst zum nächsten Spiel; freie Spiele bieten „Revanche“ (gleiche Spieler, Anwurf getauscht).
+- Undo und „Aufnahme korrigieren“ funktionieren auch offline. Nicht übertragene Eingaben überstehen auch ein Neuladen der Seite.
 - Doppelte Übertragung nach Verbindungsabbruch ist ausgeschlossen (Geräte-ID je Aufnahme).
 - Hat ein anderes Gerät dasselbe Spiel inzwischen geändert, erkennt der Server den Konflikt; das Tablet
   übernimmt dann den Server-Stand und meldet, wie viele Eingaben verworfen wurden.
@@ -394,11 +395,11 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 | Frontend  | Vanilla JS ohne Build-Schritt (`public/`) |
 
 **Von außen erreichbar:** Sind `/live` und `/turnier` über das Internet erreichbar (z. B. Cloudflare-Tunnel, nur diese Pfade
-freigeben: `^/((live|turnier)(\.html)?$|api/(live|public)(/|$)|(css|js|fonts|icons|shared)/)`), unter **Boards → „Von außen
+freigeben: `^/((live|turnier)(\.html)?$|api/(live|public)(/|$)|(css|js|fonts|icons|shared)/)`), unter **Einstellungen → „Von außen
 erreichbar“** die Adresse eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin (Einstellung `public_url`,
 `PUT /api/settings/public`, lesbar über `GET /api/public/tv`).
 
-**Kopie bei Cloudflare (Statistiken auch bei ausgeschaltetem Rechner):** Unter **Boards → „Kopie bei Cloudflare“** einmal einen
+**Kopie bei Cloudflare (Statistiken auch bei ausgeschaltetem Rechner):** Unter **Einstellungen → „Kopie bei Cloudflare“** einmal einen
 API-Schlüssel von Cloudflare einfügen (Vorlage „Edit Cloudflare Workers“ plus „Zone, Zone, Read“; die Schritte stehen auf der Seite).
 Der Rechner legt dann bei Cloudflare einen kleinen Speicher (Workers KV, `dartscorer-kopie`) und ein Programm (Worker, Quelltext
 `deploy/cloudflare-kopie.mjs`) an und hängt es an die Internetadresse. Jede Anfrage geht weiter zuerst zum Rechner; ist er aus,
@@ -407,7 +408,7 @@ zeigt Cloudflare die letzte Kopie von `/turnier` mit dem Hinweis „Der Vereinsr
 Start), nur geänderte Einträge; „Jetzt hochladen“ geht auch von Hand. Reicht in der kostenlosen Stufe von Cloudflare.
 „Ausschalten“ löst das Programm wieder von der Internetadresse. (`server/kopie.js`, `/api/settings/kopie`)
 
-**Online-Anmeldung zum Training** (Boards → „Online-Anmeldung zum Training“; braucht die Kopie bei Cloudflare): Unter
+**Online-Anmeldung zum Training** (Einstellungen → „Online-Anmeldung zum Training“; braucht die Kopie bei Cloudflare): Unter
 `https://<Internetadresse>/anmeldung` melden sich Spieler und Gäste mit Namen (Vereins-Code freiwillig) für das nächste Training am
 eingestellten Wochentag an (**„Ich bin dabei“**; wer doch nicht kann, tippt „Doch nicht dabei? Hier austragen“; die Seite zeigt nur,
 wer dabei ist) – das läuft im Worker bei Cloudflare, auch wenn der Rechner aus ist (Einträge
@@ -419,7 +420,8 @@ Woche. Darunter steht die **Liste, wer dabei ist**, fürs nächste Training; **�
 gestartet ist. Ein dabei angelegter Spieler bleibt unter Spieler stehen und kann dort gelöscht werden. Meldet sich der Name
 später neu an, zählt das wieder. (`/api/settings/anmeldung`, `…/import`, `…/list`, `…/remove`)
 
-Tests: `npm test`. Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
+Tests: `npm test` (Regeln und Server) und `npm run test:ui` (Bedienung von Tablet, Verwaltung und Turnierseite im Browser, braucht
+Playwright mit Chromium: `npm install --no-save playwright && npx playwright install chromium`). Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).
 
 **Versionen:** Jeder Stand, der nach `main` geht und im Vereinsheim laufen soll, bekommt eine Versionsmarke (Git-Tag `v1.0`,
@@ -434,7 +436,7 @@ neu installieren, dann **Probelauf** (neue Version mit einer Kopie der Datenbank
 Cloudflare-Kopie). Startet sie nicht, geht es zurück auf die vorherige Version, und diese neue wird beim nächsten Hochfahren
 übersprungen (`/var/lib/dartscorer/update-uebersprungen`). Kein Internet, abweichender Stand oder fest eingestellte ältere
 Version (`git checkout v1.0`) → bisherige Version startet. Ergebnis in `/var/lib/dartscorer/update-status.json`, angezeigt in
-der Verwaltung unter **Boards → Updates** (mit laufender Version); dort auch **Ausschalten/Einschalten** (Datei
+der Verwaltung unter **Einstellungen → Updates** (mit laufender Version); dort auch **Ausschalten/Einschalten** (Datei
 `/var/lib/dartscorer/auto-update-aus`, `GET/PUT /api/settings/update`). Protokoll: `journalctl -u dartscorer-autoupdate`.
 Wichtig: Was auf `main` liegt, ist beim nächsten Hochfahren im Vereinsheim – Neues erst auf `dev` testen.
 

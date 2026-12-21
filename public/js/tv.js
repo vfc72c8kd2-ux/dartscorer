@@ -62,7 +62,7 @@ function menu() {
         h('small', 'Laufende Spiele und nächste Begegnungen an unseren Boards')),
       h('button.tv-choice' + (ext ? '' : '.off'), { onclick: () => (ext ? choose('liga') : null), disabled: !ext },
         h('b', settings.extern_label || 'Ligaspiel (3K Live)'),
-        h('small', ext ? 'Ligaspiele über die externe Live-Ansicht' : 'Noch kein Link eingetragen. In der Verwaltung unter Boards, Abschnitt Fernseher'))),
+        h('small', ext ? 'Ligaspiele über die externe Live-Ansicht' : 'Noch kein Link eingetragen. In der Verwaltung unter Einstellungen, Abschnitt Fernseher'))),
     h('p.muted.tv-hint', 'Zurück zu dieser Auswahl: Knopf „Auswahl“ unten links.')));
 }
 

@@ -3,7 +3,7 @@
  * Kopie der Statistiken bei Cloudflare: Ist der Vereinsrechner aus, liefert Cloudflare die letzte Kopie
  * von /turnier (Tabellen, Ergebnisse, Statistiken) aus. Live gibt es nur bei laufendem Rechner.
  *
- * Einrichten (Verwaltung → Boards → „Kopie bei Cloudflare“) mit einem API-Schlüssel (Vorlage „Edit Cloudflare
+ * Einrichten (Verwaltung → Einstellungen → „Kopie bei Cloudflare“) mit einem API-Schlüssel (Vorlage „Edit Cloudflare
  * Workers“). Der Rechner sucht die Domain der Internetadresse, legt einen Speicher (KV) und den Worker
  * deploy/cloudflare-kopie.mjs an und hängt ihn an die Internetadresse. Danach lädt er die Kopie automatisch hoch:
  * eine Minute nach Änderungen, höchstens alle 5 Minuten, und beim Start.
@@ -14,6 +14,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
+const { preparer } = require('./db');
 
 const PUBLIC = path.join(__dirname, '..', 'public');
 const WORKER_FILE = path.join(__dirname, '..', 'deploy', 'cloudflare-kopie.mjs');
@@ -29,7 +30,7 @@ function userError(msg) { const e = new Error(msg); e.status = 400; return e; }
 
 function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBase = API, delays = {} }) {
   const wait = { change: 60000, minGap: 300000, retry: 300000, start: 20000, poll: 120000, ...delays };
-  const q = (sql) => db.prepare(sql);
+  const q = preparer(db);
   const get = (k) => (q('SELECT value FROM settings WHERE key=?').get(k) || {}).value || '';
   const set = (k, v) => q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v ?? '');
   const configured = () => !!(get('kopie_token') && get('kopie_kv') && get('kopie_account'));

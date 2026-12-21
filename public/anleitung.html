@@ -219,7 +219,7 @@ Nach einem Stromausfall startet alles von selbst wieder.</p>
 <li>
 <p><strong>Spieler</strong> → alle Spieler anlegen, die mitspielen.</p>
 </li>
-<li>Optional: <strong>Boards → Fernseher</strong> → Link für Ligaspiele bei 3K Live eintragen
+<li>Optional: <strong>Einstellungen → Fernseher</strong> → Link für Ligaspiele bei 3K Live eintragen
     (auf live.3k-darts.com das Spiel/den Verein öffnen, Adresse aus der Adresszeile kopieren).</li>
 </ol>
 <hr />
@@ -249,7 +249,7 @@ normalen Chrome. Abschalten (z. B. am eigenen Handy): im Spiel <strong>Menü</st
   (Standard 225 % = zwei Boards füllen den Fernseher).</li>
 <li><strong>Auswahl</strong> unten links → zurück zur Auswahl.</li>
 <li>Den Mauszeiger einfach liegen lassen – er verschwindet nach ein paar Sekunden.</li>
-<li>Die Auswahl mit dem Ligaspiel gibt es nur, wenn in der Verwaltung unter <strong>Boards → Fernseher</strong> das Häkchen
+<li>Die Auswahl mit dem Ligaspiel gibt es nur, wenn in der Verwaltung unter <strong>Einstellungen → Fernseher</strong> das Häkchen
   <strong>„Ligaspiel-Live am Fernseher anbieten“</strong> gesetzt ist (standardmäßig aus). Ohne Häkchen zeigt der Fernseher sofort die
   Turnier-Live-Ansicht, ganz ohne Auswahl.</li>
 </ul>
@@ -300,13 +300,13 @@ Turnier schon läuft. Die anderen Boards zeigen dann keine Spiele dieses Turnier
 <p><strong>QR-Code am Tablet:</strong> Beim nächsten Spiel zeigt jedes Tablet einen großen QR-Code. Wer ihn mit dem Handy scannt
 (Kamera-App), sieht Tabellen, Spiele und Statistik des Turniers. Das Handy muss dafür im Vereins-WLAN sein –
 außer Live und Statistiken sind auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel): Dann unter
-<strong>Boards → „Von außen erreichbar“</strong> die Internetadresse eintragen (z. B. <code>https://dart.meinverein.de</code>). Die QR-Codes
+<strong>Einstellungen → „Von außen erreichbar“</strong> die Internetadresse eintragen (z. B. <code>https://dart.meinverein.de</code>). Die QR-Codes
 zeigen ab dem nächsten Neuladen der Tablets dorthin und funktionieren auch im Gastnetz und mit mobilen Daten.</p>
-<p><strong>Statistiken auch bei ausgeschaltetem Rechner:</strong> Unter <strong>Boards → „Kopie bei Cloudflare“</strong> einmal den Schlüssel von
+<p><strong>Statistiken auch bei ausgeschaltetem Rechner:</strong> Unter <strong>Einstellungen → „Kopie bei Cloudflare“</strong> einmal den Schlüssel von
 Cloudflare einfügen (die Schritte stehen dort). Danach legt der Rechner nach jeder Änderung automatisch eine Kopie der
 Tabellen und Statistiken bei Cloudflare ab. Ist der Rechner aus, zeigt die Internetadresse diese Kopie mit dem Hinweis
 „Stand vom …“. Live gibt es nur, solange der Rechner läuft.</p>
-<p><strong>Online-Anmeldung zum Training</strong> (statt Umfrage in der Gruppe): Unter <strong>Boards → „Online-Anmeldung zum Training“</strong>
+<p><strong>Online-Anmeldung zum Training</strong> (statt Umfrage in der Gruppe): Unter <strong>Einstellungen → „Online-Anmeldung zum Training“</strong>
 einschalten, den <strong>Trainingstag</strong> (z. B. Mittwoch) festlegen und wählen, von welchem Turnier die Einstellungen
 übernommen werden (Modus, Best of, Boards …). Ein <strong>Vereins-Code</strong> ist freiwillig: Leer = jeder mit dem Link kann sich
 anmelden; mit Code muss man ihn auf der Seite eingeben. Dann den Link <code>https://&lt;Internetadresse&gt;/anmeldung</code> in die Gruppe schicken. Dort trägt jeder seinen Namen ein (auch Gäste) und tippt <strong>„Ich bin dabei“</strong>.
@@ -359,6 +359,14 @@ Ein gespieltes Spiel antippen zeigt seine Statistik; unten unter „Legs“ steh
 <tr>
 <td>Fehler korrigieren</td>
 <td><strong>Undo</strong> nimmt die letzte Aufnahme zurück</td>
+</tr>
+<tr>
+<td>Nach dem Spiel</td>
+<td>Das Tablet geht nach 30 Sekunden von selbst zum nächsten Spiel (Antippen verlängert). Bei freien Spielen gibt es „Revanche“ mit getauschtem Anwurf</td>
+</tr>
+<tr>
+<td>Ältere Aufnahme korrigieren</td>
+<td><strong>Menü</strong>, „Aufnahme korrigieren“: Aufnahme antippen, richtige Punktzahl eintippen, „Speichern“ (nur im laufenden Leg)</td>
 </tr>
 <tr>
 <td>Anwurf tauschen</td>
@@ -510,7 +518,7 @@ nachgeschickt (oben links steht dann „Offline, n wartend“).</p>
 <p><strong>Automatisches Update:</strong> Bei jedem Einschalten schaut der Pi, ob es eine neue Version gibt, und spielt sie ein
 (vorher wird gesichert). Das Hochfahren dauert dadurch höchstens etwa eine Minute länger. Ohne Internet startet einfach
 die bisherige Version. Startet eine neue Version nicht richtig, nimmt der Pi von selbst wieder die vorherige.
-In der Verwaltung unter <strong>Boards → Updates</strong> steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
+In der Verwaltung unter <strong>Einstellungen → Updates</strong> steht, welche Version läuft und was beim letzten Hochfahren passiert ist;
 dort lässt sich das automatische Update auch aus- und einschalten.</p>
 <p><strong>Neue Version macht Probleme? Zurück auf die letzte gute Version:</strong></p>
 <div class="highlight"><pre><span></span><code>git<span class="w"> </span>fetch<span class="w"> </span>--tags

@@ -479,6 +479,42 @@ test('Ausbullen: Spieldetails kennzeichnen das Leg (nicht „Finish 0“)', () =
   assert.strictEqual(leg.visits.at(-1).bull, true);
 });
 
+test('Ältere Aufnahme im laufenden Leg korrigieren', () => {
+  const { svc, player } = setup();
+  const g = svc.createFriendly({ a: [player('A')], b: [player('B')], start_score: 301, legs_to_win: 2 });
+  const add = (score, extra) => svc.addVisit(g.id, { score, ...extra });
+  add(100); add(26); add(60); add(45);
+  const v = svc.getGame(g.id).visits;
+  // 1. Aufnahme von A war 140 statt 100
+  let x = svc.correctVisit(g.id, { visit_id: v[0].id, score: 140 });
+  assert.strictEqual(x.state.players[0].remaining, 101);
+  assert.strictEqual(x.state.players[1].remaining, 230);
+  assert.strictEqual(x.state.turn, 0);
+  assert.strictEqual(x.points1, 200);
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: v[0].id, score: 179 }), /keine gültige Aufnahme/);
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: 9999, score: 60 }), (e) => e.status === 404);
+  add(81); add(0);                                                                      // A hat noch 20
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: v[0].id, score: 160 }), /späteren Aufnahmen/); // 0
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: v[0].id, score: 180 }), /späteren Aufnahmen/); // unter 0
+  const third = svc.getGame(g.id).visits[4].id;
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: third, score: 101 }), /Leg beendet/);
+  x = svc.correctVisit(g.id, { visit_id: third, score: 100 });                          // Rest 1 = überworfen
+  assert.strictEqual(x.visits[4].bust, 1);
+  assert.strictEqual(x.state.players[0].remaining, 101);
+  x = svc.correctVisit(g.id, { visit_id: third, score: 61 });                           // Bust wieder zurück
+  assert.strictEqual(x.state.players[0].remaining, 40);
+  // Leg vorbei: nicht mehr änderbar
+  add(40, { darts: 1 });
+  assert.throws(() => svc.correctVisit(g.id, { visit_id: v[0].id, score: 100 }), /laufenden Leg/);
+});
+
+test('Freies Spiel mit Anwurf für Seite 2 anlegen (Revanche)', () => {
+  const { svc, player } = setup();
+  const [a, b] = ['A', 'B'].map(player);
+  assert.strictEqual(svc.createFriendly({ a: [a], b: [b] }).state.turn, 0);
+  assert.strictEqual(svc.createFriendly({ a: [a], b: [b], starter: 1 }).state.turn, 1);
+});
+
 test('An einem Board läuft immer nur ein Spiel', () => {
   const { svc, player } = setup();
   const [a, b, c] = ['A', 'B', 'C'].map(player);

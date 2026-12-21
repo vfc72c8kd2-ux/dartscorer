@@ -7,6 +7,7 @@
  */
 const crypto = require('node:crypto');
 const { userError } = require('../shared/game');
+const { preparer } = require('./db');
 
 const COOKIE = 'dm_session';
 const SESSION_DAYS = 30;
@@ -38,7 +39,7 @@ function parseCookies(header) {
 }
 
 function createAuth(db) {
-  const q = (sql) => db.prepare(sql);
+  const q = preparer(db);
   const publicUser = (u) => u && { id: u.id, username: u.username, role: u.role, created_at: u.created_at };
 
   // ---------- Benutzer ----------

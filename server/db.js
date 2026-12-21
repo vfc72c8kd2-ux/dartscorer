@@ -241,6 +241,22 @@ function migrateLegacy(db) {
   console.log('Datenbank auf Version 2 aktualisiert (alte Turniere/Spiele als legacy_* archiviert).');
 }
 
+/**
+ * Liefert q(sql): vorbereitete Abfrage, je SQL-Text nur einmal vorbereitet und danach wiederverwendet (schneller, v. a. auf
+ * dem Pi). Obergrenze, weil manche Abfragen je nach Anzahl der Werte unterschiedlich lauten.
+ */
+function preparer(db) {
+  const cache = new Map();
+  return (sql) => {
+    let st = cache.get(sql);
+    if (!st) {
+      if (cache.size >= 500) cache.clear();
+      cache.set(sql, st = db.prepare(sql));
+    }
+    return st;
+  };
+}
+
 /** Führt fn in einer Transaktion aus (verschachtelt über Savepoints). */
 let depth = 0;
 function tx(db, fn) {
@@ -259,4 +275,4 @@ function tx(db, fn) {
   }
 }
 
-module.exports = { openDb, tx };
+module.exports = { openDb, tx, preparer };

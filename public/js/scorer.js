@@ -18,7 +18,7 @@ let wakeLock = null;
 let aborting = null; // Spiel-ID, die dieses Gerät gerade abbricht
 // Eingabeart, auf dem Tablet gespeichert: 'total' = ganze Aufnahme, 'darts' = Pfeil für Pfeil
 const MODE_KEY = 'dm_input_mode';
-// Internetadresse für den QR-Code (Verwaltung → Boards → „Von außen erreichbar“); leer = Adresse im Vereinsheim
+// Internetadresse für den QR-Code (Verwaltung → Einstellungen → „Von außen erreichbar“); leer = Adresse im Vereinsheim
 let publicUrl = (() => { try { return localStorage.getItem('dm_public_url') || ''; } catch { return ''; } })();
 fetch('/api/public/tv').then((r) => (r.ok ? r.json() : null)).then((s) => {
   if (!s) return;
@@ -29,6 +29,9 @@ let inputMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'darts'
 let dartBuf = [];     // bereits eingegebene Pfeile der laufenden Aufnahme
 let dartMult = 1;     // gewählter Ring für den nächsten Pfeil (1, 2 = Double, 3 = Triple)
 let sseOnline = false;
+// Nach Spielende automatisch weiter (hier oben, weil route() schon beim Laden darauf zugreift)
+const AUTO_NEXT_S = 30;
+let autoNext = null;  // { left, timer }
 let firstList = true; // beim ersten Laden laufendes Spiel des Boards direkt öffnen
 let board = loadBoard();
 
@@ -58,8 +61,10 @@ const es = liveStream({
       const e = Outbox.entry(gameId);
       const known = e && e.server.visits.length ? e.server.visits[e.server.visits.length - 1].id : 0;
       const lastId = g.state.lastVisit ? g.state.lastVisit.id : 0;
+      // Aufnahme auf einem anderen Gerät korrigiert: gleiche letzte Aufnahme, aber anderer Rest
+      const rests = (x) => (x.state ? x.state.players.map((p) => p.remaining).join() : '');
       // neu laden bei neuer Aufnahme, anderem Board oder anderem Status (z. B. Ergebnis von der Turnierleitung eingetragen)
-      if (e && !e.ops.length && (lastId !== known || g.board_id !== e.server.board_id || g.status !== e.server.status)) reloadGame();
+      if (e && !e.ops.length && (lastId !== known || g.board_id !== e.server.board_id || g.status !== e.server.status || rests(g) !== rests(e.server))) reloadGame();
     } else if (!gameId) softRenderList();
   },
   boards: () => { if (!gameId) softRenderList(); },
@@ -77,6 +82,7 @@ es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); };
 function route() {
   const id = Number((location.hash.match(/(?:game|match)=(\d+)/) || [])[1]);
   if (gameId && gameId !== id) leftGame(gameId);
+  stopAutoNext();
   if (id) openGame(id); else { gameId = null; match = null; releaseWake(); renderList(); }
 }
 
@@ -469,6 +475,7 @@ function avgDot(n) { return (n || 0).toFixed(1); }
 // darunter je Spieler 100+/140+/180 und Ø/Leg-Ø/Darts als Kästchen, Checkout-Weg, Aufnahmezeile mit Rest-Knopf,
 // unten links Schnelltasten, rechts Ziffern mit Undo, Löschen und OK in der rechten Spalte. Schrift Rajdhani.
 function renderMatch() {
+  stopAutoNext(); // nach Undo läuft das Spiel wieder
   const st = match.state;
   // Kopfzeile kurz: Board und Leg; Wettbewerb und Runde stehen auf der Anzeige vor dem Spiel
   const title = h('span', h('b', match.board_name || 'Freies Spiel'), h('span.muted', `  Leg ${st.currentLeg}, ${bestOf(match)}`));
@@ -594,6 +601,7 @@ function openMenu() {
     closeX(close),
     h('h2', 'Menü'),
     h('div.s-menu',
+      match.state.legs.at(-1).visits.length > 0 && h('button', { onclick: () => { close(); correctDialog(); } }, 'Aufnahme korrigieren'),
       h('button', { onclick: () => { close(); toggleInputMode(); } },
         inputMode === 'darts' ? 'Eingabe: ganze Aufnahme' : 'Eingabe: jeden Pfeil einzeln'),
       h('button', { onclick: () => { close(); location.hash = ''; } }, 'Zur Spieleliste'),
@@ -602,6 +610,78 @@ function openMenu() {
   );
   dialog.onclose = null;
   dialog.showModal();
+}
+
+// ---------- Ältere Aufnahme korrigieren (nur laufendes Leg, Nutzerwunsch 21.12.2026) ----------
+/** Alle Aufnahmen des laufenden Legs, je Spieler untereinander: Wurf und Rest danach. Antippen = ändern. */
+function correctDialog() {
+  const leg = match.state.currentLeg;
+  const shown = match.state.legs.at(-1).visits;
+  const raw = match.visits.filter((v) => v.leg === leg); // gleiche Reihenfolge wie shown, mit Geräte-ID
+  const gid = gameId;
+  dialog.replaceChildren(
+    closeX(() => dialog.close()),
+    h('h2', 'Aufnahme korrigieren'),
+    h('p.muted', { style: 'margin:0' }, `Leg ${leg}. Falsche Aufnahme antippen.`),
+    h('div.fix-cols', [0, 1].map((slot) => h('div',
+      h('div.fix-name', match.names[slot]),
+      h('div.fix-row.fix-head', h('span', 'Wurf'), h('span', 'Rest')),
+      shown.map((v, i) => v.slot === slot && h('button.fix-row', { onclick: () => correctEntry(gid, raw[i]) },
+        h('b', v.bust ? 'Bust' : v.score), h('span', v.remaining)))))),
+  );
+  dialog.onclose = null;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = dialog.scrollHeight; // die neuesten stehen unten
+}
+
+/** Neue Punktzahl für eine Aufnahme eintippen (eigenes Ziffernfeld, damit keine Bildschirmtastatur aufgeht). */
+function correctEntry(gid, visit) {
+  let value = '';
+  const slot = visit.slot;
+  const nth = match.visits.filter((v) => v.leg === visit.leg && v.slot === slot).indexOf(visit) + 1;
+  const val = h('div.fix-val');
+  const info = h('div.fix-info');
+  const ok = tapKey('Speichern', () => save(), '.ok');
+  /** Prüfen und neuen Rest zeigen; null = noch nicht gültig. */
+  const check = () => {
+    const cur = Outbox.view(gid);
+    const i = cur ? cur.visits.findIndex((v) => (visit.client_id ? v.client_id === visit.client_id : v.id === visit.id)) : -1;
+    const n = Game.editVisit(cur || match, cur ? cur.visits : [], i, value);
+    const visits = cur.visits.map((v, k) => (k === i ? { ...v, ...n } : v));
+    return { n, rest: Game.computeState(cur, visits).players[slot].remaining };
+  };
+  const update = () => {
+    val.textContent = value;
+    info.classList.remove('bad');
+    ok.disabled = true;
+    if (value === '') { info.textContent = `Bisher ${visit.bust ? 'Bust' : visit.score}. Richtige Punktzahl eintippen.`; return; }
+    try {
+      const { n, rest } = check();
+      info.textContent = n.bust ? `Überworfen (Bust). Rest jetzt ${rest}.` : `Neuer Rest: ${rest}`;
+      ok.disabled = false;
+    } catch (e) { info.textContent = e.message; info.classList.add('bad'); }
+  };
+  const type = (n) => { if (value.length < 3) { value = (value + n).replace(/^0+(?=\d)/, ''); update(); } };
+  const save = () => {
+    if (gameId !== gid) { dialog.close(); return; }
+    const score = Number(value);
+    try { Outbox.edit(gid, visit, score); } catch (e) { toast(e.message); return; }
+    dialog.close();
+    input = ''; dartBuf = []; dartMult = 1;
+    refreshView();
+    toast(`${match.names[slot]}: ${nth}. Aufnahme ist jetzt ${score}`, true);
+  };
+  const digit = (n, cls = '') => tapKey(n, () => type(n), cls);
+  dialog.replaceChildren(
+    closeX(() => dialog.close()),
+    h('h2', `${match.names[slot]}, ${nth}. Aufnahme`),
+    val, info,
+    h('div.fix-pad', [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => digit(n)),
+      tapKey('⌫', () => { value = value.slice(0, -1); update(); }, '.alt'), digit(0), ok),
+    h('button.fix-back', { onclick: correctDialog }, 'Andere Aufnahme wählen'),
+  );
+  dialog.scrollTop = 0;
+  update();
 }
 
 // ---------- Eingabe Pfeil für Pfeil ----------
@@ -931,6 +1011,46 @@ function undo() {
   } catch (e) { toast(e.message); }
 }
 
+// ---------- Nach Spielende: automatisch weiter, Revanche (Nutzerwunsch 21.12.2026) ----------
+// Das Tablet geht 30 Sekunden nach der letzten Berührung zur Startseite (nächstes Spiel). Nur mit festem Board.
+function stopAutoNext() { if (autoNext) clearInterval(autoNext.timer); autoNext = null; }
+function startAutoNext() {
+  if (autoNext || !board?.id) return;
+  const id = gameId;
+  autoNext = { left: AUTO_NEXT_S };
+  autoNext.timer = setInterval(() => {
+    if (gameId !== id || !match?.state.finished) return stopAutoNext();
+    if (dialog.open) { autoNext.left = AUTO_NEXT_S; return; } // z. B. „Wer hat geworfen?“ noch offen
+    if (--autoNext.left <= 0) { stopAutoNext(); location.hash = ''; return; }
+    showAutoNext();
+  }, 1000);
+}
+function showAutoNext() {
+  const el = document.getElementById('auto-next');
+  if (el) el.textContent = autoNext ? `Weiter in ${autoNext.left} Sekunde${autoNext.left === 1 ? '' : 'n'}` : '';
+}
+// Wer die Auswertung noch ansieht, tippt oder scrollt: Zeit beginnt neu
+document.addEventListener('pointerdown', () => { if (autoNext) { autoNext.left = AUTO_NEXT_S; showAutoNext(); } }, true);
+
+/** Freies Spiel noch einmal: gleiche Spieler und Einstellungen, der andere hat Anwurf. */
+async function rematch(btn) {
+  const m = match;
+  btn.disabled = true; // doppeltes Tippen legt sonst zwei Spiele an
+  try {
+    const g = await api('POST', '/api/games', {
+      kind: m.kind, a: m.sides[0].map((p) => p.id), b: m.sides[1].map((p) => p.id),
+      start_score: m.start_score, legs_to_win: m.draw_ok ? 0 : m.legs_to_win, bull_after: m.bull_after,
+      double_out: !!m.double_out, starter: m.starter ? 0 : 1, board_id: board?.id || null,
+    });
+    if (board?.id && !await startOnServer(g.id)) {
+      await api('POST', `/api/games/${g.id}/close`).catch(() => {});
+      btn.disabled = false;
+      return;
+    }
+    location.hash = `game=${g.id}`;
+  } catch (e) { toast(e.status ? e.message : 'Revanche geht nur mit Verbindung.'); btn.disabled = false; }
+}
+
 function renderFinished() {
   const st = match.state;
   const rows = [
@@ -958,9 +1078,14 @@ function renderFinished() {
         h('tbody', rows.map(([l, f]) => h('tr', h('td.num', f(st.players[0])), h('td.muted', l), h('td.num', f(st.players[1])))))),
       h('div.row', { style: 'justify-content:center' },
         !st.manual && h('button', { onclick: undo }, 'Letzte Aufnahme korrigieren'),
+        // erst wenn alles übertragen ist, sonst läuft das alte Spiel für den Server noch
+        !match.fixture_id && h('button', { disabled: match.pending > 0, onclick: (e) => rematch(e.currentTarget) }, 'Revanche'),
         h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel')),
+      h('div.muted', { id: 'auto-next', style: 'margin-top:.8rem;min-height:1.4em' }),
     ),
   );
+  startAutoNext();
+  showAutoNext();
   updateSync();
 }
 
