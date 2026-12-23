@@ -264,3 +264,6 @@ select.pick { width: 100%; min-height: 36px; padding: var(--space-2xs) var(--spa
   background: var(--color-paper-2); box-shadow: none; color: var(--color-muted); }
 .dlg-x:hover { background: color-mix(in oklab, var(--color-ink) 8%, var(--color-paper-2)); color: var(--color-ink); }
 .dlg-x:active { transform: none; box-shadow: none; background: color-mix(in oklab, var(--color-ink) 14%, var(--color-paper-2)); }
+
+/* iPhone hält Namen und Zahlen manchmal für Adressen und unterstreicht sie gepunktet (dazu format-detection in den Seiten) */
+a[x-apple-data-detectors] { color: inherit !important; font: inherit !important; text-decoration: none !important; }

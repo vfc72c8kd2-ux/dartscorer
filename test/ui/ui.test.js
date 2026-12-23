@@ -134,6 +134,31 @@ test('Tablet: ohne Verbindung weiterspielen, danach übertragen', { skip }, asyn
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Tablet: WLAN-Aussetzer genau beim Start – das Board wird nachgemeldet', { skip }, async (t) => {
+  const e = await setup(t);
+  e.tournament();
+  await e.tablet();
+  const blocked = /\/api\/games\/\d+\/(board|open)$/;
+  await e.page.route(blocked, (r) => r.abort());
+  await e.page.locator('.nx-start').tap();
+  await e.rests(501, 501);
+  await e.key(60);
+  await e.page.waitForFunction(() => Outbox.pendingCount() === 0);
+  const live = () => e.svc.listGames({ status: 'live' })[0];
+  assert.strictEqual(live().board_id, null);
+  await e.page.unroute(blocked);
+  await e.page.waitForFunction(() => localStorage.getItem('dm_starts_todo') === '{}');
+  assert.strictEqual(live().board_name, 'Board 1');
+  assert.strictEqual(e.svc.liveNext().length, 0, 'kein nächstes Spiel am belegten Board');
+  await e.key(45);
+  await e.rests(441, 456);
+  // Turnierleitung nimmt das Board weg: Das Tablet mischt sich danach nicht mehr ein
+  e.svc.setBoard(live().id, null, { force: true });
+  await e.page.waitForTimeout(4500);
+  assert.strictEqual(live().board_id, null);
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Tablet: verspätete Server-Antwort verwirft keine Aufnahme', { skip }, async (t) => {
   const e = await setup(t);
   const id = e.freeGame([100]);

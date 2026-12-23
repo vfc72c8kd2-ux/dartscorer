@@ -32,7 +32,7 @@ const json = (body, status = 200) => new Response(typeof body === 'string' ? bod
 });
 
 function page(title, text, link) {
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>${title}</title><style>
 :root{color-scheme:light dark}body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px/1.5 system-ui,sans-serif;background:#f6f3ec;color:#1d1d1b}
 main{max-width:34rem;padding:2rem;text-align:center}h1{font-size:1.6rem;margin:0 0 .6rem}p{color:#5b5a55;margin:0 0 1.2rem}
@@ -137,7 +137,7 @@ async function anmeldung(request, env, url) {
 }
 
 function signupPage() {
-  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
 <title>Anmeldung Training</title><style>
 :root{color-scheme:light dark;--bg:#f6f3ec;--card:#fffdf8;--ink:#1d1d1b;--muted:#5b5a55;--line:#e2ddd2;--blue:#4088c0;--blue-d:#1f5f93;--go:#1f7a4d;--no:#9b3b2e}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1110;--card:#151b19;--ink:#eef2ef;--muted:#a3aba6;--line:#26302c;--blue:#5a9fd6;--blue-d:#8cc1ea;--go:#4fc48a;--no:#e38a7c}}

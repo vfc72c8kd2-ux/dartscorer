@@ -34,6 +34,11 @@ const AUTO_NEXT_S = 30;
 let autoNext = null;  // { left, timer }
 let firstList = true; // beim ersten Laden laufendes Spiel des Boards direkt öffnen
 let board = loadBoard();
+// Spiele, deren Start das Tablet wegen eines WLAN-Aussetzers nicht melden konnte: { Spiel-ID: Board-ID }, siehe sendStarts
+const STARTS_KEY = 'dm_starts_todo';
+let startsTodo = (() => { try { return JSON.parse(localStorage.getItem(STARTS_KEY)) || {}; } catch { return {}; } })();
+let sendingStarts = false;
+setInterval(() => sendStarts(), 4000);
 
 function loadBoard() {
   try { return JSON.parse(localStorage.getItem(BOARD_KEY)); } catch { return null; }
@@ -77,7 +82,7 @@ const es = liveStream({
   },
 });
 es.onerror = () => { sseOnline = false; updateSync(); };
-es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); };
+es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); sendStarts(); };
 
 function route() {
   const id = Number((location.hash.match(/(?:game|match)=(\d+)/) || [])[1]);
@@ -93,15 +98,45 @@ function route() {
 async function startOnServer(id) {
   try { await api('POST', `/api/games/${id}/open`); } catch (e) {
     if (e.status === 409) { toast(e.message); return false; }
-    /* offline: läuft dann ab der ersten Aufnahme */
+    // offline: läuft trotzdem, der Start wird nachgemeldet
+    if (!e.status) rememberStart(id);
   }
   return true;
+}
+
+function rememberStart(id, boardId = board?.id) {
+  if (boardId) startsTodo[id] = boardId; else delete startsTodo[id];
+  try { localStorage.setItem(STARTS_KEY, JSON.stringify(startsTodo)); } catch { /* egal */ }
+}
+
+/**
+ * Board und Start nachmelden, sobald der Server wieder erreichbar ist. Ohne das stand in der Live-Ansicht „–“ statt des
+ * Boards, und der Server schlug für das vermeintlich freie Board schon das nächste Spiel vor (Trainingsabend 23.12.2026).
+ * Hat die Turnierleitung inzwischen selbst ein Board gewählt oder ist das Spiel vorbei, bleibt es dabei.
+ */
+async function sendStarts() {
+  if (sendingStarts || !Object.keys(startsTodo).length || Outbox.status.authRequired) return;
+  sendingStarts = true;
+  try {
+    for (const [id, boardId] of Object.entries(startsTodo)) {
+      try {
+        let g = await api('GET', `/api/games/${id}`);
+        if (g.status !== 'finished' && !g.board_id && startsTodo[id]) g = await api('PUT', `/api/games/${id}/board`, { board_id: boardId });
+        if (g.status !== 'finished' && g.board_id === boardId && startsTodo[id]) await api('POST', `/api/games/${id}/open`);
+      } catch (e) {
+        if (!e.status || e.status >= 500 || e.status === 401) return; // noch keine Verbindung: später noch einmal
+        if (e.status === 409) toast(e.message);
+      }
+      rememberStart(id, null);
+    }
+  } finally { sendingStarts = false; }
 }
 
 /** Spiel ohne einen einzigen Wurf verlassen: wieder „nächstes Spiel“ statt laufend. */
 function leftGame(id) {
   const v = Outbox.view(id);
   if (!v || v.visits.length || v.pending || v.state.finished) return;
+  rememberStart(id, null);
   api('POST', `/api/games/${id}/close`).catch(() => { /* offline oder schon abgebrochen */ });
 }
 
@@ -346,7 +381,7 @@ async function pick(g, data, { starter } = {}) {
   if (myId && g.board_id !== myId) {
     try { await api('PUT', `/api/games/${g.id}/board`, { board_id: myId, take_over: !!g.board_id }); } catch (e) {
       if (e.status) { toast(e.message); renderList(); return; }
-      // offline: trotzdem spielen, Board-Zuordnung kann die Turnierleitung nachtragen
+      rememberStart(g.id); // offline: trotzdem spielen, das Board wird nachgemeldet
     }
   }
   if (starter != null && starter !== (g.starter || 0)) {
