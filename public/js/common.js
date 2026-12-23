@@ -157,20 +157,53 @@ function roundName(round, rounds) {
 function groupLetter(n) { return String.fromCharCode(64 + n); }
 
 /**
- * Live-Verbindung mit automatischem Reconnect (EventSource macht das selbst).
+ * Live-Verbindung, die sich immer wieder selbst aufbaut. Der Browser (EventSource) tut das nur bei Netzfehlern: Kommt eine
+ * Fehlermeldung zurück (z. B. von Cloudflare, wenn der Vereinsrechner kurz weg ist), gibt er endgültig auf und die Seite
+ * bliebe bei „Verbinde…“ stehen. Nach dem Entsperren des Handys ist die alte Verbindung oft tot, ohne dass es jemand merkt,
+ * darum wird sie dann erneuert.
  * handlers.reconnect: läuft, wenn die Verbindung nach einem Aussetzer wieder da ist. Was in der Zwischenzeit passiert
  * ist, wurde nicht gemeldet, darum muss die Seite dann einmal neu laden.
  */
 function liveStream(handlers) {
-  const es = new EventSource('/api/live/stream');
   const { reconnect, ...types } = handlers;
-  for (const [type, fn] of Object.entries(types)) {
-    es.addEventListener(type, (e) => fn(JSON.parse(e.data)));
+  const stream = { onopen: null, onerror: null };
+  let es = null;
+  let timer = null;
+  let delay = 3000;
+  let lost = false;
+  let hiddenAt = 0;
+
+  function connect() {
+    clearTimeout(timer);
+    if (es) es.close();
+    const cur = es = new EventSource('/api/live/stream');
+    for (const [type, fn] of Object.entries(types)) {
+      cur.addEventListener(type, (e) => { if (cur === es) fn(JSON.parse(e.data)); });
+    }
+    cur.onopen = () => {
+      if (cur !== es) return;
+      delay = 3000;
+      if (stream.onopen) stream.onopen();
+      if (lost) { lost = false; if (reconnect) reconnect(); }
+    };
+    cur.onerror = () => {
+      if (cur !== es) return;
+      lost = true;
+      if (stream.onerror) stream.onerror();
+      if (cur.readyState !== EventSource.CLOSED) return;   // Browser versucht es selbst weiter
+      clearTimeout(timer);
+      timer = setTimeout(connect, delay);
+      delay = Math.min(delay * 2, 20000);
+    };
   }
-  if (reconnect) {
-    let lost = false;
-    es.addEventListener('error', () => { lost = true; });
-    es.addEventListener('open', () => { if (lost) { lost = false; reconnect(); } });
-  }
-  return es;
+  const renew = () => { lost = true; delay = 3000; connect(); };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (es.readyState !== EventSource.OPEN || Date.now() - hiddenAt > 10000) renew();
+  });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) renew(); });
+  window.addEventListener('online', () => { if (es.readyState !== EventSource.OPEN) renew(); });
+  connect();
+  return stream;
 }

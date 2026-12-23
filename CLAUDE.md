@@ -192,6 +192,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Nach einem Verbindungsaussetzer neu laden** (21.12.2026): `liveStream({ reconnect })` in common.js, für Scorer, Verwaltung, Turnierseite und `/tv`
   (vorher zeigte das Tablet das alte nächste Spiel). **Verspätete Antworten:** vor jeder Abfrage `Outbox.rev(id)` merken und als `since`
   an `Outbox.setServer` geben; wurde inzwischen etwas eingegeben, wird die Antwort verworfen (Test: `test/outbox.test.js`).
+- **Live-Verbindung baut sich selbst neu auf** (23.12.2026, Handy blieb von außen bei „VERBINDE…“): `EventSource` gibt nach einer HTTP-Fehlerantwort
+  (Cloudflare 503/530) endgültig auf; `liveStream` verbindet dann nach 3 s neu (steigend bis 20 s) und erneuert die Verbindung nach mehr als 10 s
+  im Hintergrund (Handy entsperrt). Rückgabe ist kein `EventSource`, nur `{ onopen, onerror }`.
 - **Board/Start nachmelden** (23.12.2026, am Trainingsabend stand live „–“ statt des Boards): Scheitern `PUT …/board` oder `POST …/open` beim
   „Spiel starten“ am Netz, merkt sich das Tablet Spiel + Board (`startsTodo`, localStorage `dm_starts_todo`) und meldet nach (`sendStarts`, alle 4 s
   und bei neuer Verbindung). Nur wenn das Spiel noch kein Board hat; eine Wahl der Turnierleitung bleibt.

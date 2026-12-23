@@ -134,6 +134,35 @@ test('Tablet: ohne Verbindung weiterspielen, danach übertragen', { skip }, asyn
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Live: verbindet sich nach einer Fehlermeldung und nach dem Entsperren von selbst neu', { skip }, async (t) => {
+  const e = await setup(t);
+  let fail = true;
+  let requests = 0;
+  // wie Cloudflare, wenn der Vereinsrechner kurz weg ist: Antwort 503 statt Netzfehler
+  await e.page.route('**/api/live/stream', (r) => { requests++; return fail ? r.fulfill({ status: 503, json: { error: 'aus' } }) : r.continue(); });
+  await e.page.goto(`${e.base}/live`);
+  const badge = (text) => e.page.waitForFunction((x) => document.getElementById('conn').textContent === x, text);
+  await badge('VERBINDE…');
+  e.freeGame([60]);
+  fail = false;
+  await badge('live');
+  await e.page.waitForFunction(() => document.body.innerText.includes('441'));
+  // Handy gesperrt und nach einer Minute wieder entsperrt: Verbindung wird erneuert
+  const before = requests;
+  await e.page.evaluate(() => {
+    const show = (hidden) => { Object.defineProperty(document, 'hidden', { value: hidden, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); };
+    show(true);
+    const now = Date.now;
+    Date.now = () => now() + 60000;
+    show(false);
+  });
+  await e.page.waitForTimeout(500);
+  assert.strictEqual(requests, before + 1);
+  await badge('live');
+  await e.page.waitForFunction(() => document.body.innerText.includes('441'));
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Tablet: WLAN-Aussetzer genau beim Start – das Board wird nachgemeldet', { skip }, async (t) => {
   const e = await setup(t);
   e.tournament();

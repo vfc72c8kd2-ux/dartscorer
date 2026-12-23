@@ -370,6 +370,7 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 - Kopfzeile: grüner Punkt = alles übertragen, „Übertrage …“, rot „Offline · n wartend“ (antippen = erneut versuchen).
   Noch nicht übertragene Aufnahmen sind gestrichelt umrandet.
 - Ist die Verbindung wieder da, holt sich das Tablet von selbst den aktuellen Stand (nächstes Spiel, eingetragene Ergebnisse).
+- Live-Seite, Turnierseite und Fernseher verbinden sich nach einem Aussetzer und nach dem Entsperren des Handys von selbst neu.
 - Fällt das WLAN genau bei „Spiel starten“ aus, meldet das Tablet sein Board nach, sobald die Verbindung wieder da ist.
 - An einem Board läuft immer nur ein Spiel; ein zweites lässt sich erst starten, wenn das erste beendet oder abgebrochen ist.
 - Nach Spielende geht das Tablet 30 Sekunden nach der letzten Berührung von selbst zum nächsten Spiel; freie Spiele bieten „Revanche“ (gleiche Spieler, Anwurf getauscht).
