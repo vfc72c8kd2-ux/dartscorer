@@ -124,6 +124,11 @@ function createStats({
     const stages = phase === 'gruppe' ? ['group', 'league'] : phase === 'ko' ? ['ko', 'consolation'] : ['group', 'league', 'ko', 'consolation'];
     const games = q(`SELECT g.* FROM games g JOIN fixtures f ON f.id=g.fixture_id
       WHERE f.competition_id=? AND f.stage IN (${stages.map(() => '?').join(',')}) AND g.status IN ('live','finished')`).all(compId, ...stages);
+    return statsOf(games);
+  }
+
+  /** Rangliste aus beliebigen Spielen (ein Wettbewerb oder alle Spiele eines Spielers). */
+  function statsOf(games) {
     const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
     const stats = new Map();
     const get = (pid) => {
@@ -177,7 +182,74 @@ function createStats({
       .sort((a, b) => b.average - a.average || b.won - a.won || a.name.localeCompare(b.name, 'de'));
   }
 
-  return { gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats };
+  // =====================================================================
+  // Spielerseite (Nutzerwunsch 24.12.2026): alle Turnier- und Ligaspiele eines Spielers, ohne freie Spiele
+  // =====================================================================
+  /**
+   * Gespielte Spiele aus Turnieren und Ligen. doneOnly (für die Kopie bei Cloudflare): nur beendete Turniere und beendete
+   * Begegnungen einer Liga – sonst änderten sich während eines Abends ständig alle Spielerseiten (begrenzte Schreibvorgänge).
+   */
+  function countedGames({ playerId = null, doneOnly = false } = {}) {
+    return q(`SELECT g.*, c.id AS comp_id, c.name AS comp_name, c.date AS comp_date
+      FROM games g JOIN fixtures f ON f.id=g.fixture_id JOIN competitions c ON c.id=f.competition_id
+      WHERE g.status IN ('live','finished') ${doneOnly ? `AND (c.status='finished' OR (c.kind='league' AND f.status='finished'))` : ''}
+      ${playerId ? 'AND ? IN (g.a1, g.a2, g.b1, g.b2)' : ''} ORDER BY COALESCE(g.finished_at, g.started_at, g.created_at), g.id`).all(...(playerId ? [playerId] : []));
+  }
+
+  /** Alle Spieler mit mindestens einem Turnier- oder Ligaspiel, alphabetisch. */
+  function publicPlayers(opts = {}) {
+    return statsOf(countedGames(opts)).map(({ player_id, name, games, won, average }) => ({ player_id, name, games, won, average }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  }
+
+  function playerProfile(id, opts = {}) {
+    const p = q('SELECT id, name FROM players WHERE id=?').get(id);
+    if (!p) throw notFound('Spieler');
+    const games = countedGames({ ...opts, playerId: id });
+    const names = new Map(q('SELECT id, name FROM players').all().map((x) => [x.id, x.name]));
+    const days = new Map();
+    const comps = new Map();
+    const opponents = new Map();
+    for (const g of games) {
+      const me = [g.a1, g.a2].includes(id) ? 0 : 1;
+      let points = 0;
+      let darts = 0;
+      for (const d of visitDetails(g)) if (d.pid === id) { points += d.points; darts += d.v.darts; }
+      const done = g.status === 'finished';
+      const won = done && g.winner_side === me;
+      // Spieltag: Zeiten liegen in UTC vor, Spiele nach Mitternacht gehören noch zum Abend davor
+      const at = String(g.started_at || g.finished_at || g.created_at).replace(' ', 'T');
+      const day = new Date(Date.parse(/Z$/.test(at) ? at : `${at}Z`) - 5 * 3600000).toISOString().slice(0, 10);
+      const add = (map, key, base) => {
+        if (!map.has(key)) map.set(key, { ...base, games: 0, won: 0, points: 0, darts: 0 });
+        const x = map.get(key);
+        x.games += done ? 1 : 0; x.won += won ? 1 : 0; x.points += points; x.darts += darts;
+      };
+      add(comps, g.comp_id, { id: g.comp_id, name: g.comp_name, date: g.comp_date });
+      if (darts) add(days, day, { day });
+      // Bilanz: nur wirklich gespielte Einzel (kein Rückzug)
+      if (done && g.kind === 'single' && !g.walkover) {
+        const opp = me === 0 ? g.b1 : g.a1;
+        if (!opp) continue;
+        if (!opponents.has(opp)) opponents.set(opp, { player_id: opp, name: names.get(opp), won: 0, draw: 0, lost: 0, legsWon: 0, legsLost: 0 });
+        const o = opponents.get(opp);
+        if (won) o.won++; else if (g.winner_side == null) o.draw++; else o.lost++;
+        o.legsWon += me === 0 ? g.legs1 : g.legs2;
+        o.legsLost += me === 0 ? g.legs2 : g.legs1;
+      }
+    }
+    const avg = ({ points, darts, ...x }) => ({ ...x, average: darts ? Math.round((points / darts) * 30) / 10 : null });
+    const total = (o) => o.won + o.draw + o.lost;
+    return {
+      player_id: p.id, name: p.name,
+      stats: statsOf(games).find((s) => s.player_id === id) || null,
+      days: [...days.values()].map(avg).sort((a, b) => a.day.localeCompare(b.day)),
+      competitions: [...comps.values()].map(avg).reverse(),
+      opponents: [...opponents.values()].sort((a, b) => total(b) - total(a) || a.name.localeCompare(b.name, 'de')),
+    };
+  }
+
+  return { publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats };
 }
 
 module.exports = { createStats };

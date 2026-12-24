@@ -80,6 +80,10 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     const comps = svc.publicCompetitions();
     api['/api/public/competitions'] = JSON.stringify(comps);
     put('/api/public/tv', () => svc.tvSettings());
+    // Spielerseiten nur aus beendeten Turnieren und Ligabegegnungen (sonst zu viele Schreibvorgänge an einem Abend)
+    const players = svc.publicPlayers({ doneOnly: true });
+    api['/api/public/players'] = JSON.stringify(players);
+    for (const p of players) put(`/api/public/players/${p.player_id}`, () => svc.playerProfile(p.player_id, { doneOnly: true }));
     for (const c of comps) {
       let full;
       try { full = svc.publicCompetition(c.id); } catch { continue; }

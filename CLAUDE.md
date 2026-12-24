@@ -60,7 +60,7 @@ wie hier gearbeitet wird.
 | `server/auth.js` | Benutzer, Rollen, Sitzungen, CSRF (`X-DM: 1` bei ändernden Anfragen) |
 | `server/app.js` | API-Routen und Seiten; `once()` verwendet öffentliche Antworten (`/api/public/…`, Live-Ereignis) wieder, bis sich die Datenbank ändert (`total_changes()`) |
 | `public/js/admin.js` | Verwaltung (Übersicht, Spieler, Mannschaften, Boards, Benutzer); dazu `admin-competitions.js` (Turniere & Ligen), `admin-report.js` (Spielbericht), `admin-settings.js` (Einstellungen), alle vor `admin.js` geladen · `scorer.js` Tablet · `live.js` Live · `outbox.js` Offline-Puffer |
-| `ANLEITUNG.md` | Anleitung fürs Vereinsheim; `public/anleitung.html` ist daraus erzeugt (`scripts/anleitung-html.py`, Python `markdown` + `pymdown-extensions`; Listen-Fortsetzungen 4 Leerzeichen einrücken, sonst brechen Codekästen) – bei Änderungen beide pflegen, erreichbar unter `/anleitung.html` |
+| `public/anleitung.html` | Anleitung mit Bildern (`public/img/anleitung/`), von Hand gepflegt, unter `/anleitung.html` erreichbar; `ANLEITUNG.md` verweist nur noch darauf. Sieht sich eine Seite sichtbar anders an, Bild erneuern |
 | `deploy/` | Raspberry-Pi-Installation, Update, Sicherung; `kiosk-pi.sh` = Fernseher-Pi öffnet `/tv` beim Hochfahren (Chromium-Kiosk; mit Desktop XDG-Autostart, ohne Desktop X-Server + `~/.xinitrc` + Block in `~/.bash_profile`/`~/.profile` auf tty1; `--check/--disable-other/--restore-other` für fremde Autostarts). Vereins-Pi laut Foto: Raspbian 12, 32-Bit (`rpi-v7`), Benutzer `pi`, Konsole mit Auto-Login, kein Desktop. **Mini-PC** (Debian/Ubuntu) geht auch: ohne `raspi-config` setzt `kiosk-pi.sh` Auto-Login in gdm3/lightdm und Bildschirm-an per `xfconf-query` (Xfce) bzw. `gsettings` (GNOME), sonst „BITTE VON HAND“; Empfehlung Debian + Xfce auf Thin Clients (Verein: Futro S940 bestellt) |
 
 **Datenmodell:** `competitions` → `entrants` (Spieler / Doppelpaar / Mannschaft) → `fixtures` (Begegnung) → `games`
@@ -322,6 +322,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Highlight-Stern** (Nutzerwunsch 17.12.2026): `publicCompetition` hängt an jedes Spiel `highlights` (aus `records`: Art, Wert,
   Seite, Name), `gameDetail` ebenso; turnier.js `hlMark` = goldener SVG-Stern (`--color-highlight`) hinter dem Namen der Seite in Spieleliste
   und K.-o.-Baum, ab 2 mit Anzahl, Liste als `title`; Spiel-Fenster zeigt Kasten „Name: 180, Highfinish 121 …“ (`.gd-hl`). Nur `/turnier`, nicht Verwaltung.
+- **„Wann bin ich dran?“** (Nutzerwunsch 24.12.2026): beim laufenden Wettbewerb Namen wählen (localStorage `dm_me` = Spieler-ID, `aus` = „Nicht anzeigen“, dann Link unten), Kasten `meCard`/`myTurn` in turnier.js
+  zeigt spielt/schreibt/dran/Pause aus Spielen + `/api/live/next` (jetzt mit `wrapShared`). Keine Mitteilung bei geschlossener Seite.
+- **Spielerseite** (`#/spieler`, `#/p/<id>`; `publicPlayers`, `playerProfile` in stats.js, `/api/public/players[/:id]`): Bestwerte, Average je Abend (letzte 20, Tag = Start minus 5 h),
+  Bilanz (nur Einzel, ohne kampflose), Turniere. Ohne freie Spiele. In der Cloudflare-Kopie nur beendete Turniere/Ligabegegnungen (`doneOnly`, Schreibvorgänge).
+- **Jahreswertung** (Punkte über alle Trainings): Entwurf gezeigt, vom Nutzer abgelehnt (24.12.2026).
 - **Reiter „Highlights“** (früher „Bestleistungen“, Nutzerwunsch 20.12.2026; Unterreiter „Nach Highlight-Art“ / „Nach Spieler“, Hash bleibt `rekorde`).
   **Wischen am Handy** zwischen den Reitern (turnier.js `tabNav`, `touchstart/touchend` am `document`: ≥ 60 px, waagerecht ≥ 1,5 × senkrecht,
   < 700 ms; nicht in seitlich scrollenden Bereichen (`scrollsSideways`: Statistik-Tabelle, K.-o.-Baum, Reiterleiste) und nicht bei offenem

@@ -375,3 +375,63 @@ test('Verwaltung und öffentliche Seiten laden ohne Fehler', { skip }, async (t)
   }
   assert.deepStrictEqual(e.errors, []);
 });
+
+test('Turnierseite: „Wann bin ich dran?“ und Spielerseite', { skip }, async (t) => {
+  const e = await setup(t, { size: [390, 844] });
+  const { page, svc } = e;
+  const c = e.tournament();
+  const next = svc.liveNext()[0];
+  const g = svc.getGame(next.game_id);
+  const me = g.sides[0][0];
+  const text = (x) => page.locator('.me', { hasText: x }).waitFor();
+  await page.goto(`${e.base}/turnier#/c/${c}`);
+  await page.locator('.me select').selectOption({ label: me.name });
+  await text('Du bist dran: Board 1');
+  await text(`gegen ${g.sides[1][0].name}`);
+  // Name bleibt gespeichert, neuer Stand kommt von selbst
+  await page.reload();
+  await text('Du bist dran: Board 1');
+  svc.setBoard(g.id, e.board.id);
+  svc.openGame(g.id);
+  await text('Du spielst gerade an Board 1');
+  if (g.marker_id) {
+    await page.evaluate((id) => localStorage.setItem('dm_me', id), svc.getGame(g.id).marker_id);
+    await page.reload();
+    await text('Du schreibst gerade an Board 1');
+  }
+  await page.getByText('Anderer Name').tap();
+  await page.locator('.me select').waitFor();
+  // „Nicht anzeigen“ bleibt gespeichert, der Link unten holt den Kasten zurück
+  await page.getByText('Nicht anzeigen').tap();
+  await page.locator('.me-back').waitFor();
+  await page.reload();
+  await page.locator('.me-back').waitFor();
+  assert.strictEqual(await page.locator('.me').count(), 0);
+  await page.locator('.me-back').tap();
+  await page.locator('.me select').waitFor();
+  for (let i = 0; i < 40 && svc.getGame(g.id).status !== 'finished'; i++) {
+    const st = svc.getGame(g.id).state;
+    const rest = st.players[st.turn].remaining;
+    svc.addVisit(g.id, { score: rest > 180 ? 100 : rest > 100 ? rest - 40 : rest === 40 ? 40 : Math.max(0, rest - 40) });
+  }
+  assert.strictEqual(svc.getGame(g.id).status, 'finished');
+  await page.goto(`${e.base}/turnier#/spieler`);
+  await page.locator('.pl-item', { hasText: me.name }).tap();
+  await page.locator('h1', { hasText: me.name }).waitFor();
+  assert.match(await page.locator('.pl-table').innerText(), new RegExp(g.sides[1][0].name));
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kein seitliches Wischen');
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Anleitung: alle Bilder da, Adresse eingesetzt', { skip }, async (t) => {
+  const e = await setup(t);
+  await e.page.goto(`${e.base}/anleitung.html`);
+  const missing = await e.page.evaluate(async () => {
+    const out = [];
+    for (const i of document.images) { i.loading = 'eager'; await i.decode().catch(() => out.push(i.src)); }
+    return out;
+  });
+  assert.deepStrictEqual(missing, []);
+  assert.strictEqual(await e.page.locator('.ip').first().textContent(), new URL(e.base).host);
+  assert.deepStrictEqual(e.errors, []);
+});

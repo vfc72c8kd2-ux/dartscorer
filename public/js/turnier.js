@@ -48,7 +48,7 @@ document.addEventListener('touchend', (e) => {
 let t = null;
 liveStream({ game: soft, competition: soft, reconnect: soft });
 function soft() {
-  if (dialog.open || !current) return;
+  if (dialog.open || !current || (document.activeElement || {}).tagName === 'SELECT') return; // offene Auswahl nicht wegnehmen
   clearTimeout(t);
   t = setTimeout(async () => {
     const y = window.scrollY;
@@ -59,7 +59,8 @@ function soft() {
 async function route() {
   const m = location.hash.match(/^#\/c\/(\d+)(?:\/(\w+))?(?:\/(\w+))?/);
   if (!m) tabNav = null;
-  current = m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
+  const p = location.hash.match(/^#\/p\/(\d+)/);
+  current = p ? () => viewPlayer(Number(p[1])) : location.hash === '#/spieler' ? viewPlayers : m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
   try { app.replaceChildren(await current()); } catch (e) { app.replaceChildren(h('div.empty', e.message)); }
   // Nach dem Wischen: aktiven Reiter sichtbar machen, neuer Inhalt gleitet kurz von der Seite herein
   const on = app.querySelector('.tn-tabs a.on');
@@ -82,8 +83,135 @@ async function viewList() {
   return h('div.stack',
     h('h1', 'Turniere & Statistiken'),
     running.length > 0 && h('div.card', h('h2', 'Laufend'), running.map(item)),
+    comps.length > 0 && h('a.card.pl-link', { href: '#/spieler' }, h('h2', 'Spieler'), h('span', 'Average, Bestwerte und Bilanz')),
     done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), done.map(item)),
     !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
+}
+
+// ---------------- „Wann bin ich dran?“ (Nutzerwunsch 24.12.2026) ----------------
+// Der gewählte Name bleibt auf diesem Handy gespeichert (Spieler-ID).
+const ME_KEY = 'dm_me';
+// 'aus' = „Nicht anzeigen“ gewählt: dann nur ein kleiner Link unten auf der Turnierseite
+let meStore = null; // falls der Browser nichts speichern darf (privater Modus)
+const meRaw = () => { try { return localStorage.getItem(ME_KEY); } catch { return meStore; } };
+const getMe = () => Number(meRaw()) || null;
+function setMe(id) {
+  meStore = id ? String(id) : null;
+  try { if (id) localStorage.setItem(ME_KEY, id); else localStorage.removeItem(ME_KEY); } catch { /* gilt dann nur, bis die Seite geschlossen wird */ }
+  route();
+}
+
+/** Was ist für Spieler `me` gerade zu tun? tone: 'now' (jetzt), 'next' (als Nächstes), 'wait' (Pause) */
+function myTurn(c, next, me) {
+  const games = c.fixtures.filter((f) => f.status !== 'bye').flatMap((f) => f.games);
+  const mine = (g) => (g.sides || []).findIndex((s) => s.some((p) => p.id === me));
+  const other = (g) => g.names[1 - mine(g)];
+  const duel = (g) => `${g.names[0]} gegen ${g.names[1]}`;
+  const ready = (g) => g.sides.every((s) => s.length);
+  const open = games.filter((g) => ['pending', 'waiting'].includes(g.status) && mine(g) >= 0);
+  const at = (board) => (board ? ` an ${board}` : '');
+  const plan = (skip) => {
+    const list = open.filter((g) => g.id !== skip && ready(g)).map(other);
+    return list.length ? `${skip ? 'Danach' : 'Noch'} ${list.length === 1 ? 'ein Spiel' : `${list.length} Spiele`}: gegen ${list.join(', ')}` : null;
+  };
+  const live = games.find((g) => g.status === 'live' && mine(g) >= 0);
+  if (live) return { tone: 'now', title: `Du spielst gerade${at(live.board_name)}`, text: `gegen ${other(live)}`, more: plan() };
+  const writing = games.find((g) => g.status === 'live' && g.marker_id === me);
+  if (writing) return { tone: 'now', title: `Du schreibst gerade${at(writing.board_name)}`, text: duel(writing), more: plan() };
+  // An einem freien Board dran bzw. fest auf ein (noch belegtes) Board gelegt
+  const soon = next.map((n) => ({ board: n.board_name, g: games.find((g) => g.id === n.game_id) })).filter((x) => x.g);
+  const play = soon.find((x) => mine(x.g) >= 0);
+  if (play) return { tone: 'next', title: `Du bist dran: ${play.board}`, text: `gegen ${other(play.g)}`, more: plan(play.g.id) };
+  const write = soon.find((x) => x.g.marker_id === me);
+  if (write) return { tone: 'next', title: `Du schreibst als Nächstes: ${write.board}`, text: duel(write.g), more: plan() };
+  const queued = open.find((g) => g.board_id && ready(g));
+  if (queued) return { tone: 'wait', title: `Gleich an ${queued.board_name}`, text: `gegen ${other(queued)}, sobald das Board frei ist`, more: plan(queued.id) };
+  if (open.some(ready)) return { tone: 'wait', title: 'Du hast gerade Pause', text: plan() };
+  if (open.length) return { tone: 'wait', title: 'Du bist in der nächsten Runde', text: 'Dein Gegner steht noch nicht fest.' };
+  if (c.format === 'groups_ko' && c.fixtures.some((f) => f.stage === 'group' && f.status !== 'finished')) {
+    return { tone: 'wait', title: 'Deine Gruppenspiele sind fertig', text: 'Wer weiterkommt, steht nach der Gruppenphase fest.' };
+  }
+  return { tone: 'wait', title: 'Für dich ist gerade kein Spiel offen' };
+}
+
+async function meCard(c) {
+  if (c.status !== 'running' || meRaw() === 'aus') return null;
+  const people = new Map();
+  for (const e of c.entrants) for (const [id, name] of [[e.player1_id, e.p1_name], [e.player2_id, e.p2_name]]) if (id) people.set(id, name);
+  for (const f of c.fixtures) for (const g of f.games) for (const p of g.sides.flat()) people.set(p.id, p.name);
+  if (!people.size) return null;
+  const me = getMe();
+  if (!people.has(me)) {
+    return h('div.card.me', h('div.me-top', h('span', 'Wann bin ich dran?'), h('button.me-change', { onclick: () => setMe('aus') }, 'Nicht anzeigen')), h('label',
+      h('select', { 'aria-label': 'Deinen Namen wählen', onchange: (e) => { e.target.blur(); setMe(Number(e.target.value)); } }, h('option', { value: '' }, 'Deinen Namen wählen'),
+        [...people].sort((a, b) => a[1].localeCompare(b[1], 'de')).map(([id, name]) => h('option', { value: id }, name)))));
+  }
+  const next = await pub('/api/live/next').catch(() => []); // nur Kopie erreichbar (Rechner aus): ohne „als Nächstes“
+  const s = myTurn(c, next, me);
+  return h(`div.card.me.me-${s.tone}`, { role: 'status' },
+    h('div.me-top', h('span', people.get(me)), h('a', { href: `#/p/${me}` }, 'Meine Statistik'), h('button.me-change', { onclick: () => setMe(null) }, 'Anderer Name')),
+    h('strong.me-title', s.title), s.text && h('div', s.text), s.more && h('div.me-more', s.more));
+}
+
+// ---------------- Spielerseite (Nutzerwunsch 24.12.2026) ----------------
+async function viewPlayers() {
+  const rows = await pub('/api/public/players');
+  return h('div.stack', h('a', { href: '#/' }, 'Alle Turniere'), h('h1', 'Spieler'),
+    rows.length ? h('div.card', rows.map((p) => h('a.tn-item.pl-item', { href: `#/p/${p.player_id}` }, h('strong', p.name),
+      h('span.muted', `${p.games} ${p.games === 1 ? 'Spiel' : 'Spiele'}`), h('span.pl-avg', `Ø ${p.average ? fmt1(p.average) : '–'}`)))) : h('div.card.empty', 'Noch keine gespielten Spiele.'));
+}
+
+async function viewPlayer(id) {
+  const p = await pub(`/api/public/players/${id}`);
+  const s = p.stats;
+  const best = p.days.reduce((b, d) => (!b || d.average > b.average ? d : b), null);
+  const tile = (label, value, note) => h('div', h('span.muted', label), h('b', value), note && h('span.muted', note));
+  return h('div.stack', h('a', { href: '#/spieler' }, 'Alle Spieler'),
+    h('div.tn-head', h('div', h('h1', { style: 'margin:0' }, p.name), h('div.muted', s ? `${s.games} Spiele, ${s.won} gewonnen` : 'Noch keine gespielten Spiele')),
+      s && h('div.tn-avg', h('span.muted', 'Average gesamt'), h('b', `Ø ${s.darts ? fmt1(s.average) : '–'}`))),
+    s && h('div.card', h('h2', 'Bestwerte'), h('div.pl-best',
+      tile('Bester Abend', best ? `Ø ${fmt1(best.average)}` : '–', best && fmtDate(best.day)),
+      tile('Höchstes Finish', s.highFinish || '–'), tile('Kürzestes Leg', s.bestLeg ? `${s.bestLeg} Darts` : '–'),
+      tile('180er', s.count180), tile('171 bis 179', s.count171), tile('First 9', s.darts ? `Ø ${fmt1(s.first9)}` : '–'))),
+    p.days.length > 1 && h('div.card', h('h2', 'Average je Abend'), avgChart(p.days.slice(-20))),
+    p.opponents.length > 0 && h('div.card', h('h2', 'Bilanz gegen andere'), h('table.pl-table',
+      h('thead', h('tr', h('th', 'Gegner'), h('th.r', 'Bilanz'), h('th.r', 'Legs'))),
+      h('tbody', p.opponents.map((o) => h('tr', h('td', h('a', { href: `#/p/${o.player_id}` }, o.name)),
+        h('td.r.num', h('strong', p.opponents.some((x) => x.draw) ? `${o.won} : ${o.draw} : ${o.lost}` : `${o.won} : ${o.lost}`)), h('td.r.num', `${o.legsWon} : ${o.legsLost}`))))),
+      h('p.muted.small-note', p.opponents.some((x) => x.draw) ? 'Nur Einzel. Gewonnen : unentschieden : verloren.' : 'Nur Einzel. Gewonnen : verloren.')),
+    p.competitions.length > 0 && h('div.card', h('h2', 'Turniere und Ligen'), p.competitions.map((c) => h('a.tn-item.pl-item', { href: `#/c/${c.id}` },
+      h('strong', c.name), h('span.muted', `${c.won} von ${c.games} gewonnen`), h('span.pl-avg', `Ø ${c.average == null ? '–' : fmt1(c.average)}`)))),
+    s && h('p.muted.small-note', 'Gezählt werden Turnier- und Ligaspiele, keine freien Spiele.'));
+}
+
+/** Verlauf des Averages: Linie mit antippbaren Punkten, der gewählte Abend steht darüber. */
+function avgChart(days) {
+  const vals = days.map((d) => d.average);
+  const lo = Math.floor((Math.min(...vals) - 2) / 10) * 10;
+  const hi = Math.ceil((Math.max(...vals) + 2) / 10) * 10;
+  const x = (i) => ((i + 0.5) / days.length) * 100;
+  const y = (v) => 100 - ((v - lo) / (hi - lo)) * 100;
+  const step = hi - lo > 40 ? 20 : 10;
+  const ticks = [];
+  for (let v = lo; v <= hi; v += step) ticks.push(v);
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  const line = document.createElementNS(ns, 'polyline');
+  line.setAttribute('points', days.map((d, i) => `${x(i)},${y(d.average)}`).join(' '));
+  svg.append(line);
+  const read = h('div.ch-read', { 'aria-live': 'polite' });
+  const dots = days.map((d, i) => h('button.ch-hit', { style: `left:${x(i)}%;width:${100 / days.length}%`, 'aria-label': `${fmtDate(d.day)}: Average ${fmt1(d.average)}`,
+    onclick: () => pick(i), onpointerenter: () => pick(i), onfocus: () => pick(i) }, h('i', { style: `top:${y(d.average)}%` })));
+  function pick(i) {
+    dots.forEach((b, k) => b.classList.toggle('on', k === i));
+    read.replaceChildren(h('b', `Ø ${fmt1(days[i].average)}`), h('span', ` am ${fmtDate(days[i].day)}, ${days[i].games} ${days[i].games === 1 ? 'Spiel' : 'Spiele'}`));
+  }
+  pick(days.length - 1);
+  return h('div.ch', read, h('div.ch-plot', ticks.map((v) => h('div.ch-grid', { style: `top:${y(v)}%` }, h('span', v))), h('div.ch-area', svg, dots)),
+    h('div.ch-x', h('span', fmtDate(days[0].day)), h('span', fmtDate(days[days.length - 1].day))));
 }
 
 // ---------------- Wettbewerb ----------------
@@ -108,8 +236,10 @@ async function viewCompetition(id, tab, sub) {
     h('div.tn-head',
       h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
       h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
+    await meCard(c),
     h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
-    h('div.tn-body', body));
+    h('div.tn-body', body),
+    c.status === 'running' && meRaw() === 'aus' && h('button.me-change.me-back', { onclick: () => { setMe(null); window.scrollTo(0, 0); } }, 'Wann bin ich dran?'));
 }
 
 /** Spielzeile wie im Turnierportal: Namen mit Average, Sieger grün, Legs rechts. */
@@ -262,7 +392,7 @@ async function statsTab(c, phase) {
         STAT_COLS.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x.key), title: 'Sortieren' },
           x.label, statSort.key === x.key ? (statSort.desc ? ' ▼' : ' ▲') : '')))),
       h('tbody', sorted.map((r, i) => h('tr',
-        h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('strong', r.name)),
+        h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('a.pl-name', { href: `#/p/${r.player_id}` }, r.name)),
         STAT_COLS.map((x) => h('td.r.num' + (statSort.key === x.key ? '.on' : ''), x.fmt ? x.fmt(r[x.key], r) : r[x.key]))))))),
       h('p.muted', { style: 'font-size:.8rem;margin:.6rem 0 0' }, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Im Doppel zählen Aufnahmen für den Spieler, der geworfen hat.'))
       : h('div.card.empty', 'Noch keine gespielten Spiele.'));

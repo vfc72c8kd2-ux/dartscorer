@@ -147,7 +147,7 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
 
   // ---------- Live-Bereich (öffentlich, nur lesend) ----------
   app.get('/api/live', wrap(() => liveSnapshot()));
-  app.get('/api/live/next', wrap(() => svc.liveNext()));
+  app.get('/api/live/next', wrapShared(() => 'next', () => svc.liveNext()));
 
   // ---------- Statistiken (öffentlich, nur lesend) ----------
   app.get('/api/public/tv', wrap(() => svc.tvSettings()));
@@ -172,6 +172,8 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.get('/api/public/competitions/:id', wrapShared((req) => `c${id(req)}`, (req) => svc.publicCompetition(id(req))));
   app.get('/api/public/competitions/:id/records', wrapShared((req) => `r${id(req)}`, (req) => svc.records(id(req))));
   app.get('/api/public/competitions/:id/stats', wrapShared((req) => `s${id(req)}:${phase(req)}`, (req) => svc.playerStats(id(req), phase(req))));
+  app.get('/api/public/players', wrapShared(() => 'players', () => svc.publicPlayers()));
+  app.get('/api/public/players/:id', wrapShared((req) => `p${id(req)}`, (req) => svc.playerProfile(id(req))));
   app.get('/api/public/games/:id', wrapShared((req) => `g${id(req)}`, (req) => svc.gameDetail(id(req))));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });

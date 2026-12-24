@@ -90,6 +90,7 @@ test('Kopie bei Cloudflare: Einrichten legt Speicher, Worker und Route an und l√
     `/api/public/competitions/${compId}/stats?phase=alle`, `/api/public/competitions/${compId}/stats?phase=ko`, `/api/public/games/${gameId}`]) {
     assert.ok(text(cf, `a:${p}`), `fehlt: ${p}`);
   }
+  assert.strictEqual(text(cf, 'a:/api/public/players'), '[]', 'Spielerseiten erst nach dem Turnier (Schreibvorg√§nge sparen)');
   assert.strictEqual(JSON.parse(text(cf, 'a:/api/public/competitions'))[0].name, 'Vereinsmeisterschaft');
   for (const f of ['/turnier', '/js/turnier.js', '/js/common.js', '/css/style.css', '/css/tokens.css', '/css/turnier.css']) assert.ok(cf.state.kv[`f:${f}`], `fehlt: ${f}`);
   assert.match(cf.state.kv['f:/css/style.css'].metadata.t, /text\/css/);

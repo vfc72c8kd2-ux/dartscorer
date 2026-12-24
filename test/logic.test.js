@@ -1624,3 +1624,35 @@ test('Highlights je Spiel und Seite in der öffentlichen Turnieransicht (Stern)'
   assert.deepStrictEqual(mine, ['highfinish:141', 'highscore:180', 'highscore:180', 'shortgame:9']);
   assert.ok(!pub.highlights.some((e) => e.side !== first), 'Gegner hat keine Highlights');
 });
+
+test('Spielerseite: Bilanz, Abende, Bestwerte; ohne freie Spiele, Kopie nur mit beendeten Turnieren', () => {
+  const db = openDb(':memory:');
+  const svc = createService(db, new EventEmitter());
+  const [a, b] = ['A', 'B'].map((name) => svc.savePlayer({ name }).id);
+  const cup = (name, wins) => {
+    const c = svc.saveCompetition({ name, format: 'roundrobin', start_score: 301, legs_to_win: 1 });
+    svc.setEntrants(c.id, [a, b].map((p) => ({ player1_id: p })));
+    const g = svc.startCompetition(c.id).fixtures[0].games[0];
+    if (wins != null) win(svc, g.id, svc.getGame(g.id).sides[0][0].id === wins ? 0 : 1);
+    return g.id;
+  };
+  const g1 = cup('Erstes', a);
+  const g2 = cup('Zweites', b);
+  // Spiel um 23:30 UTC und nach Mitternacht gehören zum selben Abend
+  db.prepare('UPDATE games SET started_at=? WHERE id=?').run('2026-11-04 23:30:00', g1);
+  db.prepare('UPDATE games SET started_at=? WHERE id=?').run('2026-11-05 00:30:00', g2);
+  const free = svc.createFriendly({ a: [a], b: [b], legs_to_win: 1, start_score: 301 });
+  win(svc, free.id, 0);
+  const p = svc.playerProfile(a);
+  assert.deepStrictEqual([p.stats.games, p.stats.won], [2, 1], 'freies Spiel zählt nicht');
+  assert.deepStrictEqual(p.days.map((d) => [d.day, d.games]), [['2026-11-04', 2]]);
+  assert.deepStrictEqual(p.opponents.map((o) => [o.player_id, o.won, o.draw, o.lost, o.legsWon, o.legsLost]), [[b, 1, 0, 1, 1, 1]]);
+  assert.deepStrictEqual(p.competitions.map((c) => c.name).sort(), ['Erstes', 'Zweites']);
+  // Laufendes Turnier: am Vereinsrechner sofort, in der Kopie erst nach dem Ende
+  const g3 = cup('Läuft', null);
+  svc.addVisit(g3, { score: 180 });
+  assert.strictEqual(svc.playerProfile(a).competitions.length, 3);
+  assert.strictEqual(svc.playerProfile(a, { doneOnly: true }).competitions.length, 2);
+  assert.deepStrictEqual(svc.publicPlayers().map((x) => x.name), ['A', 'B']);
+  assert.throws(() => svc.playerProfile(9999), /nicht gefunden/);
+});

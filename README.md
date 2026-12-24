@@ -34,6 +34,10 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   K.-o.-Baum: Der Spieler hatte in diesem Spiel ein Highlight (180, 171–177, Highfinish ab 100, Bullfinish, Shortleg bis 18 Darts),
   ab zwei mit Anzahl; im Spiel-Fenster stehen sie einzeln. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.
+- **„Wann bin ich dran?“** – auf der Seite eines laufenden Turniers einmal den eigenen Namen wählen: zeigt, ob man spielt, schreibt oder
+  Pause hat und an welchem Board. Das Handy merkt sich den Namen.
+  „Nicht anzeigen“ blendet den Kasten aus, ein Link unten auf der Seite holt ihn zurück.
+- **Spielerseite** (`/turnier#/spieler`) – je Spieler Bestwerte, Average je Abend, Bilanz gegen andere und alle Turniere (ohne freie Spiele).
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
   fragt das Tablet nach jedem Checkout, bei dem ein Bull möglich war, groß in der Mitte „Bullfinish?“ mit **Ja** / **Nein**.
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht
