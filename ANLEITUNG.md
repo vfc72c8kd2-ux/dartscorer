@@ -206,6 +206,7 @@ Nach einem Stromausfall startet alles von selbst wieder.
 ## 4. Verwaltung einrichten (am Handy oder Laptop)
 
 Am Handy stehen alle Bereiche (Spieler, Turniere & Ligen, Boards …) oben rechts unter **Menü**, am Laptop direkt in der Kopfzeile.
+Unter **Einstellungen** ist alles zugeklappt: Man sieht, was an oder aus ist, Antippen öffnet die Einstellung.
 
 Das Gerät muss im **Vereins-WLAN** sein.
 

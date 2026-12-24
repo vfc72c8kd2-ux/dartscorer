@@ -40,8 +40,8 @@ async function userMenu(container) {
     const { user } = await api('GET', '/api/auth/me');
     if (!user) return;
     container.replaceChildren(
-      h('span.muted', { style: 'font-size:.85rem' }, `${user.username} (${ROLE_LABEL[user.role]})`),
-      h('button.small', { onclick: logout }, 'Abmelden'));
+      h('span.muted.who', { style: 'font-size:.85rem' }, `${user.username} (${ROLE_LABEL[user.role]})`),
+      h('button.small', { onclick: logout, title: `Angemeldet als ${user.username}` }, 'Abmelden'));
   } catch { /* offline */ }
 }
 

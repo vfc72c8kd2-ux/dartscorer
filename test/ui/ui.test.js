@@ -199,6 +199,33 @@ test('Übersicht: Turnier mit Fortschritt, nächstes Spiel am freien Board, Spie
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Einstellungen zugeklappt mit Stand, Kopfzeile am Laptop in einer Reihe', { skip }, async (t) => {
+  const e = await setup(t);
+  const { page } = e;
+  await page.goto(`${e.base}/#/settings`);
+  const card = (name) => page.locator('.set-card', { hasText: name });
+  const head = async (name) => (await card(name).locator('summary').first().innerText()).replace(/\s+/g, ' ');
+  await card('Updates').getByText('Version').first().waitFor();
+  assert.strictEqual(await page.locator('.set-card[open]').count(), 0);
+  assert.match(await head('Von außen'), /aus.*nur im Vereinsheim/);
+  await card('Von außen').locator('summary').first().click();
+  await card('Von außen').locator('input').fill('dart.beispiel.de');
+  await card('Von außen').locator('button', { hasText: 'Speichern' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('Gespeichert'));
+  assert.match(await head('Von außen'), /an.*dart\.beispiel\.de/);
+  await card('Fernseher').locator('summary').first().click();
+  await card('Fernseher').locator('input[type=checkbox]').check();
+  await card('Fernseher').locator('input[type=url]').fill('https://beispiel.de/liga');
+  await card('Fernseher').locator('button', { hasText: 'Speichern' }).click();
+  await card('Fernseher').getByText('Auswahl zwischen').waitFor();
+  assert.strictEqual(e.svc.tvSettings().extern_on, true);
+  for (const width of [700, 1024, 1240, 1241, 1280, 1366, 1600, 1601, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    assert.ok(await page.evaluate(() => document.querySelector('.topbar').offsetHeight) <= 64, `Kopfzeile einzeilig bei ${width}`);
+  }
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Live: verbindet sich nach einer Fehlermeldung und nach dem Entsperren von selbst neu', { skip }, async (t) => {
   const e = await setup(t);
   let fail = true;

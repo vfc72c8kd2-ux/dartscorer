@@ -47,6 +47,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Läuft ein Spiel ohne Board, lässt es sich dort gleich zuordnen.
 - **Verwaltung am Handy** – alle Bereiche stehen oben rechts unter „Menü“; Tabellen passen ohne seitliches Wischen auf den Bildschirm.
   Spieler löschen geht dort im Fenster „Bearbeiten“.
+- **Einstellungen** – zugeklappt mit kurzem Stand (an, aus, Fehler); Antippen öffnet die Einstellung, Erklärungen stehen darin unter „Erklärung“.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
 - **Offline-Puffer im Scorer** – bricht das WLAN weg, wird einfach weitergespielt; Eingaben werden
   auf dem Tablet gespeichert und automatisch nachgereicht, sobald die Verbindung wieder da ist.

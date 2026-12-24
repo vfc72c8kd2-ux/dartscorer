@@ -343,13 +343,14 @@ mit Fortschrittsbalken (`compCard`), dann Boards (`boardStatusGrid(boards, live)
 frei = nächstes Spiel aus `live.next`), dann fünf Ergebnisse. **Spiel läuft ohne Board** → oranger Hinweis mit Board-Auswahl (`.no-board`).
 Die vier großen Kennzahlen sind bewusst weg.
 
-**Verwaltung am Handy** (Nutzerwunsch 24.12.2026): ≤ 900 px schmale Kopfzeile mit Knopf „Menü“ (`toggleMenu`, `.menu` in style.css; darüber
-unverändert). Tabellen ≤ 640 px ohne seitliches Wischen: unwichtige Spalten `.col-wide` ausgeblendet, ihr Inhalt klein unter dem Namen
+**Verwaltung am Handy** (Nutzerwunsch 24.12.2026): ≤ 1240 px schmale Kopfzeile mit Knopf „Menü“ (`toggleMenu`, `.menu` in style.css), darüber
+alles in einer Zeile (bis 1600 px ohne Benutzername). Tabellen ≤ 640 px ohne seitliches Wischen: unwichtige Spalten `.col-wide` ausgeblendet, ihr Inhalt klein unter dem Namen
 (`.cell-sub`), Spielaufruf als Karten (`.games-table`), Spieler löschen im Fenster „Bearbeiten“ (`.only-phone`). Nicht die Klasse `wide`
 nehmen, die gehört den breiten Fenstern (`dialog.wide`). K.-o.-Baum bleibt seitlich wischbar.
 
 **Seite „Einstellungen“** (Nutzerwunsch 21.12.2026, `#/settings`): Fernseher, Von außen erreichbar, Kopie bei Cloudflare, Online-Anmeldung, Updates
-(vorher alle unter „Boards“); „Boards“ zeigt nur noch Boards und Spielaufruf. Die Seite wird bei Live-Ereignissen nicht neu gezeichnet
+(vorher alle unter „Boards“). **Jede Einstellung zugeklappt** (Nutzerwunsch 24.12.2026, `settingCard`): Name, kurzer Stand, an/aus/Fehler; Antippen öffnet,
+Erklärungen darin unter „Erklärung“ (`info`); „Boards“ zeigt nur noch Boards und Spielaufruf. Die Seite wird bei Live-Ereignissen nicht neu gezeichnet
 (`softRefresh`), sonst gingen halb ausgefüllte Felder verloren.
 
 **Fenster schließen** (Nutzerwunsch 15.12.2026): Kreuz oben rechts (`closeX` in common.js, `.dlg-x` in style.css, bleibt beim Scrollen stehen)

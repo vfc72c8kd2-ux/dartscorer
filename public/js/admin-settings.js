@@ -9,6 +9,28 @@ async function viewSettings() {
   return h('div.stack', h('h1', 'Einstellungen'), tvCard(tv), publicUrlCard(tv), kopieCard(tv), signupCard(), updateCard());
 }
 
+/**
+ * Eine Einstellung zum Aufklappen (Nutzerwunsch 24.12.2026): Zugeklappt stehen da nur Name, kurzer Stand und an/aus.
+ * state(note, 'an' | 'aus' | 'Fehler'), show(...Inhalt), Erklärungen mit info(...) ans Ende.
+ */
+function settingCard(key, title) {
+  const note = h('span.set-note');
+  const badge = h('span.badge');
+  const body = h('div.set-body');
+  const el = h('details.card.set-card', { 'data-key': `set-${key}` }, h('summary', h('h2', title), badge, note), body);
+  return {
+    el,
+    state(text, word) {
+      note.textContent = text;
+      badge.textContent = word;
+      badge.className = 'badge' + (word === 'an' ? ' finished' : word === 'Fehler' ? ' set-error' : '');
+    },
+    show: (...kids) => body.replaceChildren(...kids.filter(Boolean)), // replaceChildren nie false/null geben
+    fail(e) { this.state('nicht erreichbar', 'Fehler'); body.replaceChildren(h('p', e.message)); },
+  };
+}
+const info = (...text) => h('details.set-info', h('summary', 'Erklärung'), h('p.muted', ...text));
+
 /** Fernseher: Link für Ligaspiele (3K Live), erscheint auf der Fernseher-Startseite /tv. */
 function tvCard(tv) {
   const url = h('input', { type: 'url', placeholder: 'https://live.3k-darts.com/…', value: tv.extern_url || '' });
@@ -21,39 +43,47 @@ function tvCard(tv) {
   const sync = () => { url.disabled = label.disabled = !on.checked; fields.style.opacity = on.checked ? '' : '.5'; };
   on.addEventListener('change', sync);
   sync();
+  const card = settingCard('tv', 'Fernseher');
+  const state = () => card.state(on.checked ? 'Auswahl zwischen Turnier und Ligaspiel' : 'zeigt nur Turnier-Live', on.checked ? 'an' : 'aus');
   const save = async () => {
     try {
       await api('PUT', '/api/settings/tv', { extern_on: on.checked, extern_url: url.value, extern_label: label.value });
+      state();
       toast('Gespeichert – der Fernseher übernimmt den Link sofort', true);
     } catch (e) { toast(e.message); }
   };
-  return h('div.card',
-    h('div.row.spread', h('h2', { style: 'margin:0' }, 'Fernseher'), h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen')),
-    h('p.muted', 'Am Fernseher ', h('strong', '/tv'), ' öffnen: Dort wählt man mit der Maus zwischen unserer Turnier-Live-Ansicht und den ',
-      'Ligaspielen. Für Ligaspiele hier den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
-      '(auf live.3k-darts.com euren Verein oder eure Liga öffnen und die Adresse aus der Adresszeile kopieren).'),
-    h('label.check', { style: 'margin:.2rem 0 .8rem' }, on, ' Ligaspiel-Live am Fernseher anbieten (z. B. 3K). Ohne Häkchen zeigt der Fernseher sofort die Turnier-Live-Ansicht.'),
+  state();
+  card.show(
+    h('label.check', { style: 'margin:.2rem 0 .8rem' }, on, ' Ligaspiel-Live am Fernseher anbieten (z. B. 3K)'),
     fields,
-    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
+    h('div.row.spread', { style: 'margin-top:.6rem' }, h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen'), h('button.primary', { onclick: save }, 'Speichern')),
+    info('Ohne Häkchen zeigt der Fernseher sofort die Turnier-Live-Ansicht. Mit Häkchen wählt man am Fernseher (Adresse ', h('strong', '/tv'), ') mit der Maus ',
+      'zwischen Turnier-Live und den Ligaspielen. Dafür den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
+      '(auf live.3k-darts.com euren Verein oder eure Liga öffnen und die Adresse aus der Adresszeile kopieren).'));
+  return card.el;
 }
 
 /** Internetadresse für Live und Statistiken (QR-Code auf den Tablets zeigt dann dorthin). */
 function publicUrlCard(tv) {
   const url = h('input', { type: 'url', placeholder: 'https://dart.meinverein.de', value: tv.public_url || '' });
+  const card = settingCard('public', 'Von außen erreichbar');
+  const state = (u) => card.state(u ? u.replace(/^https?:\/\//, '') : 'nur im Vereinsheim', u ? 'an' : 'aus');
   const save = async () => {
     try {
       const r = await api('PUT', '/api/settings/public', { public_url: url.value });
       url.value = r.public_url || '';
+      state(r.public_url);
       toast(r.public_url ? 'Gespeichert – die QR-Codes zeigen jetzt auf die Internetadresse' : 'Gespeichert – die QR-Codes zeigen wieder auf die Adresse im Vereinsheim', true);
     } catch (e) { toast(e.message); }
   };
-  return h('div.card',
-    h('h2', { style: 'margin:0' }, 'Von außen erreichbar'),
-    h('p.muted', 'Sind Live und Statistiken auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel), hier die Adresse ',
-      'eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin und funktionieren auch im Gastnetz und mit mobilen Daten. ',
-      'Leer lassen = QR-Code zeigt auf die Adresse im Vereinsheim.'),
+  state(tv.public_url);
+  card.show(
     h('label', 'Internetadresse', url),
-    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')));
+    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')),
+    info('Sind Live und Statistiken auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel), hier die Adresse ',
+      'eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin und funktionieren auch im Gastnetz und mit mobilen Daten. ',
+      'Leer lassen = QR-Code zeigt auf die Adresse im Vereinsheim.'));
+  return card.el;
 }
 
 /**
@@ -61,12 +91,13 @@ function publicUrlCard(tv) {
  * Einmal einrichten mit einem API-Schlüssel, danach lädt der Rechner die Kopie automatisch hoch.
  */
 function kopieCard(tv) {
-  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Kopie bei Cloudflare'));
+  const card = settingCard('kopie', 'Kopie bei Cloudflare');
+  const { show } = card;
   const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const busy = (btn, text) => { btn.disabled = true; btn.textContent = text; };
-  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
   const draw = (st) => {
-    const intro = h('p.muted', 'Ist der Vereinsrechner aus, sind Tabellen und Statistiken unter der Internetadresse trotzdem erreichbar: ',
+    card.state(st.error ? st.error : !st.configured ? 'nicht eingerichtet' : st.last_upload ? `zuletzt ${when(st.last_upload)}` : 'noch nichts hochgeladen', st.error ? 'Fehler' : st.configured ? 'an' : 'aus');
+    const intro = info('Ist der Vereinsrechner aus, sind Tabellen und Statistiken unter der Internetadresse trotzdem erreichbar: ',
       'Cloudflare zeigt dann die letzte Kopie. Live gibt es nur, solange der Rechner läuft. Die Kopie wird automatisch ',
       'etwa eine Minute nach jeder Änderung hochgeladen.');
     if (!st.configured) {
@@ -77,7 +108,7 @@ function kopieCard(tv) {
           try { draw(await api('POST', '/api/settings/kopie', { token: token.value })); toast('Eingerichtet – die Kopie ist bei Cloudflare', true); } catch (e) { toast(e.message); draw(await api('GET', '/api/settings/kopie')); }
         },
       }, 'Einrichten');
-      show(intro,
+      show(
         !tv.public_url && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Internetadresse eintragen und speichern.'),
         h('ol.muted', { style: 'margin:.2rem 0 .8rem;padding-left:1.2rem;line-height:1.6' },
           h('li', 'Bei Cloudflare anmelden, oben rechts auf das Profil tippen, dann „My Profile“, „API Tokens“ und „Create Token“.'),
@@ -87,7 +118,8 @@ function kopieCard(tv) {
           h('li', 'Den angezeigten Schlüssel kopieren, hier einfügen und „Einrichten“ antippen.')),
         h('label', 'API-Schlüssel', token),
         st.error && h('p', { style: 'color:var(--color-live)' }, st.error),
-        h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, go));
+        h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, go),
+        intro);
       return;
     }
     const now = h('button', {
@@ -102,23 +134,25 @@ function kopieCard(tv) {
         try { const r = await api('DELETE', '/api/settings/kopie'); if (r.warning) toast(r.warning); else toast('Ausgeschaltet', true); draw(r); } catch (e) { toast(e.message); }
       },
     }, 'Ausschalten');
-    show(intro,
+    show(
       h('p', 'Eingerichtet für ', h('strong', st.host), '. ',
         st.last_upload ? `Zuletzt hochgeladen: ${when(st.last_upload)} (${Math.max(1, Math.round(st.size / 1024))} KB).` : 'Noch nichts hochgeladen.'),
       st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
-      h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' }, off, now));
+      h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' }, off, now),
+      intro);
   };
-  api('GET', '/api/settings/kopie').then(draw).catch((e) => box.append(h('p', e.message)));
-  return box;
+  api('GET', '/api/settings/kopie').then(draw).catch((e) => card.fail(e));
+  return card.el;
 }
 
 /** Online-Anmeldung zum Training: Seite bei Cloudflare, der Pi legt am Trainingstag das Turnier an. */
 const WEEKDAY_NAMES = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 function signupCard() {
-  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Online-Anmeldung zum Training'));
-  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
+  const card = settingCard('anmeldung', 'Online-Anmeldung zum Training');
+  const { show } = card;
   const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   const draw = (st, comps) => {
+    card.state(st.error ? st.error : st.on ? `Trainingstag ${WEEKDAY_NAMES[st.weekday]}` : 'ausgeschaltet', st.error ? 'Fehler' : st.on ? 'an' : 'aus');
     const on = h('input', { type: 'checkbox', checked: st.on });
     const weekday = h('select', WEEKDAY_NAMES.map((n, i) => h('option', { value: i, selected: i === st.weekday }, n)));
     const code = h('input', { type: 'text', value: st.code || '', placeholder: 'leer = ohne Code', autocomplete: 'off' });
@@ -139,9 +173,6 @@ function signupCard() {
       } catch (e) { toast(e.message); }
     };
     show(
-      h('p.muted', 'Spieler melden sich unter der Internetadresse für das nächste Training an, auch wenn der Vereinsrechner aus ist. ',
-        'Am Trainingstag legt der Rechner beim Hochfahren das Turnier „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, ',
-        'legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Danach nur noch prüfen und „Auslosen & Spielplan erstellen“.'),
       !st.kopie && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.'),
       h('label.check', { style: 'margin:.4rem 0 .6rem' }, on, 'Online-Anmeldung eingeschaltet'),
       h('div.fields',
@@ -154,11 +185,14 @@ function signupCard() {
       h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
         st.on && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
         h('button.primary', { onclick: save }, 'Speichern')),
-      st.on && st.kopie && signupList());
+      st.on && st.kopie && signupList(),
+      info('Spieler melden sich unter der Internetadresse für das nächste Training an, auch wenn der Vereinsrechner aus ist. ',
+        'Am Trainingstag legt der Rechner beim Hochfahren das Turnier „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, ',
+        'legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Danach nur noch prüfen und „Auslosen & Spielplan erstellen“.'));
   };
   Promise.all([api('GET', '/api/settings/anmeldung'), api('GET', '/api/competitions')])
-    .then(([st, comps]) => draw(st, comps)).catch((e) => box.append(h('p', e.message)));
-  return box;
+    .then(([st, comps]) => draw(st, comps)).catch((e) => card.fail(e));
+  return card.el;
 }
 
 /** Wer fürs nächste Training dabei ist, mit „Entfernen“ (z. B. Spaß-Einträge, doppelte Namen). */
@@ -184,12 +218,14 @@ function signupList() {
 
 /** Automatisches Update beim Hochfahren (deploy/auto-update.sh): Version, letzter Lauf, ein-/ausschalten. */
 function updateCard() {
-  const box = h('div.card', h('h2', { style: 'margin:0' }, 'Updates'));
+  const card = settingCard('update', 'Updates');
+  const { show } = card;
   const day = (iso) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const when = (iso) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const show = (...kids) => box.replaceChildren(box.firstChild, ...kids.filter(Boolean)); // replaceChildren nie false/null geben
   const draw = (st) => {
     const version = h('p', 'Läuft gerade: Version ', h('strong', st.version || 'unbekannt'), st.date ? ` vom ${day(st.date)}` : '', '.');
+    const failed = st.installed && st.last && st.last.result === 'fehler';
+    card.state(`automatisch beim Hochfahren, Version ${st.version || 'unbekannt'}`, failed ? 'Fehler' : st.installed && st.enabled ? 'an' : 'aus');
     if (!st.installed) {
       show(version, h('p.muted', 'Das automatische Update ist auf diesem Rechner noch nicht eingerichtet. Einmalig am Vereinsrechner im ',
         'Programmordner ausführen: ', h('code', 'sudo ./deploy/autoupdate-setup.sh')));
@@ -209,6 +245,6 @@ function updateCard() {
       last && h('p', { style: last.result === 'fehler' ? 'color:var(--color-live)' : '' }, `Letztes Hochfahren (${when(last.at)}): ${last.message}`),
       h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, toggle));
   };
-  api('GET', '/api/settings/update').then(draw).catch((e) => box.append(h('p', e.message)));
-  return box;
+  api('GET', '/api/settings/update').then(draw).catch((e) => card.fail(e));
+  return card.el;
 }
