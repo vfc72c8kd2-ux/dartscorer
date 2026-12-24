@@ -338,6 +338,11 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 (`.fx-board`, Nutzerwunsch wegen langer Namen): je Spieler eine Zeile Name (… gekürzt, voller Name als `title`) · Ø · Legs;
 Fuß = Hinweis links, „Im Scorer …“ + „Ergebnis eintragen“ rechts (Fuß entfällt, wenn leer).
 
+**Verwaltung am Handy** (Nutzerwunsch 24.12.2026): ≤ 900 px schmale Kopfzeile mit Knopf „Menü“ (`toggleMenu`, `.menu` in style.css; darüber
+unverändert). Tabellen ≤ 640 px ohne seitliches Wischen: unwichtige Spalten `.col-wide` ausgeblendet, ihr Inhalt klein unter dem Namen
+(`.cell-sub`), Spielaufruf als Karten (`.games-table`), Spieler löschen im Fenster „Bearbeiten“ (`.only-phone`). Nicht die Klasse `wide`
+nehmen, die gehört den breiten Fenstern (`dialog.wide`). K.-o.-Baum bleibt seitlich wischbar.
+
 **Seite „Einstellungen“** (Nutzerwunsch 21.12.2026, `#/settings`): Fernseher, Von außen erreichbar, Kopie bei Cloudflare, Online-Anmeldung, Updates
 (vorher alle unter „Boards“); „Boards“ zeigt nur noch Boards und Spielaufruf. Die Seite wird bei Live-Ereignissen nicht neu gezeichnet
 (`softRefresh`), sonst gingen halb ausgefüllte Felder verloren.

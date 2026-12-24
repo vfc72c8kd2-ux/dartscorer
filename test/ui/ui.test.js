@@ -134,6 +134,47 @@ test('Tablet: ohne Verbindung weiterspielen, danach übertragen', { skip }, asyn
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Verwaltung am Handy: Menü zum Aufklappen, Tabellen ohne seitliches Wischen', { skip }, async (t) => {
+  const e = await setup(t, { size: [360, 740] });
+  const id = e.tournament();
+  e.svc.savePlayer({ name: 'Maximilian Oltmanns-Petersen', nickname: 'Max' });
+  const { page } = e;
+  await page.goto(`${e.base}/`);
+  assert.strictEqual(await page.isVisible('#menu'), false);
+  assert.ok(await page.evaluate(() => document.querySelector('.topbar').offsetHeight) <= 70);
+  await page.tap('#menu-btn');
+  await page.tap('#nav a[data-route=players]');
+  await page.locator('h1', { hasText: 'Spieler' }).waitFor();
+  assert.strictEqual(await page.isVisible('#menu'), false, 'Menü geht nach der Auswahl zu');
+  await page.tap('#menu-btn');
+  await page.touchscreen.tap(20, 730);
+  assert.strictEqual(await page.isVisible('#menu'), false, 'Antippen daneben schließt das Menü');
+  for (const [route, text] of [['', 'Übersicht'], ['players', 'Spieler'], ['teams', 'Mannschaften'], ['competitions', 'Turniere & Ligen'], [`competitions/${id}`, 'Turnier'], ['boards', 'Boards'], ['users', 'Benutzer']]) {
+    await page.goto(`${e.base}/#/${route}`);
+    await page.locator('h1', { hasText: text }).waitFor();
+    const over = await page.evaluate(() => [...document.querySelectorAll('.table-wrap')].map((x) => x.scrollWidth - x.clientWidth).concat(document.documentElement.scrollWidth - innerWidth));
+    assert.ok(over.every((x) => x <= 0), `${text}: ${over}`);
+  }
+  // „Löschen“ steht am Handy im Fenster „Bearbeiten“
+  await page.goto(`${e.base}/#/players`);
+  await page.locator('tr', { hasText: 'Maximilian' }).locator('button:visible').tap();
+  page.once('dialog', (d) => d.accept());
+  await page.locator('dialog[open] button', { hasText: 'Löschen' }).tap();
+  await page.waitForFunction(() => !document.body.innerText.includes('Maximilian'));
+  // breite Fenster (Turnier bearbeiten, Rückzug) müssen am Handy sichtbar bleiben
+  await page.goto(`${e.base}/#/competitions/${id}`);
+  for (const name of ['Bearbeiten', 'Rückzug']) {
+    await page.locator('button', { hasText: name }).first().tap();
+    await page.locator('dialog[open] h2').first().waitFor({ state: 'visible' });
+    await page.locator('dialog[open] .dlg-x').tap();
+  }
+  // am Laptop bleibt die Kopfzeile wie bisher
+  await page.setViewportSize({ width: 1280, height: 800 });
+  assert.strictEqual(await page.isVisible('#menu-btn'), false);
+  assert.strictEqual(await page.isVisible('#nav a[data-route=users]'), true);
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Live: verbindet sich nach einer Fehlermeldung und nach dem Entsperren von selbst neu', { skip }, async (t) => {
   const e = await setup(t);
   let fail = true;

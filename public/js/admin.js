@@ -21,6 +21,18 @@ const routes = [
 ];
 userMenu(document.getElementById('user'));
 
+// Handy: Menü auf- und zuklappen (am Laptop stehen die Punkte immer in der Kopfzeile)
+const topbar = document.querySelector('.topbar');
+const menuBtn = document.getElementById('menu-btn');
+function toggleMenu(open) {
+  topbar.classList.toggle('open', open);
+  menuBtn.setAttribute('aria-expanded', String(open));
+}
+menuBtn.onclick = () => toggleMenu(!topbar.classList.contains('open'));
+document.getElementById('menu').addEventListener('click', (e) => { if (e.target.closest('a')) toggleMenu(false); });
+document.addEventListener('click', (e) => { if (!topbar.contains(e.target)) toggleMenu(false); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') toggleMenu(false); });
+
 let lastPath = null;
 async function render() {
   const path = location.hash.replace(/^#\/?/, '');
@@ -168,13 +180,14 @@ async function viewPlayers() {
     h('div.row.spread', h('h1', 'Spieler'), h('button.primary', { onclick: () => playerDialog() }, '+ Spieler anlegen')),
     h('div.card',
       players.length ? h('div.table-wrap', h('table',
-        h('thead', h('tr', h('th', 'Name'), h('th', 'Spitzname'), h('th', 'Mannschaft'), h('th.r', 'Spiele'), h('th.r', 'Siege'), h('th.r', 'Ø Einzel'), h('th'))),
+        h('thead', h('tr', h('th', 'Name'), h('th.col-wide', 'Spitzname'), h('th.col-wide', 'Mannschaft'), h('th.r.col-wide', 'Spiele'), h('th.r.col-wide', 'Siege'), h('th.r', 'Ø Einzel'), h('th'))),
         h('tbody', players.map((p) => h('tr',
-          h('td', h('strong', p.name)), h('td', p.nickname || '–'), h('td', p.teams || p.club || '–'),
-          h('td.r.num', p.played), h('td.r.num', p.won), h('td.r.num', fmtAvg(p.average)),
+          h('td', h('strong', p.name), h('div.cell-sub', [p.nickname && `„${p.nickname}“`, p.teams || p.club, p.played ? `${p.played} ${p.played === 1 ? 'Spiel' : 'Spiele'}, ${p.won} ${p.won === 1 ? 'Sieg' : 'Siege'}` : 'noch kein Spiel'].filter(Boolean).join(', '))),
+          h('td.col-wide', p.nickname || '–'), h('td.col-wide', p.teams || p.club || '–'),
+          h('td.r.num.col-wide', p.played), h('td.r.num.col-wide', p.won), h('td.r.num', fmtAvg(p.average)),
           h('td.r', h('div.row', { style: 'justify-content:flex-end;gap:.4rem' },
             h('button.small', { onclick: () => playerDialog(p) }, 'Bearbeiten'),
-            h('button.small.danger', { onclick: () => deletePlayer(p) }, 'Löschen'))),
+            h('button.small.danger.col-wide', { onclick: () => deletePlayer(p) }, 'Löschen'))),
         ))),
       )) : h('div.empty', 'Noch keine Spieler angelegt.'),
     ),
@@ -190,6 +203,7 @@ function playerDialog(p = {}) {
       h('div.field', h('label', 'Verein'), h('input', { name: 'club', value: p.club || '' })),
     ),
     h('div.row', { style: 'justify-content:flex-end' },
+      p.id && h('button.danger.only-phone', { type: 'button', style: 'margin-right:auto', onclick: () => { closeDialog(); deletePlayer(p); } }, 'Löschen'),
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
@@ -278,7 +292,7 @@ async function viewBoards() {
       : h('div.card.empty', 'Noch keine Boards angelegt.'),
     h('div.card',
       h('h2', 'Spielaufruf'),
-      open.length ? h('div.table-wrap', h('table',
+      open.length ? h('div.table-wrap', h('table.games-table',
         h('thead', h('tr', h('th', 'Spiel'), h('th', 'Wettbewerb'), h('th', 'Schreiber'), h('th', 'Board'))),
         h('tbody', open.map((g) => {
           const b = g.sides.flat().some((p) => busy.has(p.id));
@@ -286,8 +300,8 @@ async function viewBoards() {
             h('td', h('strong', `${g.names[0]} vs ${g.names[1]}`), b && h('span.badge', { style: 'margin-left:.4rem' }, 'Spieler im Spiel'),
               g.needs_lineup && h('span.badge.pending', { style: 'margin-left:.4rem' }, 'Aufstellung fehlt')),
             h('td.muted', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
-            h('td', g.is_team ? g.marker_name : g.fixture_id ? markerSelect(g, players) : h('span.muted', '–')),
-            h('td', boardSelect(g, boards)));
+            h('td', { 'data-label': 'Schreiber' }, g.is_team ? g.marker_name : g.fixture_id ? markerSelect(g, players) : h('span.muted', '–')),
+            h('td', { 'data-label': 'Board' }, boardSelect(g, boards)));
         })),
       )) : h('p.muted', 'Keine offenen Spiele.'),
       idleFriendlies(open),
@@ -379,11 +393,11 @@ async function viewUsers() {
         h('strong', 'Schreiber'), ': nur Scorer (Spiele eintragen, freie Spiele starten). ',
         'Die Live-Ansicht ist ohne Anmeldung sichtbar.'),
       h('div.table-wrap', h('table',
-        h('thead', h('tr', h('th', 'Benutzername'), h('th', 'Rolle'), h('th', 'Angelegt'), h('th'))),
+        h('thead', h('tr', h('th', 'Benutzername'), h('th', 'Rolle'), h('th.col-wide', 'Angelegt'), h('th'))),
         h('tbody', users.map((u) => h('tr',
           h('td', h('strong', u.username), u.id === me.user.id && h('span.muted', ' (du)')),
           h('td', h('span.badge' + (u.role === 'admin' ? '.finished' : ''), ROLE_LABEL[u.role])),
-          h('td', fmtDate(u.created_at)),
+          h('td.col-wide', fmtDate(u.created_at)),
           h('td.r', h('div.row', { style: 'justify-content:flex-end;gap:.4rem' },
             h('button.small', { onclick: () => userDialog(u) }, 'Bearbeiten'),
             u.id !== me.user.id && h('button.small.danger', { onclick: () => deleteUser(u) }, 'Löschen'))),

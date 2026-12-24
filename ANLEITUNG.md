@@ -205,6 +205,8 @@ Nach einem Stromausfall startet alles von selbst wieder.
 
 ## 4. Verwaltung einrichten (am Handy oder Laptop)
 
+Am Handy stehen alle Bereiche (Spieler, Turniere & Ligen, Boards …) oben rechts unter **Menü**, am Laptop direkt in der Kopfzeile.
+
 Das Gerät muss im **Vereins-WLAN** sein.
 
 1. Im Browser `http://<Pi-Adresse>/` öffnen.

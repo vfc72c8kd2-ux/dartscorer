@@ -17,12 +17,14 @@ async function viewCompetitions() {
 
 function competitionTable(comps) {
   return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', 'Name'), h('th', 'Art'), h('th', 'Modus'), h('th', 'Datum'), h('th.r', 'Teilnehmer'), h('th.r', 'Fortschritt'), h('th', 'Status'))),
+    h('thead', h('tr', h('th', 'Name'), h('th.col-wide', 'Art'), h('th.col-wide', 'Modus'), h('th.col-wide', 'Datum'), h('th.r.col-wide', 'Teilnehmer'), h('th.r.col-wide', 'Fortschritt'), h('th', 'Status'))),
     h('tbody', comps.map((c) => h('tr',
-      h('td', h('a', { href: `#/competitions/${c.id}` }, h('strong', c.name))),
-      h('td', `${KIND[c.kind]}, ${MODE[c.mode]}`), h('td', FORMAT[c.format]),
-      h('td', fmtDate(c.date) || '–'), h('td.r.num', c.entrant_count),
-      h('td.r.num', c.fixture_count ? `${c.finished_count}/${c.fixture_count}` : '–'),
+      h('td', h('a', { href: `#/competitions/${c.id}` }, h('strong', c.name)),
+        h('div.cell-sub', [fmtDate(c.date), `${MODE[c.mode]}, ${FORMAT[c.format]}`].filter(Boolean).join(', ')),
+        h('div.cell-sub', c.fixture_count ? `${c.entrant_count} Teilnehmer, ${c.finished_count} von ${c.fixture_count} Spielen fertig` : `${c.entrant_count} Teilnehmer`)),
+      h('td.col-wide', `${KIND[c.kind]}, ${MODE[c.mode]}`), h('td.col-wide', FORMAT[c.format]),
+      h('td.col-wide', fmtDate(c.date) || '–'), h('td.r.num.col-wide', c.entrant_count),
+      h('td.r.num.col-wide', c.fixture_count ? `${c.finished_count}/${c.fixture_count}` : '–'),
       h('td', cBadge(c.status)),
     ))),
   ));
@@ -445,13 +447,15 @@ function rounds(fixtures, word, ctx) {
 function standingsTable(rows, c, qualifiers = 0) {
   const team = c.mode === 'team';
   const draws = team || rows.some((r) => r.drawn); // Spalte U auch bei Best of 2
-  return h('div.table-wrap', h('table',
-    h('thead', h('tr', h('th', '#'), h('th', team ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler'), h('th.r', 'Sp'), h('th.r', 'S'),
-      draws && h('th.r', 'U'), h('th.r', 'N'), team && h('th.r', 'Spiele'), h('th.r', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
+  return h('div.table-wrap', h('table.standings',
+    h('thead', h('tr', h('th', '#'), h('th', team ? 'Mannschaft' : c.mode === 'double' ? 'Paar' : 'Spieler'), h('th.r', 'Sp'), h('th.r.col-wide', 'S'),
+      draws && h('th.r.col-wide', 'U'), h('th.r.col-wide', 'N'), team && h('th.r.col-wide', 'Spiele'), h('th.r.col-wide', 'Legs'), h('th.r', '+/-'), h('th.r', 'Ø'), h('th.r', 'Pkt'))),
     h('tbody', rows.map((r, i) => h('tr' + (r.withdrawn ? '.out' : qualifiers && i < qualifiers ? '.qual' : ''),
-      h('td.num', i + 1), h('td', h('strong', r.name), r.withdrawn && h('span.out-tag', 'zurückgezogen'), r.byH2h && h('span.muted', ' (dV)')), h('td.r.num', r.played), h('td.r.num', r.won),
-      draws && h('td.r.num', r.drawn), h('td.r.num', r.lost), team && h('td.r.num', `${r.scoreFor}:${r.scoreAgainst}`),
-      h('td.r.num', `${r.legsFor}:${r.legsAgainst}`), h('td.r.num', (r.legDiff > 0 ? '+' : '') + r.legDiff),
+      h('td.num', i + 1), h('td', h('strong', r.name), r.withdrawn && h('span.out-tag', 'zurückgezogen'), r.byH2h && h('span.muted', ' (dV)'),
+        h('div.cell-sub', [`${r.won} S`, draws && `${r.drawn} U`, `${r.lost} N`, team && `Spiele ${r.scoreFor}:${r.scoreAgainst}`, `Legs ${r.legsFor}:${r.legsAgainst}`].filter(Boolean).join(', '))),
+      h('td.r.num', r.played), h('td.r.num.col-wide', r.won),
+      draws && h('td.r.num.col-wide', r.drawn), h('td.r.num.col-wide', r.lost), team && h('td.r.num.col-wide', `${r.scoreFor}:${r.scoreAgainst}`),
+      h('td.r.num.col-wide', `${r.legsFor}:${r.legsAgainst}`), h('td.r.num', (r.legDiff > 0 ? '+' : '') + r.legDiff),
       h('td.r.num', fmtAvg(r.average)), h('td.r.num', h('strong', r.points)),
     ))),
   ), rows.some((r) => r.byH2h) && h('p.muted.small-note', 'dV: Bei Punkt- und Leg-Gleichstand entscheidet der direkte Vergleich, danach der Average.'));

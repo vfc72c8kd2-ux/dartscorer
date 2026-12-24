@@ -267,3 +267,27 @@ select.pick { width: 100%; min-height: 36px; padding: var(--space-2xs) var(--spa
 
 /* iPhone hält Namen und Zahlen manchmal für Adressen und unterstreicht sie gepunktet (dazu format-detection in den Seiten) */
 a[x-apple-data-detectors] { color: inherit !important; font: inherit !important; text-decoration: none !important; }
+
+/* ---------- Verwaltung am Handy: Menü zum Aufklappen, Tabellen ohne seitliches Wischen ---------- */
+.menu { display: contents; }
+.menu-btn, .cell-sub, .only-phone { display: none; }
+@media (max-width: 900px) {
+  .admin .topbar { justify-content: space-between; flex-wrap: nowrap; padding-block: var(--space-xs); }
+  .menu-btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .menu { display: none; position: absolute; top: 100%; left: 0; right: 0; max-height: calc(100dvh - 61px); overflow-y: auto; padding: var(--space-xs) var(--gutter) var(--space-md);
+    background: var(--color-paper-2); border-bottom: var(--rule-hair) solid var(--color-rule); box-shadow: var(--shadow-lift); }
+  .topbar.open .menu { display: block; }
+  .menu .nav { display: grid; gap: 0; }
+  .menu .nav a { padding: var(--space-md) var(--space-sm); font-size: var(--text-md); border-radius: var(--radius-input); }
+  .menu .nav.ext { margin: var(--space-xs) 0 0; padding-top: var(--space-xs); border-top: var(--rule-hair) solid var(--color-rule); grid-template-columns: 1fr 1fr; }
+  .menu #user { grid-column: 1 / -1; justify-content: space-between; margin: var(--space-xs) 0 0 !important; padding-left: var(--space-sm); }
+  .menu #user button { min-height: 44px; }
+}
+@media (max-width: 640px) {
+  .col-wide { display: none !important; }
+  .cell-sub { display: block; margin-top: 2px; color: var(--color-muted); font: 400 var(--text-sm)/1.4 var(--font-body); }
+  .only-phone { display: inline-flex; }
+  .standings td, .standings th { padding-right: var(--space-xs); }
+  .standings td:last-child, .standings th:last-child { padding-right: var(--space-2xs); }
+  .standings td:nth-child(2) { width: 100%; overflow-wrap: anywhere; }
+}

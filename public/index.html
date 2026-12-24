@@ -11,7 +11,9 @@
 <body class="admin">
   <header class="topbar">
     <a class="brand" href="#/">Dart Manager</a>
-    <nav class="nav" id="nav">
+    <button class="menu-btn" id="menu-btn" type="button" aria-expanded="false" aria-controls="menu">Menü</button>
+    <div class="menu" id="menu">
+    <nav class="nav" id="nav" aria-label="Verwaltung">
       <a href="#/" data-route="">Übersicht</a>
       <a href="#/players" data-route="players">Spieler</a>
       <a href="#/teams" data-route="teams">Mannschaften</a>
@@ -20,13 +22,14 @@
       <a href="#/users" data-route="users">Benutzer</a>
       <a href="#/settings" data-route="settings">Einstellungen</a>
     </nav>
-    <nav class="nav ext">
+    <nav class="nav ext" aria-label="Weitere Seiten">
       <a href="/scorer" target="_blank">Scorer</a>
       <a href="/live" target="_blank">Live</a>
       <a href="/turnier" target="_blank">Statistiken</a>
       <a href="/anleitung.html" target="_blank">Anleitung</a>
       <span class="row" id="user" style="gap:.5rem;margin-left:.5rem"></span>
     </nav>
+    </div>
   </header>
   <main id="app"></main>
   <dialog id="dialog"></dialog>
