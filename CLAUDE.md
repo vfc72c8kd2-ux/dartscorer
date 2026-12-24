@@ -32,7 +32,7 @@ wie hier gearbeitet wird.
 - **Design: Hallmark „Dose“, Genre modern-minimal** (Nutzerwunsch per `/hallmark redesign`, alle Seiten; davor drei moderne
   Entwürfe, ein Apple-Stil und Hallmark „Editorial/Vereinsheft“ abgelehnt). Hell (Verwaltung, Anmeldung, Statistik): warmes
   Morgenpapier mit feiner Faser (`--grain`), weiße Flächen mit weichem Schatten, Radius 14/10 px, gegossene Plastikknöpfe
-  (Rand, Kante unten, sinken beim Drücken ein), Kennzahlen und Boards als getönte Plastikfächer einer Tablettenbox (Signatur).
+  (Rand, Kante unten, sinken beim Drücken ein), Boards als Plastikfächer einer Tablettenbox (Signatur; belegt blau getönt, frei weiß).
   Nacht (Dose „night“, `html[data-mode="dark"]` auf Scorer, Live, `/tv`). Schriften lokal in `public/fonts/`: Schibsted
   Grotesk 700 (Überschriften, Spielstände), Instrument Sans (Text, Beschriftungen), DM Mono (Averages), **Rajdhani 700** nur für
   die Zahlen unten auf den Live-Kacheln (Darts/Avg/Legs; Nutzerwahl 11.12.2026 aus 7 Varianten, normale Live 1,35rem, TV unverändert 2,1em). Signal = Vereinsblau
@@ -337,6 +337,11 @@ Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Gr
 `.fx` (`fixtureRow`): Kopf = Status, Board; darunter eigene Zeile „Schreiber: …“ (nicht bei beendeten); Paarung als **Anzeigetafel**
 (`.fx-board`, Nutzerwunsch wegen langer Namen): je Spieler eine Zeile Name (… gekürzt, voller Name als `title`) · Ø · Legs;
 Fuß = Hinweis links, „Im Scorer …“ + „Ergebnis eintragen“ rechts (Fuß entfällt, wenn leer).
+
+**Übersicht der Verwaltung** (Nutzerwunsch 24.12.2026, Entwurf bestätigt; `viewDashboard` in admin.js): oben laufende und vorbereitete Wettbewerbe
+mit Fortschrittsbalken (`compCard`), dann Boards (`boardStatusGrid(boards, live)`, auch auf der Seite „Boards“: belegt = Legs, Rest, Schreiber;
+frei = nächstes Spiel aus `live.next`), dann fünf Ergebnisse. **Spiel läuft ohne Board** → oranger Hinweis mit Board-Auswahl (`.no-board`).
+Die vier großen Kennzahlen sind bewusst weg.
 
 **Verwaltung am Handy** (Nutzerwunsch 24.12.2026): ≤ 900 px schmale Kopfzeile mit Knopf „Menü“ (`toggleMenu`, `.menu` in style.css; darüber
 unverändert). Tabellen ≤ 640 px ohne seitliches Wischen: unwichtige Spalten `.col-wide` ausgeblendet, ihr Inhalt klein unter dem Namen

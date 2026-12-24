@@ -175,6 +175,30 @@ test('Verwaltung am Handy: Menü zum Aufklappen, Tabellen ohne seitliches Wische
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Übersicht: Turnier mit Fortschritt, nächstes Spiel am freien Board, Spiel ohne Board zuordnen', { skip }, async (t) => {
+  const e = await setup(t);
+  const { page } = e;
+  await page.goto(`${e.base}/`);
+  await page.getByText('Gerade läuft kein Turnier.').waitFor();
+  e.tournament();
+  await page.goto(`${e.base}/#/players`);
+  await page.goto(`${e.base}/#/`);
+  await page.getByText('0 von 6 Spielen fertig, noch 6').waitFor();
+  const next = e.svc.liveNext()[0];
+  const card = page.locator('.board-card');
+  assert.match(await card.innerText(), new RegExp(`frei[\\s\\S]*Nächstes Spiel[\\s\\S]*${next.names[0]}[\\s\\S]*gegen ${next.names[1]}`));
+  // Spiel läuft ohne Board: Hinweis, Board direkt auswählen
+  e.svc.addVisit(next.game_id, { score: 60 });
+  await page.locator('.no-board').waitFor();
+  await page.locator('.no-board select').focus();   // wie beim Antippen: Das Feld ist danach noch markiert
+  await page.locator('.no-board select').selectOption({ label: 'Board 1' });
+  await page.locator('.board-card.busy').waitFor();
+  assert.match(await card.innerText(), /live[\s\S]*441[\s\S]*501/);
+  await page.locator('.no-board').waitFor({ state: 'detached' });
+  assert.strictEqual(e.svc.getGame(next.game_id).board_name, 'Board 1');
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Live: verbindet sich nach einer Fehlermeldung und nach dem Entsperren von selbst neu', { skip }, async (t) => {
   const e = await setup(t);
   let fail = true;

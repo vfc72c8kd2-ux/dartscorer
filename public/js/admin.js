@@ -130,45 +130,57 @@ const cBadge = (s) => h('span.badge' + (s === 'running' ? '.pending' : s === 'fi
 // Übersicht
 // =====================================================================
 async function viewDashboard() {
-  const [players, comps, boards, live] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/competitions'), api('GET', '/api/boards'), api('GET', '/api/live')]);
+  const [comps, boards, live] = await Promise.all([api('GET', '/api/competitions'), api('GET', '/api/boards'), api('GET', '/api/live')]);
   const running = comps.filter((c) => c.status === 'running');
+  const drafts = comps.filter((c) => c.status === 'draft');
+  const noBoard = live.live.filter((g) => !g.board_id);
   return h('div.stack',
     h('h1', 'Übersicht'),
-    // Kennzahlen wie im Vereinsheft: große Zahlen, durch feine Linien getrennt
-    h('div.figures',
-      statCard('Spieler', players.length, '#/players'),
-      statCard('Laufende Wettbewerbe', running.length, '#/competitions'),
-      statCard('Spiele live', live.live.length, '/live'),
-      statCard('Boards', boards.length, '#/boards'),
-    ),
+    running.length || drafts.length
+      ? h('div.now-grid', [...running, ...drafts].map(compCard))
+      : h('div.card.row.spread', h('span.muted', 'Gerade läuft kein Turnier.'), h('a', { href: '#/competitions' }, 'Turnier anlegen')),
     h('div.card',
       h('div.row.spread', h('h2', 'Boards'), h('a', { href: '#/boards' }, 'Zum Spielaufruf')),
-      boards.length ? boardStatusGrid(boards) : h('p.muted', 'Noch keine Boards angelegt. ', h('a', { href: '#/boards' }, 'Boards anlegen')),
-    ),
-    h('div.card',
-      h('h2', 'Laufende Turniere & Ligen'),
-      running.length ? competitionTable(running) : h('p.muted', 'Keine laufenden Wettbewerbe.'),
+      boards.length ? boardStatusGrid(boards, live) : h('p.muted', 'Noch keine Boards angelegt. ', h('a', { href: '#/boards' }, 'Boards anlegen')),
+      noBoard.map((g) => h('div.no-board', h('div', h('strong', `${g.names[0]} gegen ${g.names[1]}`), ' läuft ohne Board. Wo wird gespielt?'), boardSelect(g, boards))),
     ),
     h('div.card',
       h('h2', 'Letzte Ergebnisse'),
-      live.recent.length ? h('div.matches', live.recent.slice(0, 8).map((g) => gameRow(g, { boards }))) : h('p.muted', 'Noch keine Ergebnisse.'),
+      live.recent.length ? h('div.results', live.recent.slice(0, 5).map(resultRow)) : h('p.muted', 'Noch keine Ergebnisse.'),
     ),
   );
 }
 
-function statCard(label, value, href) {
-  return h('a.figure', { href }, h('span.figure-value', value), h('span.figure-label', label));
+/** Laufender oder vorbereiteter Wettbewerb mit Fortschritt */
+function compCard(c) {
+  const left = c.fixture_count - c.finished_count;
+  return h('a.card.now-card', { href: `#/competitions/${c.id}` },
+    h('div.row.spread', h('strong.now-name', c.name), cBadge(c.status)),
+    h('div.muted', `${MODE[c.mode]}, ${FORMAT[c.format]}, ${c.entrant_count} Teilnehmer`),
+    c.status === 'running'
+      ? [h('div.now-bar', h('span', { style: `width:${c.fixture_count ? (c.finished_count / c.fixture_count) * 100 : 0}%` })),
+        h('div', `${c.finished_count} von ${c.fixture_count} Spielen fertig, noch ${left}`)]
+      : h('div', 'Noch nicht gestartet'));
 }
 
-function boardStatusGrid(boards) {
-  return h('div.board-grid', boards.map((b) => h('div.board-card' + (b.live ? '.busy' : ''),
-    h('div.row.spread', h('strong', b.name), b.live ? statusBadge('live') : h('span.badge.finished', 'frei')),
-    b.live
-      ? h('div', h('div', `${b.live.names[0]} vs ${b.live.names[1]}`), h('div.muted', { style: 'font-size:.8rem' }, `Legs ${b.live.legs1}:${b.live.legs2}, ${b.live.competition_name || 'Freies Spiel'}`))
-      : h('div.muted', { style: 'font-size:.85rem' }, 'kein laufendes Spiel'),
-    b.queue.length > 0 && h('div.muted', { style: 'font-size:.8rem;margin-top:.25rem' },
-      `Als Nächstes: ${b.queue[0].names.join(' vs ')}${b.queue.length > 1 ? ` (+${b.queue.length - 1})` : ''}`),
-  )));
+function resultRow(g) {
+  const side = (i) => h('div.res-side' + (g.winner_side === i ? '.win' : ''), h('span', g.names[i]), h('b', i ? g.legs2 : g.legs1));
+  return h('div.res', h('div.res-meta', [g.competition_name || 'Freies Spiel', g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')), side(0), side(1));
+}
+
+/** Boards: belegt = blau mit Spielstand, frei = weiß mit dem nächsten Spiel */
+function boardStatusGrid(boards, live) {
+  return h('div.board-grid', boards.map((b) => {
+    const g = live.live.find((x) => x.board_id === b.id);
+    const n = !g && live.next.find((x) => x.board_id === b.id);
+    const meta = (x) => [x.competition_name || 'Freies Spiel', x.label !== 'Freies Spiel' && x.label].filter(Boolean).join(', ');
+    return h('div.board-card' + (g ? '.busy' : ''),
+      h('div.row.spread', h('strong', b.name), g ? statusBadge('live') : h('span.badge', 'frei')),
+      g && h('div.bc-score', [0, 1].map((i) => h('div.bc-side', h('span', g.names[i]), h('span.bc-legs', i ? g.legs2 : g.legs1), h('b', g.state.players[i].remaining)))),
+      n && h('div.bc-next', h('span.bc-label', 'Nächstes Spiel'), h('div', n.names[0]), h('div', h('span.muted', 'gegen '), n.names[1])),
+      !g && !n && h('div.muted', 'kein offenes Spiel'),
+      (g || n) && h('div.bc-meta', meta(g || n), h('div', `Schreiber: ${(g || n).marker_name || 'selbst'}`)));
+  }));
 }
 
 // =====================================================================
@@ -278,14 +290,14 @@ async function deleteTeam(t) {
 // Boards & Spielaufruf
 // =====================================================================
 async function viewBoards() {
-  const [boards, games, players] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players')]);
+  const [boards, games, players, live] = await Promise.all([api('GET', '/api/boards'), api('GET', '/api/games?status=pending,waiting,live'), api('GET', '/api/players'), api('GET', '/api/live')]);
   const open = games.filter((g) => g.status !== 'live');
   const busy = new Set(games.filter((g) => g.status === 'live').flatMap((g) => g.sides.flat().map((p) => p.id)));
   return h('div.stack',
     h('div.row.spread', h('h1', 'Boards'), h('button.primary', { onclick: () => boardDialog() }, '+ Board anlegen')),
     h('p.muted', 'Jedes Tablet wird beim ersten Öffnen des Scorers einem Board zugeordnet. ',
       'Hier kannst du Spiele gezielt auf Boards legen – oder die Tablets holen sich das nächste freie Spiel selbst.'),
-    boards.length ? h('div.card', boardStatusGrid(boards),
+    boards.length ? h('div.card', boardStatusGrid(boards, live),
       h('div.row', { style: 'gap:.4rem;margin-top:.8rem;flex-wrap:wrap' }, boards.map((b) => h('span.row', { style: 'gap:.2rem' },
         h('button.small', { onclick: () => boardDialog(b) }, `${b.name} bearbeiten`),
         h('button.small.danger', { onclick: () => deleteBoard(b) }, '×')))))
@@ -325,6 +337,7 @@ function idleFriendlies(open) {
 function boardSelect(g, boards) {
   return h('select.board-sel', {
     onchange: async (e) => {
+      e.target.blur(); // sonst aktualisiert sich die Seite nicht (softRefresh wartet, solange ein Feld markiert ist)
       try { await api('PUT', `/api/games/${g.id}/board`, { board_id: e.target.value || null, force: true }); toast('Board zugewiesen', true); } catch (err) { toast(err.message); e.target.value = g.board_id || ''; }
     },
   }, h('option', { value: '' }, '– kein Board –'), boards.map((b) => h('option', { value: b.id, selected: b.id === g.board_id }, b.name)));
@@ -368,18 +381,6 @@ function boardDialog(b = {}) {
 async function deleteBoard(b) {
   if (!confirm(`${b.name} löschen? Zugewiesene Spiele verlieren ihr Board.`)) return;
   try { await api('DELETE', `/api/boards/${b.id}`); render(); } catch (e) { toast(e.message); }
-}
-
-/** Einzelnes Spiel (Übersicht/Ergebnisse). */
-function gameRow(g, { boards }) {
-  const fin = g.status === 'finished';
-  return h('div',
-    h('div.match-meta', statusBadge(g.status), h('span', [g.competition_name || 'Freies Spiel', g.is_team && `${g.team1_name} – ${g.team2_name}`, g.label !== 'Freies Spiel' && g.label].filter(Boolean).join(', ')),
-      g.board_name && h('span', g.board_name)),
-    h('div.match',
-      h('div', { class: fin && g.winner_side === 0 ? 'win' : '' }, g.names[0]),
-      h('div.score', fin || g.status === 'live' ? `${g.legs1} : ${g.legs2}` : 'vs'),
-      h('div.p2', { class: fin && g.winner_side === 1 ? 'win' : '' }, g.names[1])));
 }
 
 // ---------------- Benutzer ----------------

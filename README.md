@@ -43,6 +43,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Mannschaftsbegegnung (mit Zwischenstand „2:0 (6:1)“) bzw. Wettbewerb.
   Nach einem Checkout steht auf der Kachel 5 Sekunden lang **Check** mit Finish und Dart-Anzahl, bevor das nächste Leg erscheint.
   Ideal für Beamer/TV oder das Handy. Auch die Verwaltung aktualisiert sich automatisch.
+- **Übersicht der Verwaltung** – laufende und vorbereitete Turniere mit Fortschritt, Boards mit Spielstand bzw. nächstem Spiel, letzte Ergebnisse.
+  Läuft ein Spiel ohne Board, lässt es sich dort gleich zuordnen.
 - **Verwaltung am Handy** – alle Bereiche stehen oben rechts unter „Menü“; Tabellen passen ohne seitliches Wischen auf den Bildschirm.
   Spieler löschen geht dort im Fenster „Bearbeiten“.
 - **Login mit Rollen** – Admin (alles), Schreiber (nur Scorer); Live-Ansicht ohne Anmeldung.
