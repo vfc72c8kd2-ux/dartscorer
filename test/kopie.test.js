@@ -341,3 +341,79 @@ test('Online-Anmeldung: Verwaltung sieht die Liste und kann Einträge entfernen 
   await kopie.importSignups({ now: new Date('2026-12-09T16:30:00Z') });
   assert.deepStrictEqual(names().sort(), ['Anna Schmidt', 'Quatsch Eintrag']);
 });
+
+/** Trainingsabend am Mittwoch, 09.12.2026: Anmelden über die Seite bei Cloudflare, Abholen durch den Pi. */
+async function trainingNight() {
+  const { svc, cf, kopie } = setup();
+  for (const name of ['Anna', 'Bernd', 'Carla']) svc.savePlayer({ name });
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  kopie.saveSignup({ on: true, weekday: 3, code: '' });
+  await kopie.upload();
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  const at = (time) => `2026-12-09T${time}:00Z`;
+  let comp = null;
+  const pid = (name) => svc.listPlayers().find((p) => p.name === name).id;
+  const names = () => svc.getCompetition(comp).entrants.map((e) => e.name).sort();
+  return {
+    svc, cf, kopie, names,
+    post: (time, name, coming) => worker.fetch(new Request('https://dart.meinverein.de/anmeldung/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, coming }) }), workerEnv(cf, at(time))),
+    pull: async (time) => { comp = (await kopie.importSignups({ now: new Date(at(time)) })).competition_id || comp; return names(); },
+    /** Turnierleitung setzt die Teilnehmer von Hand. */
+    byHand: (...list) => svc.setEntrants(comp, list.map((n) => ({ player1_id: pid(n) }))),
+  };
+}
+
+test('Online-Anmeldung: von Hand Entfernte trägt der Abgleich nicht wieder ein', async () => {
+  const n = await trainingNight();
+  await n.post('15:00', 'Anna', true);
+  await n.post('15:01', 'Bernd', true);
+  assert.deepStrictEqual(await n.pull('16:00'), ['Anna', 'Bernd']);
+  n.byHand('Bernd');
+  assert.deepStrictEqual(await n.pull('16:02'), ['Bernd']);
+  // andere Anmeldungen kommen weiter an, Anna bleibt draußen
+  await n.post('16:03', 'Carla', true);
+  assert.deepStrictEqual(await n.pull('16:04'), ['Bernd', 'Carla']);
+  // meldet sich Anna danach neu an, zählt das wieder
+  await n.post('16:10', 'Anna', true);
+  assert.deepStrictEqual(await n.pull('16:12'), ['Anna', 'Bernd', 'Carla']);
+});
+
+test('Online-Anmeldung: wer abgesagt hat und von Hand eingetragen wird, bleibt drin', async () => {
+  const n = await trainingNight();
+  await n.post('15:00', 'Anna', true);
+  await n.post('15:01', 'Bernd', false);
+  assert.deepStrictEqual(await n.pull('16:00'), ['Anna']);
+  n.byHand('Anna', 'Bernd');
+  assert.deepStrictEqual(await n.pull('16:02'), ['Anna', 'Bernd']);
+  assert.deepStrictEqual(await n.pull('16:04'), ['Anna', 'Bernd']);
+  // Absage kam erst nach dem letzten Abholen, Carla wurde inzwischen von Hand eingetragen
+  await n.post('16:05', 'Carla', false);
+  n.byHand('Anna', 'Bernd', 'Carla');
+  assert.deepStrictEqual(await n.pull('16:06'), ['Anna', 'Bernd', 'Carla']);
+  // sagt Bernd später noch einmal ab, zählt das wieder
+  await n.post('16:10', 'Bernd', false);
+  assert.deepStrictEqual(await n.pull('16:12'), ['Anna', 'Carla']);
+});
+
+test('Online-Anmeldung: Änderung von Hand während des Abholens geht nicht verloren', async () => {
+  const n = await trainingNight();
+  await n.post('15:00', 'Anna', true);
+  await n.post('15:01', 'Bernd', true);
+  await n.pull('16:00');
+  await n.post('16:01', 'Carla', true);
+  const pulling = n.pull('16:02');   // Antwort von Cloudflare steht noch aus
+  n.byHand('Bernd');
+  assert.deepStrictEqual(await pulling, ['Bernd', 'Carla']);
+});
+
+test('Online-Anmeldung: in der Liste entfernt und gleich wieder angemeldet zählt', async () => {
+  const n = await trainingNight();
+  await n.post('15:00', 'Anna', true);
+  await n.post('15:01', 'Bernd', true);
+  await n.pull('16:00');
+  await n.kopie.removeSignup({ key: 's:2026-12-09:anna' });
+  assert.deepStrictEqual(n.names(), ['Bernd']);
+  await n.post('16:01', 'Anna', true);
+  assert.deepStrictEqual(await n.pull('16:02'), ['Anna', 'Bernd']);
+});

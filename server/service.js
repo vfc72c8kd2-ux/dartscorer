@@ -456,6 +456,19 @@ function createService(db, emitter) {
     return getCompetition(id);
   }
 
+  /**
+   * Teilnehmer aus der Verwaltung speichern: nur übernehmen, was sich gegenüber `base` (Stand, den die Seite kannte)
+   * geändert hat. Sonst würfe eine länger offene Seite inzwischen online Angemeldete wieder hinaus.
+   */
+  function changeEntrants(id, list, base) {
+    const key = (e) => [e.player1_id, e.player2_id, e.team_id].map((x) => Number(x) || 0).join(':');
+    const keys = (l) => new Set(l.map(key));
+    const [wanted, before] = [keys(list), keys(base)];
+    const kept = getCompetition(id).entrants.filter((e) => wanted.has(key(e)) || !before.has(key(e)));
+    const present = keys(kept);
+    return setEntrants(id, [...kept, ...list.filter((e) => !before.has(key(e)) && !present.has(key(e)))]);
+  }
+
   function deleteCompetition(id) {
     q('DELETE FROM competitions WHERE id=?').run(id);
     events.emit('competition', id);
@@ -1273,7 +1286,7 @@ function createService(db, emitter) {
     listPlayers, getPlayer, savePlayer, deletePlayer,
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard, liveNext,
-    listCompetitions, getCompetition, saveCompetition, setEntrants, deleteCompetition, startCompetition,
+    listCompetitions, getCompetition, saveCompetition, setEntrants, changeEntrants, deleteCompetition, startCompetition,
     publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
     listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
   };

@@ -219,17 +219,31 @@ async function viewCompetition(id) {
 
 /** Teilnehmer-Auswahl im Entwurf: Spieler, Doppelpaare oder Mannschaften. */
 async function entrantsEditor(c) {
-  const [players, teams] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/teams')]);
-  let list = c.entrants.map((e) => ({ player1_id: e.player1_id, player2_id: e.player2_id, team_id: e.team_id }));
+  let [players, teams] = await Promise.all([api('GET', '/api/players'), api('GET', '/api/teams')]);
+  const plain = (l) => l.map((e) => ({ player1_id: e.player1_id, player2_id: e.player2_id, team_id: e.team_id }));
+  let list = plain(c.entrants);
   const nameOf = (e) => (c.mode === 'team' ? teams.find((t) => t.id === e.team_id)?.name
     : [e.player1_id, e.player2_id].filter(Boolean).map((pid) => players.find((p) => p.id === pid)?.name).join(' / '));
   const listEl = h('ol.seed-list');
   const counter = h('span.muted');
   // Speichern strikt nacheinander, damit ein älterer Stand nie einen neueren überschreibt
   let saving = Promise.resolve();
+  let base = plain(list);   // zuletzt gespeicherter Stand: Der Server übernimmt nur, was sich dagegen geändert hat
+  let edits = 0;
   const save = () => {
-    const snapshot = list.map((e) => ({ ...e }));
-    saving = saving.then(() => api('PUT', `/api/competitions/${c.id}/entrants`, { entrants: snapshot })).catch((e) => toast(e.message));
+    const snapshot = plain(list);
+    const edit = ++edits;
+    saving = saving.then(async () => {
+      const saved = plain((await api('PUT', `/api/competitions/${c.id}/entrants`, { entrants: snapshot, base })).entrants);
+      base = snapshot;
+      // inzwischen online Angemeldete anzeigen (auch neu angelegte Spieler), außer es wurde schon weitergeklickt
+      if (saved.some((e) => e.player1_id && !players.some((p) => p.id === e.player1_id))) players = await api('GET', '/api/players');
+      if (edit !== edits) return;
+      const same = saved.length === list.length && saved.every((e) => list.some((x) => nameOf(x) === nameOf(e)));
+      list = saved;
+      base = plain(saved);
+      if (!same) { refresh(); renderPicker(); }
+    }).catch((e) => toast(e.message));
     return saving;
   };
   // Legs je Gruppengröße (nur Gruppen + K.-o.)

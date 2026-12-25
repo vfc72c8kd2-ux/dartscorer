@@ -200,6 +200,17 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     return (keys || []).filter((k) => k.metadata && cleanName(k.metadata.n).length >= 2 && !isRemoved(removed, k.name, k.metadata));
   }
 
+  // Stand des letzten Abgleichs (Einstellung „anm_sync“): done = Schlüssel → [Zeitpunkt, Zusage 1/0] der zuletzt
+  // übernommenen Angabe, ids = Teilnehmer danach. Jede Zu-/Absage wird nur einmal übernommen, und was sich seitdem an den Teilnehmern
+  // geändert hat, kommt von der Turnierleitung. So haben Änderungen von Hand Vorrang vor dem Abgleich.
+  function syncState(compId) {
+    try {
+      const s = JSON.parse(get('anm_sync'));
+      if (s.comp === compId) return s;
+    } catch { /* noch kein Abgleich */ }
+    return { comp: compId, done: {}, ids: null };
+  }
+
   /** Liste der Zu-/Absagen für das nächste Training (Verwaltung). */
   async function signupList({ now = new Date() } = {}) {
     if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
@@ -236,23 +247,32 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
         if (comp.status === 'draft' && pid) {
           const ids = comp.entrants.map((e) => e.player1_id).filter((id) => id && id !== pid);
           if (ids.length !== comp.entrants.length) svc.setEntrants(comp.id, ids.map((id) => ({ player1_id: id })));
+          // hier ist der Zeitpunkt bekannt (anm_removed): Eine neue Anmeldung danach soll sofort wieder zählen
+          const sync = syncState(comp.id);
+          if (sync.ids) set('anm_sync', JSON.stringify({ ...sync, ids: sync.ids.filter((id) => id !== pid) }));
         }
       } catch { /* Training gelöscht */ }
     }
     return signupList();
   }
 
-  /** Zu-/Absagen für heute bei Cloudflare abholen und ins Training übernehmen (nur am Trainingstag). */
+  /**
+   * Zu-/Absagen für heute bei Cloudflare abholen und ins Training übernehmen (nur am Trainingstag).
+   * Übernommen werden nur neue Angaben; Änderungen der Turnierleitung seit dem letzten Abgleich bleiben (siehe syncState).
+   */
   async function importSignups({ now = new Date() } = {}) {
     if (!configured() || !signupOn()) return { ...signupSettings(), skipped: 'aus' };
     const day = berlinDay(now);
     if (weekdayOf(day) !== signupSettings().weekday) return { ...signupSettings(), skipped: 'kein Trainingstag' };
-    let comp = null;
-    const known = Number(get(`anm_comp_${day}`));
-    if (known) { try { comp = svc.getCompetition(known); } catch { comp = null; } }
-    if (comp && comp.status !== 'draft') return { ...signupSettings(), skipped: 'Training läuft schon' };
+    const training = () => { try { return svc.getCompetition(Number(get(`anm_comp_${day}`))); } catch { return null; } };
+    const started = (c) => c && c.status !== 'draft';
+    if (started(training())) return { ...signupSettings(), skipped: 'Training läuft schon' };
     try {
-      const entries = (await signupKeys(day)).map((k) => k.metadata);
+      const keys = await signupKeys(day);
+      const entries = keys.map((k) => k.metadata);
+      // erst jetzt lesen: Während der Abfrage kann die Turnierleitung etwas geändert oder das Training gestartet haben
+      let comp = training();
+      if (started(comp)) return { ...signupSettings(), skipped: 'Training läuft schon' };
       if (!comp && !entries.length) { set('anm_last', new Date().toISOString()); set('anm_count', '0'); set('anm_error', ''); return signupSettings(); }
       if (!comp) comp = createTraining(day);
       // Spieler zu den Namen (neue werden angelegt)
@@ -264,15 +284,24 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
       };
       const current = comp.entrants.map((e) => e.player1_id).filter(Boolean);
       const ids = new Set(current);
-      for (const m of entries) {
+      const sync = syncState(comp.id);
+      const changedByHand = (id) => sync.ids && sync.ids.includes(id) !== current.includes(id);
+      for (const { name: key, metadata: m } of keys) {
+        const at = String(m.t || '');
+        const coming = m.c ? 1 : 0;
+        const [doneAt, doneComing] = sync.done[key] || [];
+        // schon übernommen, oder die Liste bei Cloudflare ist noch alt
+        if (sync.done[key] && (at < doneAt || (at === doneAt && coming === doneComing))) continue;
+        sync.done[key] = [at, coming];
         const id = idOf(m.n, !!m.c);
-        if (!id) continue;
+        if (!id || changedByHand(id)) continue;
         if (m.c) ids.add(id); else ids.delete(id);
       }
       const next = [...ids];
       if (next.length !== current.length || next.some((id) => !current.includes(id))) {
         svc.setEntrants(comp.id, next.map((id) => ({ player1_id: id })));
       }
+      set('anm_sync', JSON.stringify({ ...sync, ids: next }));
       set('anm_last', new Date().toISOString());
       set('anm_count', String(entries.filter((m) => m.c).length));
       set('anm_error', '');

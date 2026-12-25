@@ -226,6 +226,27 @@ test('Einstellungen zugeklappt mit Stand, Kopfzeile am Laptop in einer Reihe', {
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Verwaltung: Teilnehmer ändern wirft inzwischen online Angemeldete nicht hinaus', { skip }, async (t) => {
+  const e = await setup(t);
+  const [anna, ben, cem, dora] = e.players;
+  const c = e.svc.saveCompetition({ name: 'Training', format: 'roundrobin', legs_to_win: 1 });
+  e.svc.setEntrants(c.id, [anna, ben].map((p) => ({ player1_id: p })));
+  await e.page.goto(`${e.base}/#/competitions/${c.id}`);
+  await e.page.locator('.seed-list li').nth(1).waitFor();
+  // Während die Seite offen ist, trägt der Abgleich Cem und einen neuen Gast ein
+  const gast = e.svc.savePlayer({ name: 'Gast Gerd' }).id;
+  e.svc.setEntrants(c.id, [anna, ben, cem, gast].map((p) => ({ player1_id: p })));
+  await e.page.locator('.seed-list li', { hasText: 'Ben' }).locator('button').click();
+  // Danach zeigt die Seite den Stand des Servers, auch den neuen Gast
+  await e.page.waitForFunction(() => [...document.querySelectorAll('.seed-list .seed-row > span:first-child')].map((x) => x.textContent).join() === 'Anna,Cem,Gast Gerd');
+  await e.page.locator('.pick label', { hasText: 'Dora' }).click();
+  await e.page.locator('.seed-list li', { hasText: 'Anna' }).locator('button').click();
+  await e.page.waitForFunction(() => document.querySelectorAll('.seed-list li').length === 3);
+  await e.page.waitForLoadState('networkidle');
+  assert.deepStrictEqual(e.svc.getCompetition(c.id).entrants.map((x) => x.player1_id).sort(), [cem, gast, dora].sort());
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Live: verbindet sich nach einer Fehlermeldung und nach dem Entsperren von selbst neu', { skip }, async (t) => {
   const e = await setup(t);
   let fail = true;

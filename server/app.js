@@ -110,7 +110,11 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.get('/api/competitions/:id', admin, wrap((req) => svc.getCompetition(id(req))));
   app.put('/api/competitions/:id', admin, wrap((req) => svc.saveCompetition(req.body, id(req))));
   app.delete('/api/competitions/:id', admin, wrap((req) => { svc.deleteCompetition(id(req)); }));
-  app.put('/api/competitions/:id/entrants', admin, wrap((req) => svc.setEntrants(id(req), req.body.entrants || [])));
+  app.put('/api/competitions/:id/entrants', admin, wrap((req) => {
+    const { entrants, base } = req.body;
+    const list = Array.isArray(entrants) ? entrants : [];
+    return Array.isArray(base) ? svc.changeEntrants(id(req), list, base) : svc.setEntrants(id(req), list);
+  }));
   app.post('/api/competitions/:id/start', admin, wrap((req) => svc.startCompetition(id(req), req.body || {})));
   // Teilnehmer zieht zurück (bzw. Rückzug aufheben)
   app.post('/api/competitions/:id/entrants/:eid/withdraw', admin, wrap((req) => svc.withdrawEntrant(id(req), Number(req.params.eid))));
