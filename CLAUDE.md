@@ -277,7 +277,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   Cloudflare evtl. verzögert → eigene Eingabe wird in die Antwort gemischt). Datum = heute, falls Trainingstag und nicht closed,
   sonst nächster (Europe/Berlin). Pi: `importSignups` am Trainingstag beim Start und alle 2 min (`wait.poll`): legt
   „Training TT.MM.JJJJ“ nach Vorlage an (`anm_template`, sonst zuletzt angelegtes Einzel-Turnier; `anm_comp_<Tag>`), neue Namen als
-  Spieler (Vergleich ohne Groß/Klein), Zusagen rein, Absagen raus (von Hand Hinzugefügte bleiben); nur solange Entwurf.
+  Spieler (Vergleich ohne Groß/Klein), Zusagen rein, Absagen raus; nur solange Entwurf.
+  **Änderungen von Hand haben Vorrang** (25.12.2026; vorher machte der Abgleich sie nach 2 min rückgängig): jede Angabe wird nur einmal
+  übernommen (`settings.anm_sync` = `{comp, done, ids}`, `syncState`), Abweichungen von `ids` stammen von der Turnierleitung; eine neuere
+  Angabe desselben Namens zählt wieder. Darum schickt die Teilnehmer-Auswahl `base` mit (`changeEntrants`: nur die Unterschiede
+  speichern), sonst würfe eine länger offene Seite inzwischen Angemeldete endgültig hinaus.
   Einstellungen: Einstellungen → „Online-Anmeldung zum Training“ (`/api/settings/anmeldung`, `anm_on/anm_weekday/anm_code/anm_template`).
   **Liste mit „Entfernen“** (Nutzerwunsch 12.12.2026): `signupList`/`removeSignup` in kopie.js (`GET …/anmeldung/list`, `POST …/remove`),
   Datum wie im Worker (`signupDay`); Entfernen = KV-Eintrag per `/bulk/delete` löschen + aus dem Training (nur Entwurf) austragen, Spieler bleibt.
