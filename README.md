@@ -442,14 +442,17 @@ wieder auf `main` und holt den neuesten Stand.
 
 **Automatisches Update beim Hochfahren** (`deploy/auto-update.sh`, Dienst `dartscorer-autoupdate`, läuft vor `dartscorer`):
 Bei jedem Start wartet der Rechner bis zu 90 Sekunden aufs Internet und schaut, ob es auf seinem Zweig (`main`) einen neueren
-Stand gibt. Wenn ja: Datenbank sichern, Stand holen (nur Fast-Forward), Abhängigkeiten nur bei geänderter `package.json`
+Stand gibt. Wenn ja, fragt er bei GitHub nach, ob die **Tests** dieses Stands bestanden sind (`deploy/getestet.sh`, ohne
+Anmeldung, solange das Repository öffentlich ist), und nimmt den neuesten getesteten Stand. Laufen die Tests noch, sind sie
+rot oder antwortet GitHub nicht, bleibt die bisherige Version bis zum nächsten Hochfahren. Dann: Datenbank sichern, Stand holen (nur Fast-Forward), Abhängigkeiten nur bei geänderter `package.json`
 neu installieren, dann **Probelauf** (neue Version mit einer Kopie der Datenbank auf Port 39123, `DM_PROBELAUF=1` = ohne
 Cloudflare-Kopie). Startet sie nicht, geht es zurück auf die vorherige Version, und diese neue wird beim nächsten Hochfahren
 übersprungen (`/var/lib/dartscorer/update-uebersprungen`). Kein Internet, abweichender Stand oder fest eingestellte ältere
 Version (`git checkout v1.0`) → bisherige Version startet. Ergebnis in `/var/lib/dartscorer/update-status.json`, angezeigt in
 der Verwaltung unter **Einstellungen → Updates** (mit laufender Version); dort auch **Ausschalten/Einschalten** (Datei
 `/var/lib/dartscorer/auto-update-aus`, `GET/PUT /api/settings/update`). Protokoll: `journalctl -u dartscorer-autoupdate`.
-Wichtig: Was auf `main` liegt, ist beim nächsten Hochfahren im Vereinsheim – Neues erst auf `dev` testen.
+`./deploy/update.sh` prüft die Tests genauso; im Notfall holt `./deploy/update.sh --ungetestet` den neuesten Stand trotzdem.
+Wichtig: Was auf `main` liegt und die Tests bestanden hat, ist beim nächsten Hochfahren im Vereinsheim – Neues erst auf `dev` testen.
 
 Alle Anfragen an `/api` außer GET benötigen den Header `X-DM: 1`.
 

@@ -2,9 +2,17 @@
 #
 # Dart Manager – auf die neueste Version aktualisieren.
 #   ./deploy/update.sh
-# Sichert vorher die Datenbank, holt den neuesten Stand des aktuellen Branches,
-# installiert Abhängigkeiten und startet den Dienst neu.
+#   ./deploy/update.sh --ungetestet   # Notfall: neuesten Stand nehmen, auch ohne bestandene Tests
+# Sichert vorher die Datenbank, holt den neuesten Stand des aktuellen Branches, dessen Tests auf GitHub
+# bestanden sind (deploy/getestet.sh), installiert Abhängigkeiten und startet den Dienst neu.
 set -euo pipefail
+
+UNTESTED=""
+case "${1:-}" in
+  "") ;;
+  --ungetestet) UNTESTED=1 ;;
+  *) echo "Unbekannte Option: $1" >&2; exit 1 ;;
+esac
 
 APP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$APP_DIR"
@@ -18,8 +26,22 @@ if [ "$(git rev-parse --abbrev-ref HEAD)" = "HEAD" ]; then
   echo "==> Ältere Version war aktiv, wechsle zurück auf main"
   git checkout main
 fi
-echo "==> Neueste Version holen ($(git rev-parse --abbrev-ref HEAD))"
-git pull --ff-only --tags
+BRANCH="$(git rev-parse --abbrev-ref HEAD)"
+echo "==> Neueste Version holen ($BRANCH)"
+git fetch --quiet --tags origin
+TARGET="$(git rev-parse "origin/$BRANCH")"
+if [ -z "$UNTESTED" ] && [ "$TARGET" != "$(git rev-parse HEAD)" ] && git merge-base --is-ancestor HEAD "$TARGET"; then
+  if ! TESTED="$(bash deploy/getestet.sh "$APP_DIR" "$(git rev-parse HEAD)" "$TARGET")"; then
+    echo "GitHub hat nicht verraten, ob die Tests der neuen Version bestanden sind. Bitte später noch einmal versuchen." >&2
+    exit 1
+  fi
+  if [ -z "$TESTED" ]; then
+    echo "Die Tests der neuen Version ($(git rev-parse --short "$TARGET")) sind noch nicht bestanden, die bisherige bleibt."
+    TESTED="$(git rev-parse HEAD)"
+  fi
+  TARGET="$TESTED"
+fi
+git merge --ff-only "$TARGET"
 NEW="$(git rev-parse --short HEAD)"
 
 echo "==> Abhängigkeiten"

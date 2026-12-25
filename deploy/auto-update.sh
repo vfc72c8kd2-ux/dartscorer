@@ -5,15 +5,16 @@
 # Läuft als Dienst „dartscorer-autoupdate“ (eingerichtet von deploy/autoupdate-setup.sh) einmal beim Start des
 # Rechners, bevor der Dart Manager selbst startet:
 #   1. bis zu 90 Sekunden aufs Internet warten (kein Internet → bisherige Version startet)
-#   2. gibt es auf dem Zweig (normalerweise main) etwas Neues: Datenbank sichern, neue Version holen,
-#      Abhängigkeiten nur bei Bedarf neu installieren
-#   3. Probelauf: neue Version mit einer Kopie der Datenbank auf einem Nebenport starten
-#   4. startet sie nicht → zurück auf die vorherige Version (diese Version wird beim nächsten Mal übersprungen)
+#   2. gibt es auf dem Zweig (normalerweise main) etwas Neues: bei GitHub nachsehen, ob die Tests bestanden sind
+#      (deploy/getestet.sh); genommen wird der neueste getestete Stand, sonst bleibt die bisherige Version
+#   3. Datenbank sichern, neue Version holen, Abhängigkeiten nur bei Bedarf neu installieren
+#   4. Probelauf: neue Version mit einer Kopie der Datenbank auf einem Nebenport starten
+#   5. startet sie nicht → zurück auf die vorherige Version (diese Version wird beim nächsten Mal übersprungen)
 # Ergebnis steht in /var/lib/dartscorer/update-status.json (Verwaltung → Einstellungen → „Updates“).
 # Ausschalten: Datei /var/lib/dartscorer/auto-update-aus (macht der Knopf in der Verwaltung).
 # Eine fest eingestellte ältere Version (git checkout v1.0) wird nie automatisch ersetzt.
 #
-# Umgebungsvariablen (für Tests): APP_DIR, APP_USER, DATA_DIR, DB_FILE, AU_WAIT, AU_PORT, AU_BACKUP
+# Umgebungsvariablen (für Tests): APP_DIR, APP_USER, DATA_DIR, DB_FILE, AU_WAIT, AU_PORT, AU_BACKUP, AU_RUNS_URL
 set -uo pipefail
 
 main() {
@@ -56,6 +57,16 @@ main() {
     status fehler "Der Stand auf dem Rechner weicht ab (eigene Änderungen?). Bitte einmal von Hand ./deploy/update.sh ausführen."
     return 0
   fi
+  local tested
+  if ! tested="$(as_app bash "$(dirname "${BASH_SOURCE[0]}")/getestet.sh" "$APP_DIR" "$OLD" "$NEW")"; then
+    status fehler "Es gibt eine neue Version, aber GitHub hat nicht verraten, ob ihre Tests bestanden sind. Die bisherige Version läuft weiter, neuer Versuch beim nächsten Hochfahren."
+    return 0
+  fi
+  if [ -z "$tested" ]; then
+    status wartet "Es gibt eine neue Version ($(short "$NEW")), aber ihre Tests sind noch nicht bestanden. Die bisherige Version läuft weiter, neuer Versuch beim nächsten Hochfahren."
+    return 0
+  fi
+  NEW="$tested"
   if [ -f "$BAD" ] && [ "$(cat "$BAD")" = "$NEW" ]; then
     status fehler "Die neue Version ($(short "$NEW")) ist beim letzten Versuch nicht gestartet, die bisherige läuft weiter. Neuer Versuch, sobald es eine neuere Version gibt."
     return 0
