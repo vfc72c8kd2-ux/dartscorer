@@ -136,14 +136,17 @@ async function anmeldung(request, env, url) {
   });
 }
 
+// Wie public/icons/logo-klein.svg; hier eingebettet, damit es auch ohne den Pi da ist
+const LOGO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#4088c0"/><g transform="translate(10.5 22) scale(0.92)"><path d="M44 186L98 142V370" fill="none" stroke="#fff" stroke-width="54" stroke-linejoin="round"/><rect x="174" y="142" width="116" height="106" rx="46" fill="none" stroke="#fff" stroke-width="48"/><rect x="168" y="248" width="128" height="122" rx="54" fill="none" stroke="#fff" stroke-width="48"/><rect x="362" y="142" width="112" height="228" rx="56" fill="none" stroke="#fff" stroke-width="48"/></g></svg>';
+
 function signupPage() {
   const html = `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="format-detection" content="telephone=no, date=no, address=no, email=no">
-<title>Anmeldung Training</title><style>
+<title>Anmeldung Training</title><link rel="icon" href="data:image/svg+xml,${encodeURIComponent(LOGO)}"><style>
 :root{color-scheme:light dark;--bg:#f6f3ec;--card:#fffdf8;--ink:#1d1d1b;--muted:#5b5a55;--line:#e2ddd2;--blue:#4088c0;--blue-d:#1f5f93;--go:#1f7a4d;--no:#9b3b2e}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1110;--card:#151b19;--ink:#eef2ef;--muted:#a3aba6;--line:#26302c;--blue:#5a9fd6;--blue-d:#8cc1ea;--go:#4fc48a;--no:#e38a7c}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:34rem;margin:0 auto;padding:1.5rem 1rem 3rem}h1{font-size:1.7rem;margin:.2rem 0 .2rem}.sub{color:var(--muted);margin:0 0 1.2rem}
-.brand{display:flex;align-items:center;gap:.5rem;font-weight:700}.brand i{width:14px;height:14px;border-radius:3px;background:var(--blue);display:inline-block}
+.brand{display:flex;align-items:center;gap:.5rem;font-weight:700}.brand svg{width:26px;height:26px;flex:none}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem 1.1rem;margin-bottom:1rem;box-shadow:0 6px 18px rgba(0,0,0,.05)}
 label{display:block;font-weight:600;font-size:.95rem;margin:.4rem 0 .25rem}input{width:100%;font:inherit;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 .btns{display:grid;gap:.6rem;margin-top:1rem}button{font-family:inherit;font-weight:600;font-size:1rem;line-height:1.2;padding:.9rem .6rem;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
@@ -153,7 +156,7 @@ button.out{background:none;border:0;padding:.4rem;color:var(--muted);font-weight
 h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{padding:.35rem 0;border-bottom:1px solid var(--line)}li:last-child{border-bottom:0}
 .muted{color:var(--muted)}a{color:var(--blue-d)}footer{text-align:center;margin-top:1.5rem}
 </style></head><body><main>
-<div class="brand"><i></i>Dart Manager</div>
+<div class="brand">${LOGO}Dart Manager</div>
 <h1>Anmeldung</h1><p class="sub" id="label">Wird geladen …</p>
 <div class="card" id="form" hidden>
 <label for="name">Dein Name</label><input id="name" list="names" autocomplete="name" maxlength="40" placeholder="Vor- und Nachname">

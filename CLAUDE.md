@@ -345,8 +345,12 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 
 **Vereinsfarben:** Blau `#4088c0` und Weiß – Akzent der hellen Seiten (`--color-brand`/`--color-accent` in `tokens.css`),
-Quadrat vor dem Namen in der Kopfzeile und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
+im Logo und im App-Symbol des Scorers (`public/icons/`, Manifest `public/scorer.webmanifest`, Installation unter
 Android über `chrome://flags`, siehe README). Scorer und Live bleiben grün (Grün = Checkout möglich).
+
+**Logo „180“** (Nutzerwahl 25.12.2026 aus 8 Entwürfen, ersetzt blaues Quadrat und Zielscheibe): weiße 180 auf Vereinsblau. `icon.svg` = große Fassung
+mit Bull in der Null (daraus die PNG-Dateien fürs App-Symbol), `logo-klein.svg` = kräftigere kleine Fassung ohne Bull für Kopfzeile (`.brand::before`)
+und Browser-Tab. Der Cloudflare-Worker hat eine eingebettete Kopie der kleinen Fassung (`LOGO`), bei Änderungen beide anpassen.
 
 **Spielplan in der Verwaltung** (Nutzerwunsch „unübersichtlich, manchmal großer Kasten“): jede Begegnung als einheitliche Karte
 `.fx` (`fixtureRow`): Kopf = Status, Board; darunter eigene Zeile „Schreiber: …“ (nicht bei beendeten); Paarung als **Anzeigetafel**

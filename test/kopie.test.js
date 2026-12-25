@@ -417,3 +417,12 @@ test('Online-Anmeldung: in der Liste entfernt und gleich wieder angemeldet zähl
   await n.post('16:01', 'Anna', true);
   assert.deepStrictEqual(await n.pull('16:02'), ['Anna', 'Bernd']);
 });
+
+test('Anmeldeseite: eingebettetes Logo ist dasselbe wie public/icons/logo-klein.svg', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..');
+  const svg = fs.readFileSync(path.join(root, 'public/icons/logo-klein.svg'), 'utf8').replace(/\n\s*/g, '');
+  const worker = fs.readFileSync(path.join(root, 'deploy/cloudflare-kopie.mjs'), 'utf8');
+  assert.ok(worker.includes(`const LOGO = '${svg}'`), 'Logo im Worker und in public/icons unterscheiden sich');
+});
