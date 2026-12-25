@@ -78,7 +78,8 @@ async function viewList() {
   const running = comps.filter((c) => c.status === 'running');
   const done = comps.filter((c) => c.status === 'finished');
   const item = (c) => h('a.tn-item', { href: `#/c/${c.id}` },
-    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
+    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', ')),
+      c.winner && h('div.tn-winner', 'Sieger: ', h('b', c.winner))),
     h('span.badge' + (c.status === 'running' ? '.live' : '.finished'), c.status === 'running' ? 'läuft' : 'beendet'));
   return h('div.stack',
     h('h1', 'Turniere & Statistiken'),
@@ -236,10 +237,18 @@ async function viewCompetition(id, tab, sub) {
     h('div.tn-head',
       h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
       h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
+    tab === 'spiele' && podiumCard(c),
     await meCard(c),
     h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
     h('div.tn-body', body),
     c.status === 'running' && meRaw() === 'aus' && h('button.me-change.me-back', { onclick: () => { setMe(null); window.scrollTo(0, 0); } }, 'Wann bin ich dran?'));
+}
+
+/** Plätze 1 bis 3, sobald der Wettbewerb beendet ist. */
+function podiumCard(c) {
+  if (!(c.podium || []).length) return null;
+  return h('ol.card.pod', { 'aria-label': 'Endstand' }, c.podium.map((p) => h(`li.pod-${p.place}`,
+    h('span.pod-no', p.place), h('span.pod-name', p.place === 1 && h('span.pod-label', 'Sieger'), h('b', p.names.join(' und '))))));
 }
 
 /** Spielzeile wie im Turnierportal: Namen mit Average, Sieger grün, Legs rechts. */
@@ -296,18 +305,44 @@ function statsIcon() {
   return h('span.tg-stats', { title: 'Statistik anzeigen' }, svg);
 }
 
+/**
+ * Alle Spiele in Abschnitten: laufende zuerst, dann die K.-o.-Runden (neueste oben), dann Gruppen bzw. Liga.
+ * K.-o.-Spiele erscheinen, sobald beide Gegner feststehen. sub: Gruppennummer, 'ko', 'trost' oder 'alle'.
+ */
 function gamesTab(c, sub) {
-  const groupFx = c.fixtures.filter((f) => f.stage === 'group' || f.stage === 'league');
-  const groups = [...new Set(groupFx.map((f) => f.group_no).filter(Boolean))].sort();
-  const filter = sub && sub !== 'alle' ? Number(sub) : null;
-  const list = groupFx.filter((f) => !filter || f.group_no === filter).sort((a, b) => a.round - b.round || (a.group_no || 0) - (b.group_no || 0) || a.position - b.position);
-  const rows = list.flatMap((f) => f.games.map((g) => ({ f, g })));
+  const groupFx = c.fixtures.filter((f) => f.stage === 'group' || f.stage === 'league')
+    .sort((a, b) => a.round - b.round || (a.group_no || 0) - (b.group_no || 0) || a.position - b.position);
+  const groups = [...new Set(groupFx.map((f) => f.group_no).filter(Boolean))].sort((a, b) => a - b);
+  const koFx = (stage) => c.fixtures.filter((f) => f.stage === stage && f.status !== 'bye' && f.entrant1_id && f.entrant2_id);
+  const filter = groups.includes(Number(sub)) ? Number(sub) : ['ko', 'trost'].includes(sub) ? sub : null;
+  const sections = [];
+  const add = (title, fixtures) => {
+    const rows = fixtures.flatMap((f) => f.games).map((g, i) => ({ g, no: i + 1, title }));
+    if (rows.length) sections.push({ title, rows });
+  };
+  for (const [key, stage] of [['ko', 'ko'], ['trost', 'consolation']]) {
+    if (filter && filter !== key) continue;
+    const list = koFx(stage).sort((a, b) => a.position - b.position);
+    const rounds = c.rounds[stage] || 0;
+    for (let r = rounds; r >= 1; r--) {
+      add([stage === 'consolation' && 'Trostrunde', roundName(r, rounds)].filter(Boolean).join(', '), list.filter((f) => f.round === r && !f.is_third));
+      if (r === rounds) add('Spiel um Platz 3', list.filter((f) => f.is_third));
+    }
+  }
+  if (!filter || typeof filter === 'number') {
+    add(filter ? `Gruppe ${groupLetter(filter)}` : groups.length ? 'Gruppenphase' : 'Alle Spiele', groupFx.filter((f) => !filter || f.group_no === filter));
+  }
+  // Laufende Spiele nach oben holen, damit man am Handy nicht danach suchen muss
+  const live = sections.flatMap((s) => s.rows.filter((x) => x.g.status === 'live'));
+  for (const s of sections) s.rows = s.rows.filter((x) => x.g.status !== 'live');
+  const shown = [live.length && { title: 'Läuft gerade', rows: live.map((x) => ({ ...x, no: '' })) }, ...sections].filter((s) => s && s.rows.length);
+  const chip = (key, label) => h('a' + ((filter || 'alle') === key ? '.on' : ''), { href: `#/c/${c.id}/spiele/${key}` }, label);
   return h('div.stack',
-    groups.length > 1 && h('nav.tn-sub',
-      groups.map((n) => h('a' + (filter === n ? '.on' : ''), { href: `#/c/${c.id}/spiele/${n}` }, `Gruppe ${groupLetter(n)}`)),
-      h('a' + (!filter ? '.on' : ''), { href: `#/c/${c.id}/spiele/alle` }, 'Alle')),
-    rows.length ? h('div.card.tg-list', rows.map(({ g }, i) => gameRow(g, i + 1))) : h('div.card.empty', 'Noch keine Spiele.'),
-    filter && c.groups && h('div.card', h('h2', 'Tabelle'), standings(c.groups.find((x) => x.group_no === filter)?.standings || [], c, c.qualifiers)));
+    groups.length > 1 && h('nav.tn-sub', chip('alle', 'Alle'), groups.map((n) => chip(n, `Gruppe ${groupLetter(n)}`)),
+      koFx('ko').length > 0 && chip('ko', 'K.O.'), koFx('consolation').length > 0 && chip('trost', 'Trostrunde')),
+    shown.length ? shown.map((s) => h('section.tg-sec', shown.length > 1 && h('h2', s.title), h('div.card.tg-list', s.rows.map((x) => gameRow(x.g, x.no)))))
+      : h('div.card.empty', 'Noch keine Spiele.'),
+    typeof filter === 'number' && c.groups && h('div.card', h('h2', 'Tabelle'), standings(c.groups.find((x) => x.group_no === filter)?.standings || [], c, c.qualifiers)));
 }
 
 function tablesTab(c) {
@@ -352,11 +387,14 @@ function bracketTab(c, stage) {
     return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
       cell(f, 1), cell(f, 2));
   };
-  return h('div.card', h('div.kb', Array.from({ length: rounds }, (_, r) => h('div.kb-round',
-    h('h3', roundName(r + 1, rounds)),
-    fx.filter((f) => f.round === r + 1 && !f.is_third).sort((a, b) => a.position - b.position).map(match),
-    // Spiel um Platz 3 unter dem Finale
-    r + 1 === rounds && fx.filter((f) => f.is_third).map((f) => [h('h3', { style: 'margin-top:1rem' }, 'Spiel um Platz 3'), match(f)])))));
+  // Raster: Überschriften, darunter je Runde gleich hohe Fächer (so steht jede Paarung mittig zwischen ihren beiden Vorspielen,
+  // die Linien zeichnet turnier.css), Spiel um Platz 3 unter dem Finale
+  const third = fx.filter((f) => f.is_third);
+  const numbers = Array.from({ length: rounds }, (_, r) => r + 1);
+  return h('div.card', h('div.kb', { style: `--rounds: ${rounds}` },
+    numbers.map((r) => h('h3', roundName(r, rounds))),
+    numbers.map((r) => h('div.kb-round', fx.filter((f) => f.round === r && !f.is_third).sort((a, b) => a.position - b.position).map((f) => h('div.kb-cell', match(f))))),
+    third.length > 0 && h('div.kb-third', h('h3', 'Spiel um Platz 3'), third.map(match))));
 }
 
 // ---------------- Statistik (Rangliste) ----------------

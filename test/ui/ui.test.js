@@ -397,6 +397,35 @@ test('Verwaltung und öffentliche Seiten laden ohne Fehler', { skip }, async (t)
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Turnierseite: K.-o.-Spiele in der Liste, laufende zuerst, Endstand, lange Namen am Handy', { skip }, async (t) => {
+  const e = await setup(t, { size: [390, 844] });
+  const { page, svc } = e;
+  svc.savePlayer({ name: 'Maximiliane Müller-Lüdenscheidt' }, e.players[0]);
+  const c = svc.saveCompetition({ name: 'Pokal', format: 'ko', legs_to_win: 1, ko_legs_to_win: 1, start_score: 301 }).id;
+  svc.setEntrants(c, e.players.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c, {});
+  const second = svc.listGames({ status: 'pending' })[1];
+  svc.setBoard(second.id, e.board.id);
+  svc.openGame(second.id);
+  await page.goto(`${e.base}/turnier#/c/${c}`);
+  await page.locator('.tg').first().waitFor();
+  assert.deepStrictEqual(await page.locator('.tg-sec h2').allInnerTexts(), ['Läuft gerade', 'Halbfinale']);
+  assert.strictEqual(await page.locator('.tg').count(), 2, 'Finale erst, wenn beide Gegner feststehen');
+  for (let g; (g = svc.listGames({ status: 'pending,live' })[0]);) svc.setResult(g.id, { legs1: 1, legs2: 0 });
+  await page.reload();
+  await page.locator('.pod-1').waitFor();
+  assert.strictEqual(await page.locator('.pod li').count(), 3);
+  assert.deepStrictEqual(await page.locator('.tg-sec h2').allInnerTexts(), ['Finale', 'Halbfinale']);
+  await page.goto(`${e.base}/turnier#/`);
+  await page.locator('.tn-winner', { hasText: 'Sieger:' }).waitFor();
+  // Tabelle: trotz langem Namen ist der Average ohne Wischen zu sehen
+  const rr = e.tournament();
+  await page.goto(`${e.base}/turnier#/c/${rr}/tabelle`);
+  await page.locator('.st-name').first().waitFor();
+  assert.ok(await page.locator('.table-wrap').evaluate((w) => w.scrollWidth <= w.clientWidth + 1), 'Tabelle passt aufs Handy');
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Turnierseite: „Wann bin ich dran?“ und Spielerseite', { skip }, async (t) => {
   const e = await setup(t, { size: [390, 844] });
   const { page, svc } = e;

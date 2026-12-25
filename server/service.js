@@ -1276,7 +1276,7 @@ function createService(db, emitter) {
     db, q, events, getComp, getFx, getGame, gamesOf, getCompetition, syncFixture, emitGame, assignMarker, replanBusyMarkers, notFound,
   });
   const { publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats } = createStats({
-    q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound,
+    q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound, entrantRows, fixtureRows, isThird,
   });
   const { tvSettings, savePublicUrl, saveTvSettings } = createSettings({
     q, events,

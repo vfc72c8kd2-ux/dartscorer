@@ -1586,6 +1586,32 @@ test('Spiel um Platz 3: Halbfinal-Verlierer, Legs wie Finale, vor dem Finale, Si
   comp = svc.getCompetition(c.id);
   assert.strictEqual(comp.status, 'finished');
   assert.strictEqual(comp.fixtures.find((f) => f.is_third).winner_entrant_id, losers[1]);
+  // Öffentliche Seite: Plätze 1 bis 3 und Sieger in der Turnierliste
+  const name = (id) => comp.entrants.find((e) => e.id === id).name;
+  const final = comp.fixtures.find((f) => f.round === comp.rounds.ko && !f.is_third);
+  assert.deepStrictEqual(svc.publicCompetition(c.id).podium, [
+    { place: 1, names: [name(final.entrant1_id)] }, { place: 2, names: [name(final.entrant2_id)] }, { place: 3, names: [name(losers[1])] }]);
+  assert.strictEqual(svc.publicCompetitions()[0].winner, name(final.entrant1_id));
+});
+
+test('Endstand: ohne Spiel um Platz 3 beide Halbfinal-Verlierer, Liga nach Tabelle, erst am Ende', () => {
+  const { svc, player } = setup();
+  const ids = ['A', 'B', 'C', 'D'].map(player);
+  const play = (id) => { for (let g; (g = svc.listGames({ status: 'pending,live' }).find((x) => x.competition_id === id));) win(svc, g.id, 0); };
+  const start = (format) => {
+    const c = svc.saveCompetition({ name: format, format, ...S301 });
+    svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+    svc.startCompetition(c.id);
+    assert.deepStrictEqual(svc.publicCompetition(c.id).podium, []);
+    assert.strictEqual(svc.publicCompetitions().find((x) => x.id === c.id).winner, null);
+    play(c.id);
+    return svc.publicCompetition(c.id);
+  };
+  const ko = start('ko');
+  assert.deepStrictEqual(ko.podium.map((p) => p.names.length), [1, 1, 2]);
+  assert.strictEqual(new Set(ko.podium.flatMap((p) => p.names)).size, 4);
+  const rr = start('roundrobin');
+  assert.deepStrictEqual(rr.podium.map((p) => p.names[0]), rr.standings.slice(0, 3).map((r) => r.name));
 });
 
 test('Spiel um Platz 3: nur mit mindestens 4 im K.-o., auch nach Gruppen', () => {

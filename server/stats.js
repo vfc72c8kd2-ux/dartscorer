@@ -3,7 +3,7 @@
 const Darts = require('../shared/darts');
 
 function createStats({
-  q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound,
+  q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound, entrantRows, fixtureRows, isThird,
 }) {
   // =====================================================================
   // Statistiken (öffentlich)
@@ -31,7 +31,32 @@ function createStats({
 
   /** Öffentliche Liste der gestarteten Wettbewerbe. */
   function publicCompetitions() {
-    return listCompetitions().filter((c) => c.status !== 'draft');
+    return listCompetitions().filter((c) => c.status !== 'draft').map((c) => ({ ...c, winner: (podium(c)[0] || {}).names?.[0] || null }));
+  }
+
+  /**
+   * Plätze 1 bis 3 eines beendeten Wettbewerbs: [{ place, names }]. K.-o.: aus Finale und Spiel um Platz 3; ohne dieses Spiel
+   * teilen sich beide Halbfinal-Verlierer Platz 3. Jeder gegen jeden und Liga: die ersten drei der Tabelle (`standings`
+   * mitgeben, wenn schon berechnet).
+   */
+  function podium(c, standings) {
+    if (c.status !== 'finished') return [];
+    let places;
+    if (c.format === 'roundrobin') {
+      places = (standings || getCompetition(c.id).standings).filter((r) => !r.withdrawn).slice(0, 3).map((r) => [r.name]);
+    } else {
+      const names = new Map(entrantRows(c.id).map((e) => [e.id, e.name]));
+      const ko = fixtureRows("WHERE f.competition_id=? AND f.stage='ko'", c.id);
+      const rounds = Math.max(...ko.map((f) => f.round));
+      const winner = (f) => names.get(f.winner_entrant_id);
+      const loser = (f) => names.get(f.winner_entrant_id === f.entrant1_id ? f.entrant2_id : f.entrant1_id);
+      const final = ko.find((f) => f.round === rounds && !isThird(f));
+      if (!final || !final.winner_entrant_id) return [];
+      const third = ko.find(isThird);
+      places = [[winner(final)], [loser(final)],
+        third ? (third.winner_entrant_id ? [winner(third)] : []) : ko.filter((f) => f.round === rounds - 1 && f.winner_entrant_id).map(loser)];
+    }
+    return places.map((p, i) => ({ place: i + 1, names: p.filter(Boolean) })).filter((p) => p.names.length);
   }
 
   function publicCompetition(id) {
@@ -47,6 +72,7 @@ function createStats({
       }
     }
     for (const f of c.fixtures) for (const g of f.games) g.highlights = byGame.get(g.id) || [];
+    c.podium = podium(c, c.standings);
     return c;
   }
 

@@ -34,6 +34,9 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   K.-o.-Baum: Der Spieler hatte in diesem Spiel ein Highlight (180, 171–177, Highfinish ab 100, Bullfinish, Shortleg bis 18 Darts),
   ab zwei mit Anzahl; im Spiel-Fenster stehen sie einzeln. Antippen eines Spiels zeigt die Highlights:
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.
+- **Endstand und Spieleliste** – ist ein Turnier beendet, stehen Platz 1 bis 3 oben auf seiner Seite und der Sieger in der Turnierliste
+  (ohne Spiel um Platz 3 teilen sich die beiden Halbfinal-Verlierer Platz 3). Die Spieleliste zeigt laufende Spiele zuerst, dann die
+  K.-o.-Runden (sobald beide Gegner feststehen), dann Gruppen bzw. Liga.
 - **„Wann bin ich dran?“** – auf der Seite eines laufenden Turniers einmal den eigenen Namen wählen: zeigt, ob man spielt, schreibt oder
   Pause hat und an welchem Board. Das Handy merkt sich den Namen.
   „Nicht anzeigen“ blendet den Kasten aus, ein Link unten auf der Seite holt ihn zurück.
