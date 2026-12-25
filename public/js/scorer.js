@@ -1137,20 +1137,23 @@ document.addEventListener('keydown', (e) => {
 // Scorer auch ohne installierte App ohne Adresszeile. Je Tablet im Menü abschaltbar (localStorage dm_fullscreen).
 const FS_KEY = 'dm_fullscreen';
 let autoFullscreen = (() => { try { return localStorage.getItem(FS_KEY) !== 'off'; } catch { return true; } })();
+let fsRequest = Promise.resolve();   // läuft die Umschaltung noch, wartet das Ausschalten darauf
 function enterFullscreen() {
   if (!autoFullscreen || document.fullscreenElement || document.webkitFullscreenElement) return;
   if (matchMedia('(display-mode: fullscreen)').matches) return;   // installierte App ist schon Vollbild
   const el = document.documentElement;
   const req = el.requestFullscreen || el.webkitRequestFullscreen;
   if (!req) return;
-  try { Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch { /* nicht unterstützt */ }
+  try { fsRequest = Promise.resolve(req.call(el, { navigationUI: 'hide' })).catch(() => {}); } catch { /* nicht unterstützt */ }
 }
-document.addEventListener('pointerdown', enterFullscreen, true);
+// Beim Loslassen, nicht beim Aufsetzen: Für Finger zählt in Chrome erst `pointerup` als Berührung, die das Vollbild erlaubt.
+// Am window, damit es auch ankommt, wenn die Taste unter dem Finger inzwischen neu gezeichnet wurde.
+window.addEventListener('pointerup', enterFullscreen, true);
 function toggleFullscreen() {
   autoFullscreen = !autoFullscreen;
   try { localStorage.setItem(FS_KEY, autoFullscreen ? 'on' : 'off'); } catch { /* egal */ }
   if (autoFullscreen) enterFullscreen();
-  else if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  else fsRequest.then(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {});
   toast(autoFullscreen ? 'Vollbild eingeschaltet' : 'Vollbild ausgeschaltet', true);
 }
 

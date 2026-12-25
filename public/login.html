@@ -22,6 +22,9 @@
     const params = new URLSearchParams(location.search);
     const content = document.getElementById('content');
 
+    // Wird die App gleich hier installiert (Tablet noch nicht angemeldet), soll es der Scorer im Vollbild sein, keine Verknüpfung
+    if ((params.get('next') || '').startsWith('/scorer')) document.head.append(h('link', { rel: 'manifest', href: '/scorer.webmanifest' }));
+
     function safeNext(role) {
       const next = params.get('next') || '';
       if (next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login')) {

@@ -183,12 +183,14 @@ deshalb einmalig je Tablet freischalten:
 1. In Chrome `chrome://flags` öffnen, nach **„Insecure origins treated as secure“** suchen.
 2. Die Adresse des Pi eintragen, z. B. `http://192.168.1.10` (ohne `/scorer`), auf **Enabled** stellen, **Relaunch** tippen.
 3. `http://192.168.1.10/scorer` öffnen, anmelden, im Chrome-Menü (⋮) **„App installieren“** bzw.
-   „Zum Startbildschirm hinzufügen“ → **Installieren** wählen.
+   „Zum Startbildschirm hinzufügen“ → **Installieren** wählen. **Nicht** „Verknüpfung erstellen“: Die öffnet nur einen
+   normalen Chrome-Tab mit Adresszeile. Fehlt „Installieren“, stimmt Schritt 2 noch nicht. Ein altes Symbol vorher löschen.
 4. Ab jetzt den Scorer über das Symbol **„Dart Scorer“** starten. Das Board bleibt gespeichert.
    Nebeneffekt der Freischaltung: Der Bildschirm bleibt während eines Spiels automatisch an.
 
 Auch ohne Installation läuft der Scorer im Vollbild: Beim ersten Antippen schaltet er sich selbst um (Browser verlangen
 dafür eine Berührung). Abschaltbar je Gerät im Spiel unter **Menü → „Vollbild ausschalten“**.
+Die installierte App benutzt Chrome als Motor; ein übrig gebliebenes Chrome-Fenster kann man einfach schließen.
 
 Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-Adresse als Startseite.
 

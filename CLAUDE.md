@@ -217,7 +217,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   (`Darts.evaluateDarts`; Rest 0 ohne Doppel → `bust: 1` an den Server). Gespeichert wird nur die Summe je Aufnahme.
   Hochkant: Double/Triple mindestens 52 px hoch (bis 88), 25/Bull/0/⌫/Undo/OK 48–76 px (Nutzer 15.12.2026: Double/Triple waren nur 20 px hoch; Block am Ende von `scorer.css`). Quer (≥ 761 px breit): links Double/Triple ⅓, Sondertasten ⅔ der Höhe; bei ≤ 520 px Höhe kleinere Pfeil-Kästchen und flacherer Anwurf-Balken.
 - **Vollbild beim ersten Antippen** (Nutzerwunsch, Adresszeile störte ohne installierte App): `enterFullscreen` in scorer.js
-  (`pointerdown` im Capture, `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
+  (`pointerup` im Capture – bei Fingern erlaubt Chrome das Vollbild erst beim Loslassen, mit `pointerdown` klappte es nur bei zwei
+  schnellen Tipps, 25.12.2026; `requestFullscreen({navigationUI:'hide'})`, nicht wenn `display-mode: fullscreen`), je Gerät
   abschaltbar im Menü („Vollbild aus-/einschalten“, localStorage `dm_fullscreen`).
 - **Spielansicht wie der 3K-Scorer** (Nutzerwahl 13.12.2026, Entwurf B; nur der Aufbau, eigene Farben, kein 3K-Aussehen): oben Namen + Rest
   groß (aktiver Spieler: grüner Rahmen ums Restfeld), Legs „1 : 0“ in der Mitte; je Spieler Kästchen 100+, 140+ (= 140–179, `count140 + count171`),

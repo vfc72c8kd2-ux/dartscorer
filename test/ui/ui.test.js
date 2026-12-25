@@ -485,3 +485,39 @@ test('Anleitung: alle Bilder da, Adresse eingesetzt', { skip }, async (t) => {
   assert.strictEqual(await e.page.locator('.ip').first().textContent(), new URL(e.base).host);
   assert.deepStrictEqual(e.errors, []);
 });
+
+test('Vollbild: schon der erste Fingertipp schaltet um', { skip }, async (t) => {
+  const s = await setup(t);
+  await s.ctx.addInitScript(() => {
+    localStorage.removeItem('dm_fullscreen');
+    document.addEventListener('fullscreenchange', () => console.log(`Vollbild ${document.fullscreenElement ? 'an' : 'aus'}`));
+  });
+  s.freeGame([60]);
+  // Vor dem Tipp nichts auf der Seite ausführen: Playwright gilt dabei selbst als Berührung und würde das Vollbild erlauben
+  await s.tablet();
+  await new Promise((r) => setTimeout(r, 800));
+  const on = s.page.waitForEvent('console', (m) => m.text() === 'Vollbild an');
+  await s.page.touchscreen.tap(640, 795);
+  await on;
+});
+
+test('Vollbild im Menü ausschalten, auch wenn der Tipp gerade erst umschaltet', { skip }, async (t) => {
+  const s = await setup(t);
+  const id = s.freeGame([60]);
+  await s.ctx.addInitScript(() => localStorage.removeItem('dm_fullscreen'));
+  await s.page.goto(`${s.base}/scorer#game=${id}`);
+  await s.menu('Vollbild ausschalten');
+  await s.page.waitForTimeout(500);
+  assert.strictEqual(await s.page.evaluate(() => !!document.fullscreenElement), false);
+});
+
+test('Anmeldeseite: für den Scorer als App installierbar, für die Verwaltung nicht', { skip }, async (t) => {
+  const s = await setup(t);
+  await s.ctx.clearCookies();
+  await s.page.goto(`${s.base}/scorer`);
+  await s.page.waitForURL(/login/);
+  assert.strictEqual(await s.page.locator('link[rel=manifest]').getAttribute('href'), '/scorer.webmanifest');
+  await s.page.goto(`${s.base}/login`);
+  await s.page.locator('input[name=username]').waitFor();
+  assert.strictEqual(await s.page.locator('link[rel=manifest]').count(), 0);
+});
