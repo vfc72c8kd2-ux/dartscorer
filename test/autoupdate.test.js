@@ -28,17 +28,28 @@ async function rechner() {
   git(tmp, 'init', '--bare', '-q', origin);
   git(tmp, 'clone', '-q', origin, dev);
   // Version veröffentlichen: server/index.js = kleiner Server (Probelauf ruft /api/public/competitions ab)
-  const publish = (name, { broken = false } = {}) => {
+  // tests: Ergebnisse der Läufe auf GitHub für diesen Stand (null = läuft noch)
+  const runsFile = path.join(tmp, 'runs.json');
+  const runs = [];
+  const testsOf = (sha, ...conclusions) => {
+    runs.splice(0, runs.length, ...runs.filter((x) => x.head_sha !== sha), ...conclusions.map((conclusion) => ({ head_sha: sha, conclusion })));
+    fs.writeFileSync(runsFile, JSON.stringify({ workflow_runs: runs }));
+  };
+  const publish = (name, { broken = false, tests = ['success'] } = {}) => {
     fs.mkdirSync(path.join(dev, 'server'), { recursive: true });
     fs.writeFileSync(path.join(dev, 'server', 'index.js'), broken
       ? 'process.exit(1);\n'
       : `// ${name}\nconst fs = require('node:fs');\n`
         + 'if (!process.env.DM_PROBELAUF || !/probe\\.db$/.test(process.env.DB_FILE) || !fs.existsSync(process.env.DB_FILE)) process.exit(2);\n'
         + "require('node:http').createServer((q, r) => r.end('[]')).listen(Number(process.env.PORT), '127.0.0.1');\n");
+    fs.mkdirSync(path.join(dev, 'deploy'), { recursive: true });
+    for (const f of ['update.sh', 'getestet.sh']) fs.copyFileSync(path.join(__dirname, '..', 'deploy', f), path.join(dev, 'deploy', f));
     git(dev, 'add', '-A');
     git(dev, 'commit', '-q', '-m', name);
     git(dev, 'push', '-q', 'origin', 'HEAD:main');
-    return git(dev, 'rev-parse', 'HEAD');
+    const sha = git(dev, 'rev-parse', 'HEAD');
+    testsOf(sha, ...tests);
+    return sha;
   };
   const v1 = publish('v1');
   git(tmp, 'clone', '-q', origin, app);
@@ -48,14 +59,14 @@ async function rechner() {
   const run = (extra = {}) => {
     const r = spawnSync('bash', [SCRIPT], {
       encoding: 'utf8',
-      env: { ...process.env, APP_DIR: app, APP_USER: os.userInfo().username, DATA_DIR: data, AU_WAIT: '0', AU_PORT: String(port), AU_BACKUP: '/nicht/vorhanden', ...extra },
+      env: { ...process.env, APP_DIR: app, APP_USER: os.userInfo().username, DATA_DIR: data, AU_WAIT: '0', AU_PORT: String(port), AU_BACKUP: '/nicht/vorhanden', AU_RUNS_URL: `file://${runsFile}`, ...extra },
     });
     assert.strictEqual(r.status, 0, r.stderr);
     if (process.env.AU_DEBUG) console.error(r.stdout, r.stderr);
     return JSON.parse(fs.readFileSync(path.join(data, 'update-status.json'), 'utf8'));
   };
   const head = () => git(app, 'rev-parse', 'HEAD');
-  return { tmp, git, app, data, publish, run, head, v1, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
+  return { tmp, git, app, data, publish, testsOf, runsFile, run, head, v1, cleanup: () => fs.rmSync(tmp, { recursive: true, force: true }) };
 }
 
 test('Automatisches Update beim Hochfahren: neue Version, kaputte Version zurück, aus, offline, fest eingestellt', async (t) => {
@@ -120,6 +131,77 @@ test('Automatisches Update beim Hochfahren: neue Version, kaputte Version zurüc
   st = r.run();
   assert.strictEqual(st.result, 'aktualisiert');
   assert.strictEqual(r.head(), v5);
+});
+
+test('Automatisches Update: nur Stände mit bestandenen Tests', async (t) => {
+  const r = await rechner();
+  t.after(r.cleanup);
+
+  // Tests laufen noch bzw. es gibt noch keinen Lauf → bisherige Version
+  const v2 = r.publish('v2', { tests: [] });
+  let st = r.run();
+  assert.strictEqual(st.result, 'wartet');
+  r.testsOf(v2, null, null);
+  st = r.run();
+  assert.strictEqual(st.result, 'wartet');
+  assert.match(st.message, /Tests sind noch nicht bestanden/);
+  assert.strictEqual(r.head(), r.v1);
+
+  // Ein Lauf rot (auch wenn ein anderer für denselben Stand grün ist) → nicht einspielen
+  r.testsOf(v2, 'success', 'failure');
+  assert.strictEqual(r.run().result, 'wartet');
+  assert.strictEqual(r.head(), r.v1);
+
+  // GitHub gibt keine Auskunft → nicht einspielen
+  r.testsOf(v2, 'success');
+  for (const url of ['file:///gibt/es/nicht.json', `file://${__filename}`]) {
+    st = r.run({ AU_RUNS_URL: url });
+    assert.strictEqual(st.result, 'fehler');
+    assert.match(st.message, /GitHub hat nicht verraten/);
+    assert.strictEqual(r.head(), r.v1);
+  }
+
+  // Neuester Stand rot, der davor grün → der davor
+  const v3 = r.publish('v3', { tests: ['failure'] });
+  st = r.run();
+  assert.strictEqual(st.result, 'aktualisiert', st.message);
+  assert.strictEqual(r.head(), v2);
+
+  // Test wiederholt und bestanden (dev grün, main läuft noch: derselbe Stand) → einspielen
+  r.testsOf(v3, 'success', null);
+  assert.strictEqual(r.run().result, 'aktualisiert');
+  assert.strictEqual(r.head(), v3);
+});
+
+test('Update von Hand: nur getestete Stände, --ungetestet für den Notfall', async (t) => {
+  const r = await rechner();
+  t.after(r.cleanup);
+  // sudo, npm, systemctl und sleep nur nachgestellt
+  const bin = path.join(r.tmp, 'bin');
+  fs.mkdirSync(bin);
+  for (const cmd of ['sudo', 'npm', 'systemctl', 'sleep']) fs.writeFileSync(path.join(bin, cmd), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+  const update = (args = [], env = {}) => spawnSync('bash', [path.join(r.app, 'deploy', 'update.sh'), ...args], {
+    encoding: 'utf8', env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, AU_RUNS_URL: `file://${r.runsFile}`, ...env },
+  });
+
+  const v2 = r.publish('v2', { tests: [null] });
+  let res = update();
+  assert.strictEqual(res.status, 0, res.stderr);
+  assert.match(res.stdout, /noch nicht bestanden/);
+  assert.strictEqual(r.head(), r.v1);
+
+  r.testsOf(v2, 'success');
+  res = update([], { AU_RUNS_URL: 'file:///gibt/es/nicht.json' });
+  assert.strictEqual(res.status, 1);
+  assert.strictEqual(r.head(), r.v1);
+  res = update();
+  assert.strictEqual(res.status, 0, res.stderr);
+  assert.strictEqual(r.head(), v2);
+
+  const v3 = r.publish('v3', { tests: ['failure'] });
+  res = update(['--ungetestet']);
+  assert.strictEqual(res.status, 0, res.stderr);
+  assert.strictEqual(r.head(), v3);
 });
 
 test('Automatisches Update: Anzeige und Ein/Aus in der Verwaltung', async (t) => {

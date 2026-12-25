@@ -25,7 +25,8 @@ wie hier gearbeitet wird.
   Übernehmen nach `main` fragen, ob eine neue Version vergeben werden soll). `update.sh` zeigt `git describe --tags`, wechselt aus
   einem älteren Stand (detached HEAD) zurück auf `main`. **Automatisches Update beim Hochfahren** (Nutzerwunsch 03.12.2026, „nicht ständig anmelden“):
   `deploy/auto-update.sh` als Dienst `dartscorer-autoupdate` (oneshot, `Before=dartscorer`, eingerichtet von `autoupdate-setup.sh`,
-  das `install-pi.sh` und `update.sh` aufrufen): bis 90 s aufs Netz warten, nur Fast-Forward, Sicherung, `npm ci` nur bei geänderter
+  das `install-pi.sh` und `update.sh` aufrufen): bis 90 s aufs Netz warten, nur Fast-Forward, **nur Stände mit bestandenen Tests**
+  (`deploy/getestet.sh` fragt die GitHub-Läufe von `tests.yml` ab; auch `update.sh`, dort `--ungetestet` für den Notfall), Sicherung, `npm ci` nur bei geänderter
   `package.json`, Probelauf auf Port 39123 mit DB-Kopie (`DM_PROBELAUF=1`), sonst zurück + Version überspringen. Nie bei fest
   eingestellter älterer Version. Anzeige/Ein-Aus: Einstellungen → „Updates“ (`server/update.js`). Folge: `main` ist beim nächsten Hochfahren live. **CI:** `.github/workflows/tests.yml` (GitHub Actions, Node 22, `npm test` und in einem eigenen Lauf `npm run test:ui`)
   bei Push auf `main`/`dev`/`claude/**` und PRs.

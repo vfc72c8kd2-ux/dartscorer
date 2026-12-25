@@ -1,5 +1,7 @@
 # Automatische Tests bei jedem Hochladen (GitHub Actions)
 # Ergebnis: auf GitHub unter „Actions“ bzw. als grüner Haken / rotes Kreuz am Commit.
+# Der Vereinsrechner holt nur Stände, für die dieser Ablauf grün ist (deploy/getestet.sh fragt nach „tests.yml“):
+# Datei nicht umbenennen und den Start bei Push auf main behalten.
 name: Tests
 
 on:
