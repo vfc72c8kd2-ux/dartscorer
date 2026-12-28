@@ -60,7 +60,8 @@ async function route() {
   const m = location.hash.match(/^#\/c\/(\d+)(?:\/(\w+))?(?:\/(\w+))?/);
   if (!m) tabNav = null;
   const p = location.hash.match(/^#\/p\/(\d+)/);
-  current = p ? () => viewPlayer(Number(p[1])) : location.hash === '#/spieler' ? viewPlayers : m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
+  const y = location.hash.match(/^#\/jahr(?:\/(\d{4}))?$/);
+  current = y ? () => viewYear(Number(y[1])) : p ? () => viewPlayer(Number(p[1])) : location.hash === '#/spieler' ? viewPlayers : m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
   try { app.replaceChildren(await current()); } catch (e) { app.replaceChildren(h('div.empty', e.message)); }
   // Nach dem Wischen: aktiven Reiter sichtbar machen, neuer Inhalt gleitet kurz von der Seite herein
   const on = app.querySelector('.tn-tabs a.on');
@@ -85,6 +86,7 @@ async function viewList() {
     h('h1', 'Turniere & Statistiken'),
     running.length > 0 && h('div.card', h('h2', 'Laufend'), running.map(item)),
     comps.length > 0 && h('a.card.pl-link', { href: '#/spieler' }, h('h2', 'Spieler'), h('span', 'Average, Bestwerte und Bilanz')),
+    comps.length > 0 && h('a.card.pl-link', { href: '#/jahr' }, h('h2', 'Jahresstatistik'), h('span', 'Alle Spieler im Vergleich')),
     done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), done.map(item)),
     !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
 }
@@ -183,6 +185,16 @@ async function viewPlayer(id) {
     p.competitions.length > 0 && h('div.card', h('h2', 'Turniere und Ligen'), p.competitions.map((c) => h('a.tn-item.pl-item', { href: `#/c/${c.id}` },
       h('strong', c.name), h('span.muted', `${c.won} von ${c.games} gewonnen`), h('span.pl-avg', `Ø ${c.average == null ? '–' : fmt1(c.average)}`)))),
     s && h('p.muted.small-note', 'Gezählt werden Turnier- und Ligaspiele, keine freien Spiele.'));
+}
+
+// ---------------- Jahresstatistik (Nutzerwunsch 28.12.2026) ----------------
+async function viewYear(wanted) {
+  const years = await pub('/api/public/years');
+  const year = years.includes(wanted) ? wanted : years[0];
+  const rows = year ? await pub(`/api/public/years/${year}`) : [];
+  return h('div.stack', h('a', { href: '#/' }, 'Alle Turniere'), h('h1', year ? `Jahresstatistik ${year}` : 'Jahresstatistik'),
+    years.length > 1 && h('nav.tn-sub', { 'aria-label': 'Jahr wählen' }, years.map((y) => h('a' + (y === year ? '.on' : ''), { href: `#/jahr/${y}` }, y))),
+    statsTable(rows, YEAR_COLS, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Gezählt werden alle Turnier- und Ligaspiele des Jahres, keine freien Spiele.'));
 }
 
 /** Verlauf des Averages: Linie mit antippbaren Punkten, der gewählte Abend steht darüber. */
@@ -409,31 +421,38 @@ const STAT_COLS = [
   { key: 'first9', label: 'First 9', fmt: (v) => v.toFixed(1), desc: true },
   { key: 'checkoutRate', label: 'Checkout', fmt: (v, r) => (r.attempts ? `${v.toFixed(1).replace('.', ',')} %` : '–'), desc: true },
 ];
+// Jahresstatistik: dazu die Abende, an denen jemand geworfen hat
+const YEAR_COLS = [STAT_COLS[0], { key: 'days', label: 'Abende', desc: true }, ...STAT_COLS.slice(1)];
 let statSort = { key: 'average', desc: true };
 
 async function statsTab(c, phase) {
   phase = ['gruppe', 'ko'].includes(phase) ? phase : 'alle';
   const rows = await pub(`/api/public/competitions/${c.id}/stats?phase=${phase}`);
-  const col = STAT_COLS.find((x) => x.key === statSort.key) || STAT_COLS[0];
-  const val = (r) => (r[col.key] == null ? (statSort.desc ? -Infinity : Infinity) : r[col.key]);
-  const sorted = [...rows].sort((a, b) => (statSort.desc ? val(b) - val(a) : val(a) - val(b)) || b.average - a.average || a.name.localeCompare(b.name, 'de'));
-  const sortBy = (k) => {
-    const def = STAT_COLS.find((x) => x.key === k);
-    statSort = statSort.key === k ? { key: k, desc: !statSort.desc } : { key: k, desc: def.desc };
-    route();
-  };
   const phases = [['alle', 'Alle Spiele'], c.format !== 'ko' && ['gruppe', c.format === 'roundrobin' ? 'Liga' : 'Gruppenphase'], c.format !== 'roundrobin' && ['ko', 'K.O.']].filter(Boolean);
   return h('div.stack',
     phases.length > 1 && h('nav.tn-sub', phases.map(([k, l]) => h('a' + (k === phase ? '.on' : ''), { href: `#/c/${c.id}/statistik/${k}` }, l))),
-    rows.length ? h('div.card.st-card', h('div.st-wrap', h('table.st-table',
-      h('thead', h('tr', h('th.st-fix', 'Pl.'), h('th.st-fix.st-fix2', 'Spieler'),
-        STAT_COLS.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x.key), title: 'Sortieren' },
-          x.label, statSort.key === x.key ? (statSort.desc ? ' ▼' : ' ▲') : '')))),
-      h('tbody', sorted.map((r, i) => h('tr',
-        h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('a.pl-name', { href: `#/p/${r.player_id}` }, r.name)),
-        STAT_COLS.map((x) => h('td.r.num' + (statSort.key === x.key ? '.on' : ''), x.fmt ? x.fmt(r[x.key], r) : r[x.key]))))))),
-      h('p.muted', { style: 'font-size:.8rem;margin:.6rem 0 0' }, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Im Doppel zählen Aufnahmen für den Spieler, der geworfen hat.'))
-      : h('div.card.empty', 'Noch keine gespielten Spiele.'));
+    statsTable(rows, STAT_COLS, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Im Doppel zählen Aufnahmen für den Spieler, der geworfen hat.'));
+}
+
+/** Sortierbare Rangliste je Spieler (Statistik eines Turniers und Jahresstatistik). */
+function statsTable(rows, cols, note) {
+  if (!cols.some((x) => x.key === statSort.key)) statSort = { key: 'average', desc: true };
+  const col = cols.find((x) => x.key === statSort.key);
+  const val = (r) => (r[col.key] == null ? (statSort.desc ? -Infinity : Infinity) : r[col.key]);
+  const sorted = [...rows].sort((a, b) => (statSort.desc ? val(b) - val(a) : val(a) - val(b)) || b.average - a.average || a.name.localeCompare(b.name, 'de'));
+  const sortBy = (x) => {
+    statSort = { key: x.key, desc: statSort.key === x.key ? !statSort.desc : x.desc };
+    route();
+  };
+  return rows.length ? h('div.card.st-card', h('div.st-wrap', h('table.st-table',
+    h('thead', h('tr', h('th.st-fix', 'Pl.'), h('th.st-fix.st-fix2', 'Spieler'),
+      cols.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x), title: 'Sortieren' },
+        x.label, statSort.key === x.key ? (statSort.desc ? ' ▼' : ' ▲') : '')))),
+    h('tbody', sorted.map((r, i) => h('tr',
+      h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('a.pl-name', { href: `#/p/${r.player_id}` }, r.name)),
+      cols.map((x) => h('td.r.num' + (statSort.key === x.key ? '.on' : ''), x.fmt ? x.fmt(r[x.key], r) : r[x.key]))))))),
+  h('p.muted', { style: 'font-size:.8rem;margin:.6rem 0 0' }, note))
+    : h('div.card.empty', 'Noch keine gespielten Spiele.');
 }
 
 // ---------------- Highlights (früher „Bestleistungen“) ----------------

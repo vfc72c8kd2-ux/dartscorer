@@ -178,6 +178,8 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.get('/api/public/competitions/:id/stats', wrapShared((req) => `s${id(req)}:${phase(req)}`, (req) => svc.playerStats(id(req), phase(req))));
   app.get('/api/public/players', wrapShared(() => 'players', () => svc.publicPlayers()));
   app.get('/api/public/players/:id', wrapShared((req) => `p${id(req)}`, (req) => svc.playerProfile(id(req))));
+  app.get('/api/public/years', wrapShared(() => 'years', () => svc.publicYears()));
+  app.get('/api/public/years/:id', wrapShared((req) => `y${id(req)}`, (req) => svc.yearStats(id(req))));
   app.get('/api/public/games/:id', wrapShared((req) => `g${id(req)}`, (req) => svc.gameDetail(id(req))));
   app.get('/api/live/stream', (req, res) => {
     res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });

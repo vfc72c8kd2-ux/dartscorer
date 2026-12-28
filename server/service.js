@@ -1275,7 +1275,7 @@ function createService(db, emitter) {
   const { setLineup, halfPlan, fixtureLineups, squadOf, setSquad, swapHomeAway, setHalfLineup } = createLineups({
     db, q, events, getComp, getFx, getGame, gamesOf, getCompetition, syncFixture, emitGame, assignMarker, replanBusyMarkers, notFound,
   });
-  const { publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats } = createStats({
+  const { publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats } = createStats({
     q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound, entrantRows, fixtureRows, isThird,
   });
   const { tvSettings, savePublicUrl, saveTvSettings } = createSettings({
@@ -1287,7 +1287,7 @@ function createService(db, emitter) {
     listTeams, getTeam, saveTeam, deleteTeam,
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, changeEntrants, deleteCompetition, startCompetition,
-    publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
+    publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
     listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
   };
 }

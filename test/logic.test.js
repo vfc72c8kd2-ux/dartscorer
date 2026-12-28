@@ -1682,3 +1682,31 @@ test('Spielerseite: Bilanz, Abende, Bestwerte; ohne freie Spiele, Kopie nur mit 
   assert.deepStrictEqual(svc.publicPlayers().map((x) => x.name), ['A', 'B']);
   assert.throws(() => svc.playerProfile(9999), /nicht gefunden/);
 });
+
+test('Jahresstatistik: Spiele nach Jahr des Abends, Abende je Spieler, ohne freie Spiele', () => {
+  const db = openDb(':memory:');
+  const svc = createService(db, new EventEmitter());
+  const [a, b] = ['A', 'B'].map((name) => svc.savePlayer({ name }).id);
+  const cup = (at, finish = true) => {
+    const c = svc.saveCompetition({ name: at, format: 'roundrobin', start_score: 301, legs_to_win: 1 });
+    svc.setEntrants(c.id, [a, b].map((p) => ({ player1_id: p })));
+    const g = svc.startCompetition(c.id).fixtures[0].games[0];
+    if (finish) win(svc, g.id, svc.getGame(g.id).sides[0][0].id === a ? 0 : 1); else svc.addVisit(g.id, { score: 60 });
+    db.prepare('UPDATE games SET started_at=? WHERE id=?').run(at, g.id);
+  };
+  assert.deepStrictEqual(svc.publicYears(), []);
+  cup('2026-11-04 19:00:00');
+  cup('2026-11-04 21:00:00');
+  cup('2027-01-01 00:30:00'); // Silvesterabend, nach Mitternacht: zählt noch zu 2026
+  cup('2027-01-08 19:00:00');
+  cup('2028-01-07 19:00:00', false); // läuft noch: nicht in der Kopie
+  const free = svc.createFriendly({ a: [a], b: [b], legs_to_win: 1, start_score: 301 });
+  win(svc, free.id, 0);
+  db.prepare('UPDATE games SET started_at=? WHERE id=?').run('2025-05-05 19:00:00', free.id);
+  assert.deepStrictEqual(svc.publicYears(), [2028, 2027, 2026]);
+  assert.deepStrictEqual(svc.publicYears({ doneOnly: true }), [2027, 2026]);
+  const row = (year) => { const r = svc.yearStats(year).find((x) => x.player_id === a); return [r.games, r.won, r.days]; };
+  assert.deepStrictEqual(row(2026), [3, 3, 2]);
+  assert.deepStrictEqual(row(2027), [1, 1, 1]);
+  assert.deepStrictEqual(svc.yearStats(2025), []);
+});

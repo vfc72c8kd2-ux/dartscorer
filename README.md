@@ -41,6 +41,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Pause hat und an welchem Board. Das Handy merkt sich den Namen.
   „Nicht anzeigen“ blendet den Kasten aus, ein Link unten auf der Seite holt ihn zurück.
 - **Spielerseite** (`/turnier#/spieler`) – je Spieler Bestwerte, Average je Abend, Bilanz gegen andere und alle Turniere (ohne freie Spiele).
+- **Jahresstatistik** (`/turnier#/jahr`, Link auf der Startseite „Turniere & Statistiken“) – alle Spieler eines Jahres im Vergleich: Average, Abende, Spiele, Siege,
+  180er, höchstes Finish, bestes Leg, First 9 und Checkout-Quote, je Spalte sortierbar. Zählt Turnier- und Ligaspiele, keine freien Spiele, keine Punktewertung.
 - **Bullfinish** – zwingende Bull-Finishes (z. B. 170, 167, 161) werden automatisch erkannt; sonst im
   fragt das Tablet nach jedem Checkout, bei dem ein Bull möglich war, groß in der Mitte „Bullfinish?“ mit **Ja** / **Nein**.
 - **Als Nächstes an den Boards** – Live-Ansicht und TV zeigen je Board die Begegnung, die gerade am Tablet groß steht

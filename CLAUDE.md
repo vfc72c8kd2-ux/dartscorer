@@ -338,6 +338,9 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Spielerseite** (`#/spieler`, `#/p/<id>`; `publicPlayers`, `playerProfile` in stats.js, `/api/public/players[/:id]`): Bestwerte, Average je Abend (letzte 20, Tag = Start minus 5 h),
   Bilanz (nur Einzel, ohne kampflose), Turniere. Ohne freie Spiele. In der Cloudflare-Kopie nur beendete Turniere/Ligabegegnungen (`doneOnly`, Schreibvorgänge).
 - **Jahreswertung** (Punkte über alle Trainings): Entwurf gezeigt, vom Nutzer abgelehnt (24.12.2026).
+- **Jahresstatistik** (Nutzerwunsch 28.12.2026, ausdrücklich **ohne Punkte**, nur Zahlen je Spieler; `#/jahr[/JJJJ]`, Link auf der Startseite von `/turnier`;
+  `publicYears`, `yearStats` in stats.js, `/api/public/years[/:jahr]`): Tabelle wie Reiter „Statistik“ (`statsTable`) plus Spalte „Abende“. Jahr = Jahr des
+  Spieltags (`dayOf`, Start minus 5 h), Turnier- und Ligaspiele, keine freien Spiele. Cloudflare-Kopie: nur Beendetes (`doneOnly`).
 - **Reiter „Highlights“** (früher „Bestleistungen“, Nutzerwunsch 20.12.2026; Unterreiter „Nach Highlight-Art“ / „Nach Spieler“, Hash bleibt `rekorde`).
   **Wischen am Handy** zwischen den Reitern (turnier.js `tabNav`, `touchstart/touchend` am `document`: ≥ 60 px, waagerecht ≥ 1,5 × senkrecht,
   < 700 ms; nicht in seitlich scrollenden Bereichen (`scrollsSideways`: Statistik-Tabelle, K.-o.-Baum, Reiterleiste) und nicht bei offenem

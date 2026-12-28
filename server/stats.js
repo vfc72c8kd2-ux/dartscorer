@@ -153,6 +153,12 @@ function createStats({
     return statsOf(games);
   }
 
+  /** Spieltag (JJJJ-MM-TT): Zeiten liegen in UTC vor, Spiele nach Mitternacht gehören noch zum Abend davor. */
+  function dayOf(g) {
+    const at = String(g.started_at || g.finished_at || g.created_at).replace(' ', 'T');
+    return new Date(Date.parse(/Z$/.test(at) ? at : `${at}Z`) - 5 * 3600000).toISOString().slice(0, 10);
+  }
+
   /** Rangliste aus beliebigen Spielen (ein Wettbewerb oder alle Spiele eines Spielers). */
   function statsOf(games) {
     const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
@@ -160,12 +166,13 @@ function createStats({
     const get = (pid) => {
       if (!stats.has(pid)) {
         stats.set(pid, { player_id: pid, name: names.get(pid), games: 0, won: 0, legsWon: 0, legsLost: 0, points: 0, darts: 0,
-          f9Points: 0, f9Darts: 0, count180: 0, count171: 0, count140: 0, count100: 0, highFinish: 0, bestLeg: null, checkouts: 0, attempts: 0 });
+          f9Points: 0, f9Darts: 0, count180: 0, count171: 0, count140: 0, count100: 0, highFinish: 0, bestLeg: null, checkouts: 0, attempts: 0, days: new Set() });
       }
       return stats.get(pid);
     };
     for (const g of games) {
       const sides = [[g.a1, g.a2].filter(Boolean), [g.b1, g.b2].filter(Boolean)];
+      const day = dayOf(g);
       if (g.status === 'finished') {
         sides.forEach((s, i) => s.forEach((pid) => {
           const st = get(pid);
@@ -179,6 +186,7 @@ function createStats({
         const st = get(pid);
         st.points += pts;
         st.darts += v.darts;
+        if (v.darts) st.days.add(day);
         // First 9: die ersten drei eigenen Aufnahmen des Spielers im Leg
         const own = s.length > 1 ? Math.floor(k / 2) : k;
         if (own < 3) { st.f9Points += pts; st.f9Darts += v.darts; }
@@ -203,7 +211,7 @@ function createStats({
         first9: s.f9Darts ? r1((s.f9Points / s.f9Darts) * 3) : 0,
         count180: s.count180, count171: s.count171, count140: s.count140, count100: s.count100,
         highFinish: s.highFinish, bestLeg: s.bestLeg, checkouts: s.checkouts, attempts: s.attempts,
-        checkoutRate: s.attempts ? r1((s.checkouts / s.attempts) * 100) : 0, darts: s.darts,
+        checkoutRate: s.attempts ? r1((s.checkouts / s.attempts) * 100) : 0, darts: s.darts, days: s.days.size,
       }))
       .sort((a, b) => b.average - a.average || b.won - a.won || a.name.localeCompare(b.name, 'de'));
   }
@@ -228,6 +236,19 @@ function createStats({
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
   }
 
+  // Jahresstatistik (Nutzerwunsch 28.12.2026): Zahlen je Spieler über alle Turniere und Ligen eines Jahres, bewusst ohne Punkte
+  const yearOf = (g) => Number(dayOf(g).slice(0, 4));
+
+  /** Jahre mit gespielten Spielen, neuestes zuerst. */
+  function publicYears(opts = {}) {
+    return [...new Set(countedGames(opts).map(yearOf))].sort((a, b) => b - a);
+  }
+
+  /** Rangliste eines Jahres; `days` = Abende, an denen der Spieler geworfen hat. */
+  function yearStats(year, opts = {}) {
+    return statsOf(countedGames(opts).filter((g) => yearOf(g) === year));
+  }
+
   function playerProfile(id, opts = {}) {
     const p = q('SELECT id, name FROM players WHERE id=?').get(id);
     if (!p) throw notFound('Spieler');
@@ -243,9 +264,7 @@ function createStats({
       for (const d of visitDetails(g)) if (d.pid === id) { points += d.points; darts += d.v.darts; }
       const done = g.status === 'finished';
       const won = done && g.winner_side === me;
-      // Spieltag: Zeiten liegen in UTC vor, Spiele nach Mitternacht gehören noch zum Abend davor
-      const at = String(g.started_at || g.finished_at || g.created_at).replace(' ', 'T');
-      const day = new Date(Date.parse(/Z$/.test(at) ? at : `${at}Z`) - 5 * 3600000).toISOString().slice(0, 10);
+      const day = dayOf(g);
       const add = (map, key, base) => {
         if (!map.has(key)) map.set(key, { ...base, games: 0, won: 0, points: 0, darts: 0 });
         const x = map.get(key);
@@ -275,7 +294,7 @@ function createStats({
     };
   }
 
-  return { publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats };
+  return { publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats };
 }
 
 module.exports = { createStats };

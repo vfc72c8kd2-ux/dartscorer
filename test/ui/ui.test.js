@@ -470,6 +470,15 @@ test('Turnierseite: „Wann bin ich dran?“ und Spielerseite', { skip }, async 
   await page.locator('h1', { hasText: me.name }).waitFor();
   assert.match(await page.locator('.pl-table').innerText(), new RegExp(g.sides[1][0].name));
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'kein seitliches Wischen');
+  // Jahresstatistik: von der Startseite erreichbar, sortierbar, Name führt zur Spielerseite
+  await page.goto(`${e.base}/turnier#/`);
+  await page.locator('.pl-link', { hasText: 'Jahresstatistik' }).tap();
+  await page.locator('h1', { hasText: /^Jahresstatistik \d{4}$/ }).waitFor();
+  await page.locator('.st-sort', { hasText: 'Abende' }).tap();
+  await page.locator('.st-sort.on', { hasText: 'Abende' }).waitFor();
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nur die Tabelle wischt seitlich');
+  await page.locator('.st-table .pl-name', { hasText: me.name }).tap();
+  await page.locator('h1', { hasText: me.name }).waitFor();
   assert.deepStrictEqual(e.errors, []);
 });
 

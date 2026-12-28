@@ -84,6 +84,9 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     const players = svc.publicPlayers({ doneOnly: true });
     api['/api/public/players'] = JSON.stringify(players);
     for (const p of players) put(`/api/public/players/${p.player_id}`, () => svc.playerProfile(p.player_id, { doneOnly: true }));
+    const years = svc.publicYears({ doneOnly: true });
+    api['/api/public/years'] = JSON.stringify(years);
+    for (const y of years) put(`/api/public/years/${y}`, () => svc.yearStats(y, { doneOnly: true }));
     for (const c of comps) {
       let full;
       try { full = svc.publicCompetition(c.id); } catch { continue; }
