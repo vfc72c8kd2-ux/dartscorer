@@ -87,7 +87,7 @@ async function viewList() {
     running.length > 0 && h('div.card', h('h2', 'Laufend'), running.map(item)),
     comps.length > 0 && h('a.card.pl-link', { href: '#/spieler' }, h('h2', 'Spieler'), h('span', 'Average, Bestwerte und Bilanz')),
     comps.length > 0 && h('a.card.pl-link', { href: '#/jahr' }, h('h2', 'Jahresstatistik'), h('span', 'Alle Spieler im Vergleich')),
-    done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), done.map(item)),
+    done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), doneComps(done, (list) => list.map(item))),
     !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
 }
 

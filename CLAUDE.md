@@ -348,6 +348,8 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   (neueste oben, erst wenn beide Gegner feststehen), Gruppen/Liga (vorher fehlten K.-o.-Spiele ganz); K.-o.-Baum als Raster mit
   gleich hohen Fächern (`.kb-cell`) und Verbindungslinien, Spiel um Platz 3 in eigener Zeile unter dem Finale; Handy ≤ 640 px: lange Namen
   brechen in Tabellen um (statt Zahlen zu verdrängen), Kopf kompakt.
+- **Abgeschlossene: nur die letzten 3, ältere aufklappbar** (Nutzerwunsch 31.12.2026; `doneComps` in common.js, `/turnier` und „Turniere & Ligen“ der
+  Verwaltung, dort Laufendes/Entwürfe in eigener Karte darüber). Reihenfolge nach letztem beendeten Spiel (`last_played` in `listCompetitions`).
 - **„Wann bin ich dran?“** (Nutzerwunsch 24.12.2026): beim laufenden Wettbewerb Namen wählen (localStorage `dm_me` = Spieler-ID, `aus` = „Nicht anzeigen“, dann Link unten), Kasten `meCard`/`myTurn` in turnier.js
   zeigt spielt/schreibt/dran/Pause aus Spielen + `/api/live/next` (jetzt mit `wrapShared`). Keine Mitteilung bei geschlossener Seite.
 - **Spielerseite** (`#/spieler`, `#/p/<id>`; `publicPlayers`, `playerProfile` in stats.js, `/api/public/players[/:id]`): Bestwerte, Average je Abend (letzte 20, Tag = Start minus 5 h),

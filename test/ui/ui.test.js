@@ -523,6 +523,42 @@ test('Turnierseite: K.-o.-Spiele in der Liste, laufende zuerst, Endstand, lange 
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Abgeschlossene Turniere: nur die letzten 3, ältere zum Aufklappen (Turnierseite und Verwaltung)', { skip }, async (t) => {
+  const e = await setup(t, { size: [390, 844] });
+  const { page, svc } = e;
+  const add = (name) => {
+    const id = svc.saveCompetition({ name, format: 'roundrobin', legs_to_win: 1 }).id;
+    svc.setEntrants(id, e.players.slice(0, 2).map((p) => ({ player1_id: p })));
+    svc.startCompetition(id, {});
+    return id;
+  };
+  const finish = (id) => { for (const g of svc.listGames({ status: 'pending' }).filter((x) => x.competition_id === id)) svc.setResult(g.id, { legs1: 1, legs2: 0 }); };
+  const league = add('Lange Liga');   // zuerst angelegt, zuletzt beendet
+  for (const n of [1, 2, 3]) finish(add(`Training ${n}`));
+  const links = (sel) => page.locator(`${sel}:visible`).allInnerTexts();
+  await page.goto(`${e.base}/turnier`);
+  await page.locator('.tn-item').first().waitFor();
+  assert.strictEqual(await page.locator('.older').count(), 0, 'bis 3 abgeschlossene nichts zum Aufklappen');
+  await new Promise((r) => { setTimeout(r, 1100); });   // Zeiten sind sekundengenau
+  finish(league);
+  add('Läuft noch');
+  for (const [url, sel] of [['/turnier', '.tn-item strong'], ['/#/competitions', '#app td a strong']]) {
+    await page.goto(e.base + url);
+    await page.locator('.older').waitFor();
+    assert.deepStrictEqual(await links(sel), ['Läuft noch', 'Lange Liga', 'Training 3', 'Training 2']);
+    assert.strictEqual(await page.locator('.older summary').innerText(), 'Ältere (1)');
+    await page.locator('.older summary').tap();
+    assert.strictEqual((await links(sel)).at(-1), 'Training 1');
+    // ansehen und zurück: bleibt aufgeklappt
+    await page.locator(sel, { hasText: 'Training 1' }).tap();
+    await page.locator('#app h1', { hasText: 'Training 1' }).waitFor();
+    await page.goBack();
+    await page.locator('.older').waitFor();
+    assert.strictEqual((await links(sel)).at(-1), 'Training 1');
+  }
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Turnierseite: „Wann bin ich dran?“ und Spielerseite', { skip }, async (t) => {
   const e = await setup(t, { size: [390, 844] });
   const { page, svc } = e;

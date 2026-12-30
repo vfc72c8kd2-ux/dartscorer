@@ -174,6 +174,8 @@ dialog.xl { width: min(1400px, 96vw); max-height: 94vh; }
 tr.qual td { background: color-mix(in oklab, var(--color-accent-soft) 60%, transparent); }
 tr.qual td:first-child { font-weight: 700; color: var(--color-accent-deep); border-radius: var(--radius-input) 0 0 var(--radius-input); }
 details > summary { cursor: pointer; color: var(--color-accent); font: 500 var(--text-sm)/1.4 var(--font-body); margin-top: var(--space-sm); }
+/* „Ältere (5)“ unter den letzten drei abgeschlossenen Turnieren: ganze Zeile antippbar */
+.older > summary { margin: 0; padding: var(--space-sm) 0; border-top: var(--rule-hair) solid var(--color-rule); font-size: var(--text-md); }
 details > summary:hover { color: var(--color-accent-deep); }
 .seed-list { margin: 0; padding-left: var(--space-lg); }
 .seed-list li { padding: var(--space-3xs) 0; }

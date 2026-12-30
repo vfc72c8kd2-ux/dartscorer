@@ -6,12 +6,15 @@
 // =====================================================================
 async function viewCompetitions() {
   const comps = await api('GET', '/api/competitions');
+  const active = comps.filter((c) => c.status !== 'finished');
   return h('div.stack',
     h('div.row.spread', h('h1', 'Turniere & Ligen'),
       h('div.row', { style: 'gap:.5rem' },
         h('button.primary', { onclick: () => competitionDialog({ kind: 'tournament' }) }, '+ Turnier'),
         h('button.primary', { onclick: () => competitionDialog({ kind: 'league' }) }, '+ Liga'))),
-    h('div.card', comps.length ? competitionTable(comps) : h('div.empty', 'Noch keine Turniere oder Ligen angelegt.')),
+    !comps.length && h('div.card', h('div.empty', 'Noch keine Turniere oder Ligen angelegt.')),
+    active.length > 0 && h('div.card', h('h2', 'Laufend und vorbereitet'), competitionTable(active)),
+    active.length < comps.length && h('div.card', h('h2', 'Abgeschlossen'), doneComps(comps, competitionTable)),
   );
 }
 

@@ -347,7 +347,8 @@ function createService(db, emitter) {
     return q(`SELECT c.*,
         (SELECT COUNT(*) FROM entrants e WHERE e.competition_id=c.id) AS entrant_count,
         (SELECT COUNT(*) FROM fixtures f WHERE f.competition_id=c.id AND f.status<>'bye') AS fixture_count,
-        (SELECT COUNT(*) FROM fixtures f WHERE f.competition_id=c.id AND f.status='finished') AS finished_count
+        (SELECT COUNT(*) FROM fixtures f WHERE f.competition_id=c.id AND f.status='finished') AS finished_count,
+        (SELECT MAX(g.finished_at) FROM fixtures f JOIN games g ON g.fixture_id=f.id WHERE f.competition_id=c.id) AS last_played
       FROM competitions c ORDER BY c.created_at DESC, c.id DESC`).all();
   }
 

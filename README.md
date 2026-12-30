@@ -37,6 +37,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Endstand und Spieleliste** – ist ein Turnier beendet, stehen Platz 1 bis 3 oben auf seiner Seite und der Sieger in der Turnierliste
   (ohne Spiel um Platz 3 teilen sich die beiden Halbfinal-Verlierer Platz 3). Die Spieleliste zeigt laufende Spiele zuerst, dann die
   K.-o.-Runden (sobald beide Gegner feststehen), dann Gruppen bzw. Liga.
+- **Ältere Turniere eingeklappt** – unter „Abgeschlossen“ stehen die drei zuletzt gespielten Turniere und Ligen, alle anderen unter
+  „Ältere (Anzahl)“ zum Aufklappen. Gilt für `/turnier` und für „Turniere & Ligen“ in der Verwaltung.
 - **„Wann bin ich dran?“** – auf der Seite eines laufenden Turniers einmal den eigenen Namen wählen: zeigt, ob man spielt, schreibt oder
   Pause hat und an welchem Board. Das Handy merkt sich den Namen.
   „Nicht anzeigen“ blendet den Kasten aus, ein Link unten auf der Seite holt ihn zurück.

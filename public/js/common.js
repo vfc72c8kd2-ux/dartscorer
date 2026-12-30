@@ -127,6 +127,20 @@ function closeX(onclick) {
     html: '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' });
 }
 
+/**
+ * Abgeschlossene Wettbewerbe, zuletzt gespielte zuerst (Nutzerwunsch 31.12.2026: nur die letzten 3 zeigen,
+ * ältere zum Aufklappen). `list(comps)` baut die Liste. Aufgeklappt bleibt es, bis die Seite neu geladen wird.
+ */
+const DONE_SHOWN = 3;
+let olderOpen = false;
+function doneComps(comps, list) {
+  const at = (c) => c.last_played || c.created_at || '';
+  const done = comps.filter((c) => c.status === 'finished').sort((a, b) => at(b).localeCompare(at(a)) || b.id - a.id);
+  const older = done.slice(DONE_SHOWN);
+  return [list(done.slice(0, DONE_SHOWN)), older.length > 0 && h('details.older', { 'data-key': 'older', open: olderOpen, ontoggle: (e) => { olderOpen = e.target.open; } },
+    h('summary', `Ältere (${older.length})`), list(older))];
+}
+
 /** "Best of 5 Legs" */
 function bestOf(g) { return g.draw_ok ? 'Best of 2 Legs' : `Best of ${g.legs_to_win * 2 - 1} Legs`; }
 
