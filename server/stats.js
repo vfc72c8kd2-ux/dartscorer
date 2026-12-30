@@ -2,6 +2,9 @@
 /* Öffentliche Statistiken: Spieldetails, Highlights (Bestleistungen) und Rangliste der Spieler. Teil von server/service.js. */
 const Darts = require('../shared/darts');
 
+// 170 ist fast immer in 18 Darts aus: solche Legs zählen nicht als Shortleg und nicht neben längeren Spielen als bestes Leg
+const isShortStart = (g) => g.start_score < 301;
+
 function createStats({
   q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound, entrantRows, fixtureRows, isThird,
 }) {
@@ -78,7 +81,7 @@ function createStats({
 
   /**
    * Bestleistungen eines Wettbewerbs:
-   *  shortgame  – gewonnene Legs mit 9–18 Darts
+   *  shortgame  – gewonnene Legs mit 9–18 Darts (nicht bei 170)
    *  highscore  – Aufnahmen 171, 174, 177, 180
    *  highfinish – Checkouts ab 100
    *  bullfinish – Checkouts mit dem letzten Dart im Bull
@@ -131,7 +134,7 @@ function createStats({
         if (!checkout) continue;
         if (v.score >= 100) out.highfinish.push({ ...entry, value: v.score });
         if (v.bull_finish) out.bullfinish.push({ ...entry, value: v.score });
-        if (legDarts <= 18) out.shortgame.push({ ...entry, player_id: side[0], name: side.map((p) => names.get(p)).join(' / '), value: legDarts });
+        if (legDarts <= 18 && !isShortStart(g)) out.shortgame.push({ ...entry, player_id: side[0], name: side.map((p) => names.get(p)).join(' / '), value: legDarts });
       }
     }
     out.highscore.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
@@ -170,6 +173,7 @@ function createStats({
       }
       return stats.get(pid);
     };
+    const onlyShort = games.every(isShortStart);
     for (const g of games) {
       const sides = [[g.a1, g.a2].filter(Boolean), [g.b1, g.b2].filter(Boolean)];
       const day = dayOf(g);
@@ -199,7 +203,7 @@ function createStats({
         if (checkout) {
           st.checkouts++;
           st.highFinish = Math.max(st.highFinish, pts);
-          for (const p of s) { const ps = get(p); if (ps.bestLeg === null || legDarts < ps.bestLeg) ps.bestLeg = legDarts; }
+          if (onlyShort || !isShortStart(g)) for (const p of s) { const ps = get(p); if (ps.bestLeg === null || legDarts < ps.bestLeg) ps.bestLeg = legDarts; }
         }
       }
     }

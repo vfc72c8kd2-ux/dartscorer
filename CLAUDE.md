@@ -88,6 +88,8 @@ wie hier gearbeitet wird.
   Freilos-Berechtigten auf Freilos-Plätze (möglichst mit gleichem Gruppenplatz) und verteilt dann je (Gruppenplatz, Freilos ja/nein)
   so um, dass Duelle derselben Gruppe möglichst spät kommen (Kosten 50^(8 − Runde), Runde = höchstes Bit von Platz-XOR).
   Der Plan beim Start (`G:g:r` nach `seedOrder`) ist schon über Kreuz; Sicherheitsnetz gegen Gruppen-Duelle in Runde 1 bleibt.
+- **Spielmodus 170** (Nutzerwunsch 30.12.2026; `startScore` in service.js: 170/301/501/701): überall wählbar, Standard bleibt 501.
+  Legs aus 170 sind kein Shortleg/Shortgame; `bestLeg` in `statsOf` nur, wenn die Auswahl ausschließlich 170er-Spiele enthält (`isShortStart`).
 - **Best of 2 Legs** (Nutzerwunsch 15.12.2026, Unentschieden möglich): nur Gruppenphase / Jeder gegen jeden mit Einzel/Doppel
   und freie Spiele; nicht K.-o., Liga, Mannschaft. In `competitions.legs_to_win` und `group_legs` steht dafür **0** (`BO2`),
   die Spiele bekommen `legs_to_win = 2` + `games.draw_ok = 1`; `computeState` beendet bei 1:1 mit `draw` (kein Sieger,

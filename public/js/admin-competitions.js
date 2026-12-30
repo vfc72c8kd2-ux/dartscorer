@@ -65,7 +65,7 @@ async function competitionDialog(c) {
     fld('game_schema', 'Spiele pro Begegnung (E = Einzel, D = Doppel, in Reihenfolge)',
       h('input', { name: 'game_schema', value: v('game_schema', 'EEEEDDEEEE'), disabled: locked, placeholder: 'z. B. EEEEDDEEEE' })),
     h('div.fields',
-      h('div.field', h('label', 'Spiel'), select('start_score', v('start_score', 501), [[301, '301'], [501, '501'], [701, '701']], locked)),
+      h('div.field', h('label', 'Spiel'), select('start_score', v('start_score', 501), [[170, '170'], [301, '301'], [501, '501'], [701, '701']], locked)),
       fld('legs_to_win', isLeague ? 'Modus' : 'Gruppenphase / Jeder gegen jeden', bestOfSelect('legs_to_win', v('legs_to_win', 2), locked, !isLeague)),
       !isLeague && fld('ko_legs_to_win', 'K.-o.-Runde', bestOfSelect('ko_legs_to_win', v('ko_legs_to_win', 3), locked)),
     ),

@@ -401,7 +401,7 @@ function friendlyForm(players, offline) {
   const form = h('form.card',
     h('div.fields',
       h('div.field', h('label', 'Art'), kind),
-      h('div.field', h('label', 'Spiel'), h('select', { name: 'start_score' }, ['301', '501', '701'].map((v) => h('option', { value: v, selected: v === '501' }, v)))),
+      h('div.field', h('label', 'Spiel'), h('select', { name: 'start_score' }, ['170', '301', '501', '701'].map((v) => h('option', { value: v, selected: v === '501' }, v)))),
       h('div.field', h('label', 'Länge'), h('select', { name: 'legs_to_win' }, [1, 0, 2, 3, 4, 5, 6, 7].map((l) => h('option', { value: l, selected: l === 3 }, l === 0 ? 'Best of 2 (Unentschieden möglich)' : `Best of ${l * 2 - 1}`)))),
       h('div.field', h('label', 'Ausbullen ab'), h('select', { name: 'bull_after' }, [['', 'nie'], ['30', '30 Darts'], ['45', '45 Darts'], ['60', '60 Darts'], ['75', '75 Darts'], ['90', '90 Darts']].map(([v, l]) => h('option', { value: v }, l)))),
       h('div.field', h('label', ' '), h('label.check', h('input', { type: 'checkbox', name: 'double_out', checked: true }), 'Double Out')),

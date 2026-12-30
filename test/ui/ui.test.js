@@ -530,3 +530,17 @@ test('Anmeldeseite: für den Scorer als App installierbar, für die Verwaltung n
   await s.page.locator('input[name=username]').waitFor();
   assert.strictEqual(await s.page.locator('link[rel=manifest]').count(), 0);
 });
+
+test('Tablet: freies Spiel mit 170 starten, Checkout 170 zeigt sich sofort', { skip }, async (t) => {
+  const e = await setup(t);
+  await e.tablet();
+  const form = e.page.locator('form.card');
+  await e.page.locator('button', { hasText: 'Freies Spiel' }).first().tap();
+  await form.locator('[name=start_score]').selectOption('170');
+  await form.locator('[name=a1]').selectOption({ label: 'Anna' });
+  await form.locator('[name=b1]').selectOption({ label: 'Ben' });
+  await form.locator('button.primary').tap();
+  await e.rests(170, 170);
+  await e.page.getByText(/T20\s*T20\s*Bull/).first().waitFor();
+  assert.deepStrictEqual(e.errors, []);
+});

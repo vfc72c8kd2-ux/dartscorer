@@ -16,7 +16,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 - **Feste Schreiber** – jedes Turnierspiel bekommt automatisch und fair verteilt einen Schreiber aus den Teilnehmern.
 - **Ausbullen ab 30/45/60/… Darts** – haben beide Spieler im Leg die Grenze erreicht, fragt das Tablet, wer den
   Bullwurf gewonnen hat; der Gewinner bekommt das Leg. Live-Ansicht zeigt „Ausbullen“ und danach „Bull“.
-- **Tablet-Scorer** (`/scorer`) – X01 (301/501/701), Double/Single Out, Best-of-Legs.
+- **Tablet-Scorer** (`/scorer`) – X01 (170/301/501/701), Double/Single Out, Best-of-Legs.
   Aufbau wie ein Anzeigetafel-Scorer (Schrift Rajdhani): oben Namen und Rest groß, Legs in der Mitte, darunter je Spieler
   Kästchen mit **100+, 140+, 180, Ø, Leg-Ø und Darts** (Averages mit Punkt, z. B. 72.0) und der Checkout-Weg; unten links
   die Schnelltasten (26, 41, 45, 60, 100, 140, 180 …), rechts die Aufnahmezeile (getippte Zahl mittig, daneben **Rest**) und das
@@ -329,6 +329,8 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
   Zwischenstand, alle Spiele mit Spielern und Legs, Spieltagskader, Highlights) und gleich den Druckdialog. Dort als Drucker
   **„Als PDF speichern“** wählen (geht unter Windows, Mac, Android und iPhone ohne Zusatzprogramm). Der Spielbericht-Dialog
   ist dafür fast bildschirmbreit.
+- **Spielmodus 170:** wählbar bei Turnieren, Ligen und freien Spielen. Legs aus 170 zählen nicht als Shortleg (sie sind fast immer in
+  18 Darts aus) und in Spieler- und Jahresstatistik nicht als bestes Leg, sobald auch längere Spiele dabei sind.
 - **Highlights im Spielbericht** (wie bei 3K): **180** und **171er** (171–177) getrennt, Highfinish (ab 100), Shortleg
   (bis 18 Darts) und Bullfinish – **je Spieler zusammengezählt** („Anna Becker 3×“, bei 171er/Highfinish/Shortleg mit den
   Werten) und mit Mannschaft (im Doppel zählt, wer geworfen hat). Sie stehen unter den Spielen und

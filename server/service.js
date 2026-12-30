@@ -21,7 +21,7 @@ function createService(db, emitter) {
   const BO2 = 0;
   const intIn = (v, min, max, def) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.min(Math.max(n, min), max) : def; };
   const bool = (v) => !(v === false || v === 0 || v === '0' || v === 'false' || v == null || v === '');
-  const startScore = (v) => ([301, 501, 701].includes(Number(v)) ? Number(v) : 501);
+  const startScore = (v) => ([170, 301, 501, 701].includes(Number(v)) ? Number(v) : 501);
 
   // =====================================================================
   // Spieler

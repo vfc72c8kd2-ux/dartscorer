@@ -1710,3 +1710,29 @@ test('Jahresstatistik: Spiele nach Jahr des Abends, Abende je Spieler, ohne frei
   assert.deepStrictEqual(row(2027), [1, 1, 1]);
   assert.deepStrictEqual(svc.yearStats(2025), []);
 });
+
+test('Spielmodus 170: wählbar, aber kein Shortleg und kein bestes Leg neben längeren Spielen', () => {
+  const { svc, player } = setup();
+  const [a, b] = ['A', 'B'].map(player);
+  const free = svc.createFriendly({ a: [a], b: [b], start_score: 170, legs_to_win: 1 });
+  assert.strictEqual(svc.getGame(free.id).state.players[0].remaining, 170);
+  assert.strictEqual(svc.createFriendly({ a: [a], b: [b], start_score: 171, legs_to_win: 1 }).start_score, 501, 'andere Werte: 501');
+  const comp = (start, scores) => {
+    const c = svc.saveCompetition({ name: `T${start}`, format: 'roundrobin', start_score: start, legs_to_win: 1 });
+    svc.setEntrants(c.id, [a, b].map((id) => ({ player1_id: id })));
+    svc.startCompetition(c.id, {});
+    const g = svc.getCompetition(c.id).fixtures[0].games[0];
+    for (const v of scores) svc.addVisit(g.id, v);
+    return c.id;
+  };
+  const kurz = comp(170, [{ score: 170, darts: 3 }]);
+  const r = svc.records(kurz);
+  assert.strictEqual(r.shortgame.length, 0);
+  assert.strictEqual(r.highfinish[0].value, 170);
+  assert.strictEqual(svc.playerStats(kurz).find((s) => s.highFinish).bestLeg, 3, 'im reinen 170er-Turnier sichtbar');
+  const lang = comp(301, [{ score: 180 }, { score: 0 }, { score: 121, darts: 3 }]);
+  assert.strictEqual(svc.records(lang).shortgame.length, 1);
+  const jahr = svc.yearStats(svc.publicYears()[0]);
+  assert.deepStrictEqual(jahr.map((s) => s.bestLeg).filter((x) => x != null).includes(3), false);
+  assert.strictEqual(Math.min(...jahr.map((s) => s.bestLeg || 99)), 6);
+});
