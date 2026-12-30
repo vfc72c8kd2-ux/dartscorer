@@ -5,6 +5,10 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
 ## Funktionen
 
 - **Spielerverwaltung** – Spieler anlegen, bearbeiten, löschen; Statistiken (Spiele, Siege, 3-Dart-Average).
+  **Löschen** geht auch, wenn jemand schon gespielt hat: Spieler verschwinden aus allen Listen, Statistiken und Highlights;
+  in alten Tabellen und Spielen steht „Gelöschter Spieler“, damit die Ergebnisse der Gegner stimmen. Gelöschte Mannschaften stehen nur noch in alten Ergebnissen. Nur wer in einem laufenden Wettbewerb steckt, muss dort
+  erst fertig sein oder zurückgezogen werden. Aus noch nicht gestarteten Wettbewerben wird er ausgetragen. Versehentlich gelöscht?
+  Unter demselben Namen neu anlegen, dann sind die alten Ergebnisse wieder dabei.
 - **Einzel, Doppel und Mannschaft** – Teilnehmer sind Spieler, Doppelpaare oder Mannschaften (mit Kader).
 - **Turniere** – K.-o.-System, Jeder gegen jeden oder **Gruppenphase + K.-o.**, jeweils optional mit **Trostrunde** und **Spiel um Platz 3**.
   Gruppen und Paarungen werden beim Start ausgelost, Freilose automatisch.

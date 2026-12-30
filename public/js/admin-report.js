@@ -53,7 +53,7 @@ async function fixtureDialog(fxId, compId) {
     h('p', h('strong', { style: 'font-size:1.4rem' }, `${f.score1} : ${f.score2}`), h('span.muted', `  Legs ${f.legs1}:${f.legs2}`)),
     c.half_plan && f.games.length ? halfLineups(c, f, teams, () => fixtureDialog(fxId, compId)) : '',
     h('div.row.spread', { style: 'margin-top:1rem' }, h('h3', { style: 'margin:0' }, 'Spiele'),
-      h('button.small', { type: 'button', onclick: () => reportPdf(c, f, teams, hl) }, 'Als PDF speichern')),
+      h('button.small', { type: 'button', onclick: () => reportPdf(c, f, hl) }, 'Als PDF speichern')),
     h('div.table-wrap', h('table.report.games-table',
       h('thead', h('tr', h('th', '#'), h('th', 'Art'), h('th', f.name1), h('th', { style: 'text-align:center' }, 'Legs'), h('th', f.name2), h('th', 'Status'), h('th', 'Schreiber'), h('th', 'Board'), h('th'))),
       h('tbody', rows))),
@@ -115,7 +115,12 @@ function halfLineups(c, f, teams, reload) {
   const g0 = f.games[0];
   const teamIds = [g0.team1_id, g0.team2_id];
   const names = [f.name1, f.name2];
-  const fullRoster = (tid) => [...(teams.find((t) => t.id === tid) || { players: [] }).players].sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  // Gemeldete, die nicht mehr zur Mannschaft gehören (z. B. gelöscht), bleiben im alten Spielbericht sichtbar
+  const fullRoster = (tid) => {
+    const list = [...(teams.find((t) => t.id === tid) || { players: [] }).players];
+    for (const id of f.squads?.[teamIds.indexOf(tid)] || []) if (!list.some((p) => p.id === id)) list.push({ id, name: c.squad_names?.[id] || '' });
+    return list.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  };
   // Mit Spieltagskader nur dessen Spieler, sonst der ganze Kader der Mannschaft
   const roster = (tid) => { const side = teamIds.indexOf(tid); const sq = f.squads?.[side]; return sq ? fullRoster(tid).filter((p) => sq.includes(p.id)) : fullRoster(tid); };
   const select = (tid, cur, label) => h('select', { 'aria-label': label },
@@ -191,11 +196,10 @@ function halfLineups(c, f, teams, reload) {
  * Spielbericht als PDF: eigene Druckansicht in einem neuen Fenster, danach öffnet sich der Druckdialog.
  * Dort „Als PDF speichern“ wählen (Windows, Mac, Android, iPhone können das ohne Zusatzprogramm).
  */
-function reportPdf(c, f, teams, hl) {
+function reportPdf(c, f, hl) {
   const w = window.open('', '_blank');
   if (!w) { toast('Das neue Fenster wurde blockiert. Bitte Pop-ups für diese Seite erlauben.'); return; }
   const esc = (v) => String(v ?? '').replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
-  const roster = new Map(teams.flatMap((t) => t.players.map((p) => [p.id, p.name])));
   const date = new Date().toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
   const round = c.kind === 'league' ? `Spieltag ${f.round}` : `Runde ${f.round}`;
   const games = f.games.map((g) => {
@@ -205,7 +209,7 @@ function reportPdf(c, f, teams, hl) {
     return `<tr><td class="num">${g.game_no}</td><td>${g.kind === 'double' ? 'Doppel' : 'Einzel'}</td><td${win(0)}>${n(0)}</td>`
       + `<td class="legs">${played ? `${g.legs1}:${g.legs2}` : '–'}</td><td${win(1)}>${n(1)}</td></tr>`;
   }).join('');
-  const squad = (i) => (f.squads?.[i] || []).map((id, k) => `${k + 1}. ${esc(roster.get(id) || '')}`).join('<br>') || '<span class="muted">nicht gemeldet</span>';
+  const squad = (i) => (f.squads?.[i] || []).map((id, k) => `${k + 1}. ${esc(c.squad_names?.[id] || '')}`).join('<br>') || '<span class="muted">nicht gemeldet</span>';
   const groups = hl ? highlightLines(f, hl).filter(([, rows]) => rows.length) : [];
   const hlRows = groups.flatMap(([label, rows]) => rows.map((r) => `<tr><td>${esc(label)}</td><td>${esc(r.name)}</td><td>${esc(r.team)}</td>`
     + `<td class="num">${r.count}×</td><td>${esc(r.detail)}</td></tr>`)).join('');

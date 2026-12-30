@@ -716,3 +716,38 @@ test('Tablet: freies Spiel mit 170 starten, Checkout 170 zeigt sich sofort', { s
   await e.page.getByText(/T20\s*T20\s*Bull/).first().waitFor();
   assert.deepStrictEqual(e.errors, []);
 });
+
+test('Verwaltung: Spieler nach gespieltem Turnier löschen und wieder anlegen, Statistik ohne ihn', { skip }, async (t) => {
+  const e = await setup(t);
+  const { page } = e;
+  const id = e.tournament();
+  const games = () => e.svc.getCompetition(id).fixtures.flatMap((f) => f.games);
+  await page.goto(`${e.base}/#/players`);
+  const row = page.locator('tr', { hasText: 'Anna' });
+  const remove = async () => {
+    const asked = new Promise((resolve) => { page.once('dialog', (d) => { resolve(d.message()); d.accept(); }); });
+    await row.locator('button', { hasText: 'Löschen' }).click();
+    return asked;
+  };
+  assert.match(await remove(), /verschwindet überall, auch aus Statistiken/);
+  await page.getByText('Anna ist noch in „Turnier“ dabei').waitFor();
+  for (const g of games()) e.svc.setResult(g.id, { legs1: 1, legs2: 0 });
+  await remove();
+  await row.waitFor({ state: 'detached' });
+  await page.goto(`${e.base}/#/competitions/${id}`);
+  await page.locator('.toast').first().waitFor({ state: 'detached' });
+  await page.locator('td', { hasText: 'Gelöschter Spieler' }).first().waitFor();
+  assert.ok(!(await page.locator('body').innerText()).includes('Anna'));
+  for (const hash of ['spieler', 'jahr']) {
+    await page.goto(`${e.base}/turnier#/${hash}`);
+    await page.getByText('Ben').first().waitFor();
+    assert.doesNotMatch(await page.locator('body').innerText(), /Anna|Gelöscht/);
+  }
+  await page.goto(`${e.base}/#/players`);
+  await page.locator('button', { hasText: 'Spieler anlegen' }).click();
+  await page.locator('dialog[open] input[name=name]').fill('Anna');
+  await page.locator('dialog[open] button', { hasText: 'Speichern' }).click();
+  await page.getByText('Anna war gelöscht und ist wieder da').waitFor();
+  await row.waitFor();
+  assert.deepStrictEqual(e.errors, []);
+});

@@ -36,12 +36,12 @@ function createService(db, emitter) {
         (SELECT COALESCE(SUM(CASE WHEN g.a1=p.id THEN g.darts1 ELSE g.darts2 END),0) FROM games g
            WHERE g.kind='single' AND g.status IN ('live','finished') AND p.id IN (g.a1,g.b1)) AS darts,
         (SELECT GROUP_CONCAT(t.name, ', ') FROM team_players tp JOIN teams t ON t.id=tp.team_id WHERE tp.player_id=p.id) AS teams
-      FROM players p ORDER BY p.name COLLATE NOCASE`).all()
-      .map(({ pts, darts, ...p }) => ({ ...p, average: darts ? Math.round((pts / darts) * 300) / 100 : 0 }));
+      FROM players p WHERE p.deleted=0 ORDER BY p.name COLLATE NOCASE`).all()
+      .map(({ pts, darts, deleted, deleted_name, ...p }) => ({ ...p, average: darts ? Math.round((pts / darts) * 300) / 100 : 0 }));
   }
 
   function getPlayer(id) {
-    const p = q('SELECT * FROM players WHERE id=?').get(id);
+    const p = q('SELECT * FROM players WHERE id=? AND deleted=0').get(id);
     if (!p) throw notFound('Spieler');
     return p;
   }
@@ -51,21 +51,78 @@ function createService(db, emitter) {
     if (!name) throw userError('Name ist erforderlich.');
     const nickname = String(data.nickname || '').trim() || null;
     const club = String(data.club || '').trim() || null;
+    let restored = null;
     if (id) {
       getPlayer(id);
       q('UPDATE players SET name=?, nickname=?, club=? WHERE id=?').run(name, nickname, club, id);
+    } else if ((restored = deletedByName('players', name))) {
+      id = restored;
+      q('UPDATE players SET deleted=0, deleted_name=NULL, name=?, nickname=COALESCE(?, nickname), club=COALESCE(?, club) WHERE id=?').run(name, nickname, club, id);
     } else {
       id = Number(q('INSERT INTO players (name, nickname, club) VALUES (?,?,?)').run(name, nickname, club).lastInsertRowid);
     }
     events.emit('players');
-    return getPlayer(id);
+    return { ...getPlayer(id), restored: !!restored };
   }
 
+  /** Früher gelöschter Spieler bzw. gelöschte Mannschaft gleichen Namens: Neu anlegen holt sie samt alten Ergebnissen zurück. */
+  const DELETED_PLAYER = 'Gelöschter Spieler';
+  function deletedByName(table, name) {
+    const key = (n) => n.trim().toLowerCase();
+    const rows = q(`SELECT id, ${table === 'players' ? 'COALESCE(deleted_name, name) AS name' : 'name'}, deleted FROM ${table} ORDER BY id DESC`).all().filter((r) => key(r.name) === key(name));
+    return rows.length && rows.every((r) => r.deleted) ? rows[0].id : null;
+  }
+
+  /** Laufender Wettbewerb, in dem jemand noch mitspielt (wer zurückgezogen hat, zählt nicht mehr). */
+  function checkNotRunning(where, id, name) {
+    const c = q(`SELECT c.name FROM entrants e JOIN competitions c ON c.id=e.competition_id
+      WHERE c.status='running' AND e.withdrawn=0 AND ${where}`).get(id);
+    if (c) throw userError(`${name} ist noch in „${c.name}“ dabei. Löschen geht, wenn der Wettbewerb beendet ist oder nach einem „Rückzug“ dort.`);
+  }
+
+  /** Aus Wettbewerben austragen, die noch nicht gestartet sind; liefert deren IDs. */
+  function leaveDrafts(where, id) {
+    const rows = q(`SELECT e.id, e.competition_id FROM entrants e JOIN competitions c ON c.id=e.competition_id WHERE c.status='draft' AND ${where}`).all(id);
+    for (const r of rows) q('DELETE FROM entrants WHERE id=?').run(r.id);
+    return [...new Set(rows.map((r) => r.competition_id))];
+  }
+
+  /**
+   * Spieler löschen: Er verschwindet aus Listen, Auswahl, Mannschaften, Statistiken und Highlights. In alten Spielen und
+   * Tabellen steht „Gelöschter Spieler“ (deleted=1), damit die Ergebnisse der Gegner stimmen; ohne alte Spiele wird er ganz entfernt.
+   */
   function deletePlayer(id) {
-    const inGames = q('SELECT COUNT(*) AS n FROM games WHERE ? IN (a1,a2,b1,b2)').get(id).n;
-    const inComps = q('SELECT COUNT(*) AS n FROM entrants WHERE ? IN (player1_id, player2_id)').get(id).n;
-    if (inGames || inComps) throw userError('Spieler ist in Spielen oder Wettbewerben eingetragen und kann nicht gelöscht werden.');
-    q('DELETE FROM players WHERE id=?').run(id);
+    const p = getPlayer(id);
+    checkNotRunning('? IN (e.player1_id, e.player2_id)', id, p.name);
+    const inLineup = (l) => [...(l.players || []), ...(l.singles || []), ...(l.doubles || []).flat()].includes(id);
+    const open = q(`SELECT f.id, c.name AS comp, t1.name AS t1, t2.name AS t2 FROM fixtures f JOIN competitions c ON c.id=f.competition_id
+        JOIN entrants e1 ON e1.id=f.entrant1_id JOIN teams t1 ON t1.id=e1.team_id
+        JOIN entrants e2 ON e2.id=f.entrant2_id JOIN teams t2 ON t2.id=e2.team_id WHERE f.status<>'finished'`).all()
+      .find((f) => q('SELECT 1 FROM games WHERE fixture_id=? AND ? IN (a1,a2,b1,b2)').get(f.id, id)
+        || q('SELECT data FROM fixture_lineups WHERE fixture_id=?').all(f.id).some((r) => inLineup(JSON.parse(r.data))));
+    if (open) throw userError(`${p.name} ist für ${open.t1} gegen ${open.t2} (${open.comp}) noch aufgestellt. Bitte dort zuerst herausnehmen oder die Begegnung zu Ende spielen.`);
+    // Freie Spiele: laufende erst beenden, offene ohne Wurf haben ohne den Spieler keinen Sinn mehr
+    if (q(`SELECT 1 FROM games WHERE fixture_id IS NULL AND status='live' AND ? IN (a1,a2,b1,b2)`).get(id)) {
+      throw userError(`${p.name} spielt gerade ein freies Spiel. Bitte zuerst beenden oder am Tablet abbrechen.`);
+    }
+    const { drafts, idle } = tx(db, () => {
+      const left = leaveDrafts('? IN (e.player1_id, e.player2_id)', id);
+      const gone = q(`SELECT id FROM games WHERE fixture_id IS NULL AND status<>'finished' AND ? IN (a1,a2,b1,b2)`).all(id).map((r) => r.id);
+      for (const g of gone) q('DELETE FROM games WHERE id=?').run(g);
+      q('DELETE FROM team_players WHERE player_id=?').run(id);
+      q(`UPDATE games SET marker_id=NULL, marker_locked=0 WHERE marker_id=? AND status<>'finished'`).run(id);
+      const used = q('SELECT 1 FROM games WHERE ? IN (a1,a2,b1,b2,marker_id)').get(id)
+        || q('SELECT 1 FROM entrants WHERE ? IN (player1_id, player2_id)').get(id)
+        || q('SELECT 1 FROM visits WHERE thrower=?').get(id)
+        || q('SELECT data FROM fixture_lineups').all().some((r) => inLineup(JSON.parse(r.data)));
+      if (used) q('UPDATE players SET deleted=1, deleted_name=name, name=? WHERE id=?').run(DELETED_PLAYER, id);
+      else q('DELETE FROM players WHERE id=?').run(id);
+      replanBusyMarkers(0);
+      return { drafts: left, idle: gone };
+    });
+    for (const g of idle) events.emit('game', g);
+    for (const c of drafts) events.emit('competition', c);
+    if (idle.length) events.emit('boards');
     events.emit('players');
   }
 
@@ -73,9 +130,9 @@ function createService(db, emitter) {
   // Mannschaften
   // =====================================================================
   function listTeams() {
-    const teams = q('SELECT * FROM teams ORDER BY name COLLATE NOCASE').all();
+    const teams = q('SELECT * FROM teams WHERE deleted=0 ORDER BY name COLLATE NOCASE').all();
     const members = q(`SELECT tp.team_id, p.id, p.name FROM team_players tp JOIN players p ON p.id=tp.player_id ORDER BY p.name COLLATE NOCASE`).all();
-    return teams.map((t) => ({ ...t, players: members.filter((m) => m.team_id === t.id).map(({ id, name }) => ({ id, name })) }));
+    return teams.map(({ deleted, ...t }) => ({ ...t, players: members.filter((m) => m.team_id === t.id).map(({ id, name }) => ({ id, name })) }));
   }
 
   function getTeam(id) {
@@ -88,10 +145,14 @@ function createService(db, emitter) {
     const name = String(data.name || '').trim();
     if (!name) throw userError('Name ist erforderlich.');
     const short = String(data.short_name || '').trim() || null;
+    let restored = null;
     tx(db, () => {
       if (id) {
         getTeam(id);
         q('UPDATE teams SET name=?, short_name=? WHERE id=?').run(name, short, id);
+      } else if ((restored = deletedByName('teams', name))) {
+        id = restored;
+        q('UPDATE teams SET deleted=0, name=?, short_name=COALESCE(?, short_name) WHERE id=?').run(name, short, id);
       } else {
         id = Number(q('INSERT INTO teams (name, short_name) VALUES (?,?)').run(name, short).lastInsertRowid);
       }
@@ -102,12 +163,21 @@ function createService(db, emitter) {
       }
     });
     events.emit('teams');
-    return getTeam(id);
+    return { ...getTeam(id), restored: !!restored };
   }
 
+  /** Mannschaft löschen (wie deletePlayer); ihre Spieler bleiben angelegt. */
   function deleteTeam(id) {
-    if (q('SELECT COUNT(*) AS n FROM entrants WHERE team_id=?').get(id).n) throw userError('Mannschaft ist in einem Wettbewerb eingetragen.');
-    q('DELETE FROM teams WHERE id=?').run(id);
+    const t = getTeam(id);
+    checkNotRunning('e.team_id=?', id, t.name);
+    const drafts = tx(db, () => {
+      const left = leaveDrafts('e.team_id=?', id);
+      q('DELETE FROM team_players WHERE team_id=?').run(id);
+      if (q('SELECT 1 FROM entrants WHERE team_id=?').get(id)) q('UPDATE teams SET deleted=1 WHERE id=?').run(id);
+      else q('DELETE FROM teams WHERE id=?').run(id);
+      return left;
+    });
+    for (const c of drafts) events.emit('competition', c);
     events.emit('teams');
   }
 
@@ -359,10 +429,16 @@ function createService(db, emitter) {
   }
 
   function entrantRows(compId) {
-    return q(`SELECT e.*, p1.name AS p1_name, p2.name AS p2_name, t.name AS team_name
+    return q(`SELECT e.*, p1.name AS p1_name, p2.name AS p2_name, t.name AS team_name,
+              COALESCE(p1.deleted_name, p1.name) AS s1, COALESCE(p2.deleted_name, p2.name) AS s2
               FROM entrants e LEFT JOIN players p1 ON p1.id=e.player1_id LEFT JOIN players p2 ON p2.id=e.player2_id
               LEFT JOIN teams t ON t.id=e.team_id WHERE e.competition_id=? ORDER BY e.seed, e.id`).all(compId)
-      .map((e) => ({ ...e, name: e.team_name || (e.p2_name ? `${e.p1_name} / ${e.p2_name}` : e.p1_name) }));
+      .map(({ s1, s2, ...e }) => {
+        const pair = (a, b) => e.team_name || (b ? `${a} / ${b}` : a);
+        // Bei völligem Gleichstand entscheidet der Name: Löschen darf alte Tabellen nicht umsortieren. Nicht aufzählbar,
+        // damit der echte Name eines Gelöschten nie in einer Antwort landet.
+        return Object.defineProperty({ ...e, name: pair(e.p1_name, e.p2_name) }, 'sortName', { value: pair(s1, s2) });
+      });
   }
 
   function fixtureRows(where, ...params) {
@@ -398,6 +474,11 @@ function createService(db, emitter) {
       squads: c.mode === 'team' ? [squadOf(f.id, 0), squadOf(f.id, 1)] : undefined,
     }));
     const result = { ...c, group_legs: parseGroupLegs(c.group_legs), boards: parseBoards(c.boards), entrants, fixtures, rounds: roundsByStage(id), half_plan: c.mode === 'team' ? halfPlan(c.game_schema) : null };
+    // Namen der Gemeldeten für alte Spielberichte: auch wer nicht mehr in der Mannschaft oder gelöscht ist
+    if (c.mode === 'team') {
+      result.squad_names = Object.fromEntries([...new Set(fixtures.flatMap((f) => f.squads.flat()).filter(Boolean))]
+        .map((pid) => [pid, q('SELECT name FROM players WHERE id=?').get(pid)?.name]));
+    }
     if (c.format === 'roundrobin') result.standings = S.standings(entrants, fixtures.filter((f) => f.stage === 'league'));
     if (c.format === 'groups_ko') result.groups = groupTables(c, entrants, fixtures);
     return result;
@@ -1297,6 +1378,9 @@ function createService(db, emitter) {
     const e = q('SELECT * FROM entrants WHERE id=? AND competition_id=?').get(entrantId, compId);
     if (!e) throw notFound('Teilnehmer');
     if (!e.withdrawn) throw userError('Hat nicht zurückgezogen.');
+    if (q('SELECT 1 FROM players WHERE deleted=1 AND id IN (?,?)').get(e.player1_id, e.player2_id) || q('SELECT 1 FROM teams WHERE deleted=1 AND id=?').get(e.team_id)) {
+      throw userError('Wurde inzwischen gelöscht. Unter demselben Namen neu anlegen, dann lässt sich der Rückzug aufheben.');
+    }
     tx(db, () => {
       q('UPDATE entrants SET withdrawn=0 WHERE id=?').run(entrantId);
       const games = q(`SELECT g.id, g.fixture_id FROM games g JOIN fixtures f ON f.id=g.fixture_id

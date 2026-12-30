@@ -401,6 +401,13 @@ Erklärungen darin unter „Erklärung“ (`info`); „Boards“ zeigt nur noch 
 statt Knöpfen „Schließen“/„Zurück“; Verwaltung bekommt es in `openDialog` automatisch. „Abbrechen“ neben „Speichern“ bleibt. Fragen, die eine
 Antwort brauchen (Bullfinish?, Wer hat geworfen?), haben kein Kreuz.
 
+**Spieler und Mannschaften löschen** (Nutzerwunsch 31.12.2026: auch nach gespielten Wettbewerben; `deletePlayer`/`deleteTeam`): Spieler sollen **überall** weg
+(fremde Spieler störten in den Statistiken; „Name bleibt in alten Ergebnissen“ verworfen): `players.deleted=1`, `name` = „Gelöschter Spieler“, echter Name nur in
+`deleted_name`; `statsOf`/`recordsOf`/Spielerseite/Bilanz lassen sie weg. Die Spiele selbst bleiben, damit Siege, Tabellen und Averages der Gegner stimmen. Ohne alte Spiele echtes
+Löschen. Mannschaften (`teams.deleted`) behalten in alten Ergebnissen ihren Namen. `listPlayers`/`getPlayer`/`listTeams`/`getTeam` kennen Gelöschte nicht (alte Spielberichte: `squad_names`).
+Gesperrt nur bei laufendem Wettbewerb ohne Rückzug, offener Mannschaftsbegegnung mit Aufstellung und laufendem freien Spiel; Entwürfe und offene freie Spiele
+werden bereinigt. Neu anlegen mit gleichem Namen (auch über die Online-Anmeldung) holt Gelöschte samt Statistik zurück (`deletedByName`, `restored`).
+
 **Rollen:** Admin (alles), Schreiber (nur Scorer, Aufstellung, Spiel aufs eigene Board holen), ohne Login nur `/live`.
 
 ## Offene Punkte / Ideen

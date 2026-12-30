@@ -218,6 +218,12 @@ function openDb(file) {
   if (!compCols.includes('boards')) db.exec('ALTER TABLE competitions ADD COLUMN boards TEXT');
   // Spiel um Platz 3 (Verlierer der Halbfinals) im K.-o.
   if (!compCols.includes('third_place')) db.exec('ALTER TABLE competitions ADD COLUMN third_place INTEGER NOT NULL DEFAULT 0');
+  // Gelöscht, aber noch in alten Spielen: aus Listen und Auswahl verschwunden. Spieler heißen dort dann „Gelöschter Spieler“,
+  // der echte Name steht nur noch in deleted_name (zum Zurückholen); Mannschaften behalten ihren Namen.
+  for (const t of ['players', 'teams']) {
+    if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'deleted')) db.exec(`ALTER TABLE ${t} ADD COLUMN deleted INTEGER NOT NULL DEFAULT 0`);
+  }
+  if (!db.prepare('PRAGMA table_info(players)').all().some((c) => c.name === 'deleted_name')) db.exec('ALTER TABLE players ADD COLUMN deleted_name TEXT');
   db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   return db;
 }
