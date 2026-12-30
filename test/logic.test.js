@@ -517,10 +517,10 @@ test('Freies Spiel mit Anwurf für Seite 2 anlegen (Revanche)', () => {
 
 test('An einem Board läuft immer nur ein Spiel', () => {
   const { svc, player } = setup();
-  const [a, b, c] = ['A', 'B', 'C'].map(player);
+  const [a, b, c, d] = ['A', 'B', 'C', 'D'].map(player);
   const [b1, b2] = ['Board 1', 'Board 2'].map((name) => svc.saveBoard({ name }).id);
   const g1 = svc.createFriendly({ a: [a], b: [b], board_id: b1 });
-  const g2 = svc.createFriendly({ a: [a], b: [c], board_id: b1 });
+  const g2 = svc.createFriendly({ a: [d], b: [c], board_id: b1 });
   svc.openGame(g1.id);
   assert.throws(() => svc.openGame(g2.id), (e) => e.status === 409 && /Auf Board 1 läuft noch A gegen B/.test(e.message));
   svc.openGame(g1.id); // dasselbe Spiel noch einmal öffnen geht
@@ -727,9 +727,9 @@ test('Schreiber: spätere Gruppenspiele behalten einen Schreiber der eigenen Gru
   // Spätere Spiele der Gruppe A: geplanter Schreiber bleibt aus Gruppe A
   const later = a.filter((f) => f.round > 1).map((f) => svc.getGame(f.games[0].id));
   for (const g of later) assert.strictEqual(groupOf.get(g.marker_id), 1, `${g.label}: ${g.marker_name}`);
-  // Wird ein solches Spiel geholt, während alle aus Gruppe A beschäftigt sind, schreibt ausnahmsweise jemand anders
+  // Wird ein solches Spiel aufs Board gelegt, während alle aus Gruppe A spielen, schreibt niemand aus der Gruppe (das Spiel wartet)
   const g = svc.setBoard(later[0].id, board);
-  assert.strictEqual(groupOf.get(g.marker_id), 2, 'nur wenn niemand aus der eigenen Gruppe frei ist');
+  assert.notStrictEqual(groupOf.get(g.marker_id), 1, 'aus der eigenen Gruppe ist niemand frei');
   // Erstes Spiel ist fertig → Spieler der Gruppe A sind frei und übernehmen
   win(svc, r1[0].id, 0);
   const after = svc.getGame(later[0].id);
@@ -1059,6 +1059,99 @@ test('Jeder gegen jeden, 6 Spieler auf 3 Boards: alle spielen gleichzeitig, Spie
   }
   assert.strictEqual(played, 15);
   assert.strictEqual(svc.getCompetition(c.id).status, 'finished');
+});
+
+test('Niemand an zwei Boards: Start abgelehnt, zugewiesenes Spiel wartet und das Board bekommt ein anderes', () => {
+  const { svc, player } = setup();
+  const [b1, b2, b3] = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }));
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'JgJ', format: 'roundrobin', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const pl = (g) => [g.a1, g.b1];
+  const open = () => svc.listGames({ status: 'pending' });
+  const next = (b) => svc.listBoards().find((x) => x.id === b.id).next_game_id;
+  const first = open()[0];
+  svc.setBoard(first.id, b1.id); svc.openGame(first.id);
+  // Turnierleitung weist Board 2 ein Spiel mit einem Spieler von Board 1 zu
+  const clash = open().find((g) => pl(g).some((p) => pl(first).includes(p)));
+  svc.setBoard(clash.id, b2.id);
+  assert.throws(() => svc.openGame(clash.id), (e) => e.status === 409 && /spielt noch auf Board 1/.test(e.message));
+  assert.strictEqual(svc.getGame(clash.id).status, 'pending');
+  const other = svc.getGame(next(b2));
+  assert.ok(!pl(other).some((p) => pl(first).includes(p)), 'Board 2 bekommt eine andere Begegnung');
+  // Zwei zugewiesene Spiele mit demselben Spieler an zwei freien Boards: nur eines wird gezeigt
+  const rest = open().filter((g) => !g.board_id && !pl(g).some((p) => pl(first).includes(p)));
+  const x = rest[0];
+  const y = rest.find((g) => g.id !== x.id && pl(g).some((p) => pl(x).includes(p)));
+  svc.setBoard(clash.id, null, { force: true }); svc.setBoard(x.id, b2.id); svc.setBoard(y.id, b3.id);
+  assert.strictEqual(next(b2), x.id);
+  assert.notStrictEqual(next(b3), y.id);
+  // Sobald die Spieler frei sind, ist das zugewiesene Spiel wieder dran
+  svc.openGame(x.id); win(svc, x.id, 0);
+  assert.strictEqual(next(b3), y.id);
+  svc.openGame(y.id);
+  assert.strictEqual(svc.getGame(y.id).status, 'live');
+});
+
+test('Wer zuerst angezeigt wird, behält sein Spiel – das andere Board sucht sich ein neues', () => {
+  // Jedes Board einmal als das, das stehen bleiben muss (auch gegen die Board-Reihenfolge)
+  for (const keep of [0, 1, 2]) {
+    const { svc, player } = setup();
+    const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }));
+    const ids = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'].map(player);
+    const c = svc.saveCompetition({ name: 'JgJ', format: 'roundrobin', ...S301 });
+    svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+    svc.startCompetition(c.id);
+    const next = (b) => svc.listBoards().find((x) => x.id === b.id).next_game_id;
+    const shown = svc.getGame(next(boards[keep]));
+    const pl = (g) => [g.a1, g.b1];
+    // Einem anderen Board wird ein Spiel mit einem der angezeigten Spieler zugewiesen
+    const other = boards[(keep + 1) % 3];
+    const clash = svc.listGames({ status: 'pending' }).find((g) => g.id !== shown.id && pl(g).some((p) => pl(shown).includes(p)));
+    svc.setBoard(clash.id, other.id);
+    assert.strictEqual(next(boards[keep]), shown.id, `Board ${keep + 1} behält sein Spiel`);
+    const repl = svc.getGame(next(other));
+    assert.ok(!pl(repl).some((p) => pl(shown).includes(p)), 'das andere Board zeigt ein Spiel mit freien Spielern');
+    // Ein Tablet will das angezeigte Spiel bzw. einen der Spieler holen: Hinweis; am eigenen Board nicht
+    assert.match(svc.announcedElsewhere(shown.id, other.id), new RegExp(`steht schon an Board ${keep + 1}`));
+    assert.match(svc.announcedElsewhere(clash.id, other.id), /steht schon an Board/);
+    assert.strictEqual(svc.announcedElsewhere(shown.id, boards[keep].id), null);
+    // Gestartet: läuft weiter, egal was danach zugewiesen wird
+    svc.setBoard(shown.id, boards[keep].id); svc.openGame(shown.id);
+    assert.strictEqual(svc.getGame(shown.id).status, 'live');
+    assert.notStrictEqual(next(other), clash.id);
+  }
+});
+
+test('Kein Leerlauf: andere offene Spiele werden vorgezogen, solange die angezeigten nicht gestartet sind', () => {
+  const { svc, player } = setup();
+  const boards = [1, 2, 3].map((i) => svc.saveBoard({ name: 'Board ' + i }));
+  const ids = ['A', 'B', 'C', 'D', 'E', 'F'].map(player);
+  const c = svc.saveCompetition({ name: 'JgJ', format: 'roundrobin', ...S301 });
+  svc.setEntrants(c.id, ids.map((p) => ({ player1_id: p })));
+  svc.startCompetition(c.id);
+  const start = (n) => { svc.setBoard(n.game_id, n.board_id); svc.openGame(n.game_id); };
+  const finish = (b) => svc.setResult(svc.listGames({ status: 'live' }).find((g) => g.board_id === b.id).id, { legs1: S301.legs_to_win, legs2: 0 });
+  svc.liveNext().forEach(start);
+  finish(boards[0]); finish(boards[2]);
+  assert.deepStrictEqual(svc.liveNext().map((n) => n.board_id), [boards[0].id, boards[2].id]);
+  finish(boards[1]);
+  const next = svc.liveNext();
+  assert.strictEqual(next.length, 3, 'alle drei Boards');
+  assert.strictEqual(new Set(next.flatMap((n) => n.names)).size, 6);
+  assert.deepStrictEqual(svc.liveNext(), next, 'bleibt danach stehen');
+  // Eines gestartet: Das bleibt, auch die anderen beiden springen nicht mehr
+  start(next[0]);
+  assert.deepStrictEqual(svc.liveNext().map((n) => n.game_id), next.slice(1).map((n) => n.game_id));
+  // Beide neuen Spiele laufen schon, wenn das dritte endet: laufende bleiben, das Board wartet
+  next.slice(1).forEach(start);
+  finish(boards[0]); finish(boards[2]);
+  svc.liveNext().forEach(start);
+  const running = svc.listGames({ status: 'live' }).map((g) => g.id).sort();
+  finish(boards[1]);
+  assert.deepStrictEqual(svc.liveNext(), []);
+  assert.strictEqual(svc.listGames({ status: 'live' }).filter((g) => running.includes(g.id)).length, 2);
 });
 
 test('Mannschaft: Aufstellung je Halbzeit, 2. Halbzeit rückt der Gast eine Position weiter', () => {

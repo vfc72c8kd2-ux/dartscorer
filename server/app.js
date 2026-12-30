@@ -128,6 +128,8 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   app.delete('/api/games/:id', admin, wrap((req) => { svc.deleteGame(id(req)); }));
   // Schreiber dürfen ein Spiel auf ihr Board holen; laufende Spiele nur Admins umhängen (force)
   app.put('/api/games/:id/board', anyUser, wrap((req) => svc.setBoard(id(req), req.body.board_id, { force: req.user.role === 'admin' && !!req.body.force, takeOver: !!req.body.take_over })));
+  // Vor dem Start: Steht das Spiel oder ein Spieler schon an einem anderen Board als nächstes?
+  app.get('/api/games/:id/announced', anyUser, wrap((req) => ({ message: svc.announcedElsewhere(id(req), req.query.board) })));
   app.put('/api/games/:id/starter', anyUser, wrap((req) => svc.setStarter(id(req), req.body.starter)));
   // „Spiel starten“ am Tablet (läuft sofort live) bzw. ohne Wurf wieder verlassen
   app.post('/api/games/:id/open', anyUser, wrap((req) => svc.openGame(id(req))));

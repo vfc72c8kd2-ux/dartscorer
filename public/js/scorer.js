@@ -93,7 +93,7 @@ function route() {
 
 /**
  * Spiel am Tablet gestartet: gilt sofort als laufend (Live/Fernseher), nicht erst ab dem ersten Wurf.
- * false = Server lehnt ab, weil an diesem Board noch ein anderes Spiel läuft.
+ * false = Server lehnt ab, weil an diesem Board noch ein anderes Spiel läuft oder ein Spieler noch woanders spielt.
  */
 async function startOnServer(id) {
   try { await api('POST', `/api/games/${id}/open`); } catch (e) {
@@ -198,10 +198,12 @@ async function renderList() {
   if (myId && !listRequested() && !data.games.some((g) => g.board_id === myId && g.status === 'live')) {
     const queued = data.games.filter((g) => g.board_id === myId && g.status !== 'live');
     const candidates = data.games.filter((g) => !g.board_id && g.status !== 'live');
-    // Vorschlag des Servers (identisch mit der Live-Ansicht); offline eigene Berechnung
+    // Vorschlag des Servers (identisch mit der Live-Ansicht); offline eigene Berechnung. Hat der Server für dieses Board
+    // nichts, wartet es – nie selbst ein Spiel aussuchen: Dessen Spieler stehen schon an einem anderen Board
+    // (Training 30.12.2026, 6 Spieler auf 3 Boards: derselbe Spieler an zwei Tablets).
     const srvNext = data.boards.find((b) => b.id === myId)?.next_game_id;
-    const next = (!offline && data.games.find((g) => g.id === srvNext)) || queued[0] || suggestFor(myId, data, candidates, busyOn) || null;
-    return renderNext(next, data, next && busyOn(next), offline);
+    const next = (offline ? queued[0] || suggestFor(myId, data, candidates, busyOn) : data.games.find((g) => g.id === srvNext)) || null;
+    return renderNext(next, data, next && busyOn(next), offline, queued.length + candidates.length > 0);
   }
 
   const mine = myId ? data.games.filter((g) => g.board_id === myId) : [];
@@ -283,13 +285,21 @@ function suggestFor(myId, data, candidates, busyOn) {
     taken.add('g' + g.id);
     players(g).forEach((p) => taken.add(p));
   }
-  return ready[0] || candidates[0];
+  return null;
 }
 
 /** Nächste Begegnung groß anzeigen: wer spielt jetzt an diesem Board? (Aufbau „Anzeigetafel“, Nutzerwahl 11.12.2026) */
-function renderNext(g, data, busyBoard, offline) {
+function renderNext(g, data, busyBoard, offline, waiting = false) {
   if (g && nextChoice.gameId !== g.id) nextChoice = { gameId: g.id, starter: g.starter || 0 };
   const top = topBar(board.name, h('button.small', { onclick: () => startMenu(data) }, 'Menü'));
+  if (!g && waiting) {
+    // Es gibt noch Spiele, aber gerade keins für dieses Board (Spieler stehen an anderen Boards)
+    root.replaceChildren(top, h('div.next',
+      h('div.next-label', `${board.name} hat gerade Pause`),
+      h('div.next-empty', 'Das nächste Spiel erscheint hier von selbst, sobald die passenden Spieler frei sind.'),
+      h('div.next-actions', h('button', { onclick: () => { location.hash = 'list'; } }, 'Andere Partie wählen'))));
+    return updateSync();
+  }
   if (!g) {
     root.replaceChildren(top, h('div.next',
       h('div.next-label', `${board.name} ist frei`),
@@ -370,6 +380,13 @@ async function pick(g, data, { starter } = {}) {
   // An einem Board läuft immer nur ein Spiel – prüfen, bevor das neue Spiel hierher geholt wird
   const running = myId && data.games.find((x) => x.board_id === myId && x.status === 'live' && x.id !== g.id);
   if (running) return toast(`Auf ${board.name} läuft noch ${running.names[0]} gegen ${running.names[1]}. Bitte erst zu Ende spielen oder abbrechen.`);
+  // Steht das Spiel oder ein Spieler schon an einem anderen Board? Dann bleibt es dort, die Spieler könnten schon bereitstehen:
+  // Dieses Tablet sucht sich ein neues Spiel. Nur wer in der Liste bewusst auswählt, darf es nach Rückfrage hierher holen.
+  if (myId && !(g.board_id && g.board_id !== myId)) {
+    const { message } = await api('GET', `/api/games/${g.id}/announced?board=${myId}`).catch(() => ({}));
+    if (message && starter != null) { toast(`${message} Hier kommt ein anderes.`); renderList(); return; }
+    if (message && !confirm(`${message} Trotzdem auf ${board.name} spielen?`)) return;
+  }
   if (g.needs_lineup) {
     const saved = await new Promise((resolve) => {
       dialog.replaceChildren(lineupForm(g, data.teams, (ng) => { dialog.close(); resolve(ng); }, () => { dialog.close(); resolve(null); }));
@@ -387,7 +404,12 @@ async function pick(g, data, { starter } = {}) {
   if (starter != null && starter !== (g.starter || 0)) {
     try { await api('PUT', `/api/games/${g.id}/starter`, { starter }); } catch (e) { if (e.status) toast(e.message); }
   }
-  if (myId && !await startOnServer(g.id)) { renderList(); return; }
+  if (myId && !await startOnServer(g.id)) {
+    // Abgelehnt (z. B. ein Spieler spielt noch an einem anderen Board): Board wieder wie vorher, nächste Begegnung zeigen
+    if (g.board_id !== myId) await api('PUT', `/api/games/${g.id}/board`, { board_id: g.board_id || null, take_over: true }).catch(() => {});
+    if (listRequested()) location.hash = ''; else renderList();
+    return;
+  }
   location.hash = `game=${g.id}`;
 }
 

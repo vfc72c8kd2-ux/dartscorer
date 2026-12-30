@@ -164,6 +164,19 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   auf 3 Boards): Schreiber blockieren kein Board, sie werden danach eingeteilt; ist niemand frei, hat das Spiel keinen
   Schreiber und Tablet/Live zeigen „Schreiber: selbst“ (vorher blieb ein Board leer). Die Auswahl in `boardNext` hängt
   bewusst nicht von den Schreibern ab (sonst ändert das Einteilen die Vorschläge).
+  **Hat der Server für ein Board nichts, wartet es** (Training 30.12.2026, 6 Spieler auf 3 Boards: dieselben Spieler an zwei
+  Tablets): das Tablet sucht online nie selbst ein Spiel aus, sondern zeigt „Board 3 hat gerade Pause“ (`renderNext`, `waiting`).
+  **Niemand an zwei Boards** (Nutzerwunsch 30.12.2026): `openGame` lehnt mit 409 ab, wenn ein Spieler in einem anderen laufenden Spiel steht
+  (`checkPlayersFree`; Schreiben zählt nicht, `addVisit` prüft bewusst nicht: offline). Das Tablet legt das Spiel zurück und zeigt die nächste
+  Begegnung. Zugewiesene Spiele mit beschäftigtem Spieler überspringt `boardNext` (nächstes zugewiesenes, sonst freies Spiel);
+  bei Ligaspielen wartet das Board, die Reihenfolge bleibt.
+  **Wer zuerst angezeigt wird, behält sein Spiel** (Nutzerwunsch 30.12.2026, gilt für alle Boards gleich: Spieler könnten schon bereitstehen; laufende
+  Spiele wechseln nie): `held` in `boardNext` geht auch zugewiesenen Spielen anderer Boards vor (nicht: eigenes zugewiesenes Spiel, Liga). `shownNext`
+  merkt nur freie Boards. Tablet fragt vor dem Start `announcedElsewhere` (`GET /api/games/:id/announced?board=`): Startseite → Meldung und
+  neues Spiel; bewusst aus der Liste → Rückfrage, danach sucht das andere Board neu.
+  **Ausnahme „kein Leerlauf“** (Nutzerwunsch 31.12.2026: „in der Spielreihenfolge so auswählen, dass kein Leerlauf ist“): Bliebe ein Board leer und
+  würde durch Tauschen nur angezeigter Spiele ein Board mehr belegt, zieht `fillIdleBoards` andere offene Spiele aus dem Plan vor (so wenige
+  Tausche wie möglich, begrenzte Suche). Laufende, fest zugewiesene und Ligaspiele bleiben. 6 Spieler auf 3 Boards: 15 Spiele in 5 vollen Runden.
 - **Boards je Wettbewerb** (Nutzerwunsch, z. B. nur 4 Spieler auf 2 Boards): `competitions.boards` (JSON-Liste, `null` = alle;
   `cleanBoards`/`parseBoards`), im Formular „Gespielt wird auf“ (Häkchen), **auch nach dem Start änderbar**. `boardNext` schlägt Spiele
   nur auf erlaubten Boards vor (`onBoard`); Von-Hand-Zuweisung und „Andere Partie wählen“ bleiben frei.

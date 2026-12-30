@@ -215,7 +215,16 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    **Spiel starten**; „Andere Partie wählen“ öffnet die Liste. Oben nur Board und „Menü“ (Board wechseln, Spieleliste,
    Vollbild, Abmelden). Den Anwurf legt man erst im Spiel fest (siehe unten). Zuerst kommt ein Spiel, das die Turnierleitung dem Board
    zugewiesen hat, sonst ein freies Spiel, dessen Spieler gerade nicht spielen. Mehrere freie Boards
-   bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen. Ein angezeigter Vorschlag **bleibt stehen**,
+   bekommen verschiedene Begegnungen ohne gemeinsame Spieler vorgeschlagen. Gibt es gerade keine passende (alle übrigen
+   Gegner spielen, schreiben oder stehen schon an einem anderen Board), zeigt das Tablet „Board 3 hat gerade Pause“; das
+   nächste Spiel erscheint von selbst. **Niemand steht an zwei Boards:** Spielt jemand noch woanders, lässt sich sein Spiel
+   nicht starten („Ben spielt noch auf Board 2“), und ein fest zugewiesenes Spiel wartet, solange das Board eine andere
+   Begegnung bekommt. Alle Tablets aktualisieren sich dabei von selbst.
+   **Wer zuerst angezeigt wird, behält sein Spiel:** Taucht ein Spieler an einem zweiten Board auf, sucht sich dieses Board ein
+   neues Spiel; das erste bleibt stehen, denn die Spieler könnten dort schon warten. In der Liste („Andere Partie wählen“)
+   geht es trotzdem, aber erst nach einer Rückfrage. **Kein Leerlauf:** Bliebe ein Board leer, während an anderen Boards Spiele nur
+   angezeigt und noch nicht gestartet sind, zieht das Programm andere offene Spiele aus dem Spielplan vor, damit alle
+   gleichzeitig spielen. Gestartete Spiele bleiben immer. Ein angezeigter Vorschlag **bleibt stehen**,
    wenn an einem anderen Board ein Spiel startet; er wechselt nur, wenn er nicht mehr möglich ist (z. B. ein anderes
    Tablet hat die Begegnung zuerst gestartet). Vor dem ersten Wurf zeigt das Spiel einen deutlichen
    Balken „Anwurf: …“ mit „Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.

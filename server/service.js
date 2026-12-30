@@ -198,18 +198,45 @@ function createService(db, emitter) {
       if (l) { l.open -= g.legs_to_win; l.live += 1; }
       occupy(g);
     };
+    // Fest zugewiesene Spiele: Spielt einer der Spieler gerade an einem anderen Board oder steht er dort schon als nächstes,
+    // kommt das nächste zugewiesene Spiel dran, sonst ein freies (Nutzerwunsch 30.12.2026: niemand steht an zwei Boards).
+    // Das übersprungene Spiel bleibt zugewiesen und erscheint, sobald die Spieler frei sind. Freie Boards zuerst, damit ein
+    // Spiel hinter einem laufenden ihnen nichts wegnimmt. Ligaspiele: Reihenfolge ist fest, das Board wartet.
+    const playing = new Set(games.filter((g) => g.status === 'live').flatMap(players));
+    const hasLive = (b) => games.some((g) => g.board_id === b.id && g.status === 'live');
+    const waits = new Set();
+    // Was an einem freien Board schon angezeigt wird, bleibt dort stehen und geht allem anderen vor: Die Spieler könnten schon
+    // bereitstehen (Nutzerwunsch 30.12.2026). Das andere Board muss sich ein neues Spiel suchen, auch bei zugewiesenen Spielen.
+    // Ausnahme: Das Board hat inzwischen selbst ein spielbares zugewiesenes Spiel. Ligaspiele haben ihre feste Reihenfolge.
+    const held = new Map();
     for (const b of boards) {
-      const queued = games.find((g) => g.board_id === b.id && g.status !== 'live');
+      const g = !hasLive(b) && games.find((x) => x.id === shownNext.get(b.id));
+      if (!g || g.is_team || g.status === 'live') continue;
+      if (g.board_id === b.id ? !players(g).some((p) => playing.has(p)) : free.includes(g) && onBoard(g, b)) held.set(b.id, g);
+    }
+    for (const b of boards) {
+      const g = held.get(b.id);
+      if (!g) continue;
+      const others = new Set([...held].filter(([id]) => id !== b.id).flatMap(([, x]) => players(x)));
+      const own = g.board_id !== b.id && games.some((x) => x.board_id === b.id && !players(x).some((p) => playing.has(p) || others.has(p)));
+      if (own || players(g).some((p) => taken.has(p))) held.delete(b.id); else choose(b, g);
+    }
+    for (const b of [...boards.filter((x) => !hasLive(x)), ...boards.filter(hasLive)]) {
+      if (out.has(b.id)) continue;
+      const boardLive = hasLive(b);
+      const queue = games.filter((g) => g.board_id === b.id && g.status !== 'live');
+      const clash = (g) => !boardLive && players(g).some((p) => playing.has(p) || taken.has(p));
+      const queued = queue[0]?.is_team ? queue[0] : queue.find((g) => !clash(g));
+      if (queued?.is_team && clash(queued)) { waits.add(b.id); continue; }
       // Fest zugewiesene Ligaspiele erst zeigen, wenn die Begegnung Platz hat (Nutzer: Spiel 5/6 standen im Spielbericht
       // schon auf Board 1/2 und erschienen am Fernseher, während 3 und 4 noch liefen)
       // Wartet ein Ligaspiel hinter einem laufenden Spiel, belegt es noch keinen Platz (sonst blieb das andere Board leer:
       // Spiel 3 im Spielbericht schon auf Board 1, Spiel 1 läuft dort → Spiel 2 an Board 2 fehlte)
-      const boardLive = games.some((g) => g.board_id === b.id && g.status === 'live');
       if (queued && (!queued.is_team || (!boardLive && fxRoom(queued)))) choose(b, queued);
     }
-    const isFree = (b) => !out.has(b.id) && !games.some((g) => g.board_id === b.id && g.status === 'live');
+    const isFree = (b) => !out.has(b.id) && !waits.has(b.id) && !hasLive(b);
     const validFor = (b) => free.filter((x) => fitsBoard(x, b) && !taken.has('g' + x.id) && !players(x).some((p) => taken.has(p)));
-    // Bisherige Vorschläge behalten, solange sie noch möglich sind
+    // Bisherige Vorschläge behalten, solange sie noch möglich sind (hier noch Ligaspiele, alle anderen siehe oben)
     for (const b of boards) {
       if (!isFree(b) || !shownNext.has(b.id)) continue;
       const prev = validFor(b).find((x) => x.id === shownNext.get(b.id));
@@ -221,9 +248,56 @@ function createService(db, emitter) {
       if (!valid.length) continue;
       choose(b, valid.reduce((best, x) => ((cmp(x, best) || index.get(x.id) - index.get(best.id)) < 0 ? x : best)));
     }
+    // Bliebe ein Board leer, obwohl andere Spiele nur angezeigt und noch nicht gestartet sind: andere offene Spiele aus dem
+    // Spielplan vorziehen, damit möglichst alle gleichzeitig spielen (Nutzerwunsch 31.12.2026; der Plan selbst bleibt). Fest zugewiesene Spiele und Ligaspiele bleiben, laufende sowieso.
+    while (fillIdleBoards({ boards, out, free, held, players, isFree, onBoard }));
     shownNext.clear();
-    for (const [bid, g] of out) shownNext.set(bid, g.id);
+    // Nur wirklich Angezeigtes merken: Was hinter einem laufenden Spiel wartet, sieht noch niemand
+    for (const b of boards) if (out.has(b.id) && !hasLive(b)) shownNext.set(b.id, out.get(b.id).id);
     return out;
+  }
+
+  /**
+   * Ein Board mehr belegen, indem angezeigte Spiele getauscht werden – so wenige wie möglich (schon angezeigte zuletzt).
+   * Ändert out und liefert true, wenn es geklappt hat. Die Suche ist begrenzt, damit der Pi auch bei vielen Spielen schnell bleibt.
+   */
+  function fillIdleBoards({ boards, out, free, held, players, isFree, onBoard }) {
+    const swappable = (b) => out.has(b.id) && !out.get(b.id).board_id && !out.get(b.id).is_team;
+    const slots = boards.filter((b) => isFree(b) || swappable(b));
+    if (!slots.some(isFree)) return false;
+    const fixed = new Set(boards.filter((b) => out.has(b.id) && !swappable(b)).flatMap((b) => players(out.get(b.id))));
+    const pool = free.filter((g) => !g.is_team && !players(g).some((p) => fixed.has(p)));
+    const target = slots.filter((b) => out.has(b.id)).length + 1;
+    if (new Set(pool.flatMap(players)).size < 2 * target) return false;
+    // Boards mit schon angezeigtem Spiel zuerst: erst behalten versuchen, dann tauschen
+    slots.sort((a, b) => (held.has(b.id) ? 1 : 0) - (held.has(a.id) ? 1 : 0));
+    const shown = slots.filter((b) => held.has(b.id)).length;
+    for (let swaps = 0; swaps <= shown; swaps++) {
+      let steps = 3000;
+      const used = new Set();
+      const plan = new Map();
+      const search = (i, left) => {
+        if (plan.size === target) return left >= 0 && slots.slice(i).every((b) => !held.has(b.id));
+        if (plan.size + slots.length - i < target || steps-- <= 0) return false;
+        const b = slots[i];
+        const now = held.get(b.id);
+        const options = now ? [now, ...(left > 0 ? pool.filter((g) => g !== now) : [])] : pool;
+        for (const g of options) {
+          if (!onBoard(g, b) || players(g).some((p) => used.has(p))) continue;
+          players(g).forEach((p) => used.add(p));
+          plan.set(b.id, g);
+          if (search(i + 1, g === now || !now ? left : left - 1)) return true;
+          plan.delete(b.id);
+          players(g).forEach((p) => used.delete(p));
+        }
+        // Dieses Board leer lassen – aber keinem Board sein angezeigtes Spiel ersatzlos wegnehmen
+        return !now && search(i + 1, left);
+      };
+      if (!search(0, swaps)) continue;
+      for (const b of slots) if (plan.has(b.id)) out.set(b.id, plan.get(b.id)); else out.delete(b.id);
+      return true;
+    }
+    return false;
   }
 
   function listBoardsRaw() {
@@ -930,6 +1004,33 @@ function createService(db, emitter) {
   }
 
   /**
+   * Steht das Spiel oder einer seiner Spieler schon an einem anderen freien Board als nächstes? Das Tablet fragt das vor dem
+   * Start (Text für die Meldung oder null) – die Spieler könnten dort schon bereitstehen (Nutzerwunsch 30.12.2026).
+   */
+  function announcedElsewhere(id, boardId) {
+    const own = getGame(id).sides.flat();
+    const boards = listBoardsRaw();
+    const next = boardNext(boards);
+    for (const b of boards) {
+      const o = next.get(b.id);
+      if (!o || b.id === Number(boardId) || q(`SELECT 1 FROM games WHERE board_id=? AND status='live'`).get(b.id)) continue;
+      const who = o.sides.flat().find((x) => own.some((y) => y.id === x.id));
+      if (o.id === id) return `${o.names[0]} gegen ${o.names[1]} steht schon an ${b.name} als nächstes Spiel.`;
+      if (who) return `${who.name} steht schon an ${b.name} als nächstes Spiel (${o.names[0]} gegen ${o.names[1]}).`;
+    }
+    return null;
+  }
+
+  /** Niemand spielt an zwei Boards gleichzeitig (Nutzerwunsch 30.12.2026). Nur beim Start geprüft, nicht bei Aufnahmen (offline). */
+  function checkPlayersFree(g) {
+    const own = g.sides.flat();
+    for (const o of gameRows(`WHERE g.status='live' AND g.id<>?`, g.id)) {
+      const p = own.find((x) => o.sides.flat().some((y) => y.id === x.id));
+      if (p) throw conflict(`${p.name} spielt noch ${o.board_name ? `auf ${o.board_name}` : 'ein anderes Spiel'} (${o.names[0]} gegen ${o.names[1]}).`);
+    }
+  }
+
+  /**
    * Am Tablet „Spiel starten“: Spiel läuft ab jetzt (Live/Fernseher zeigen es), auch ohne Wurf.
    * Nur mit Board und beiden Seiten; beendete Spiele bleiben unverändert.
    */
@@ -939,6 +1040,7 @@ function createService(db, emitter) {
     if (g.status === 'waiting') throw userError(g.needs_lineup ? 'Bitte zuerst die Aufstellung eintragen.' : 'Dieses Spiel kann noch nicht gespielt werden.');
     if (!g.board_id) throw userError('Das Spiel hat noch kein Board.');
     checkBoardFree(g.board_id, id);
+    checkPlayersFree(g);
     tx(db, () => {
       q('UPDATE games SET opened=1 WHERE id=?').run(id);
       ensureMarker(id);
@@ -1288,7 +1390,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, changeEntrants, deleteCompetition, startCompetition,
     publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
-    listGames, getGame, createFriendly, setBoard, setStarter, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
+    listGames, getGame, createFriendly, setBoard, setStarter, announcedElsewhere, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
   };
 }
 

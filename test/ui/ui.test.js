@@ -337,6 +337,103 @@ test('Tablet: nach einem Verbindungsaussetzer steht das richtige nächste Spiel 
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Tablets: 6 Spieler auf 3 Boards – nie dieselbe Begegnung oder ein beschäftigter Spieler an zwei Boards', { skip }, async (t) => {
+  const e = await setup(t);
+  const boards = [e.board, e.svc.saveBoard({ name: 'Board 2' }), e.svc.saveBoard({ name: 'Board 3' })];
+  e.players.push(...['Emil', 'Fritz'].map((name) => e.svc.savePlayer({ name }).id));
+  e.tournament();
+  const pages = [];
+  for (const b of boards) {
+    const p = await e.ctx.newPage();
+    await p.addInitScript((x) => { if (location.protocol !== 'about:') localStorage.setItem('dm_board', JSON.stringify(x)); }, { id: b.id, name: b.name });
+    pages.push(p);
+  }
+  /** Was zeigen die drei Tablets? Namenspaar oder null (Board wartet) */
+  const shown = async () => {
+    const out = [];
+    for (const p of pages) {
+      await p.goto(`${e.base}/scorer`);
+      await p.locator('.nx-name, .next-empty, .s-player').first().waitFor();
+      out.push(await p.locator('.nx-name').allTextContents());
+    }
+    return out;
+  };
+  const start = () => { for (const n of e.svc.liveNext()) { e.svc.setBoard(n.game_id, n.board_id); e.svc.openGame(n.game_id); } };
+  const finish = (boardId) => {
+    const g = e.svc.listGames({ status: 'live' }).find((x) => x.board_id === boardId);
+    e.svc.setResult(g.id, { legs1: 1, legs2: 0 });
+  };
+  start();
+  finish(boards[0].id); finish(boards[1].id);   // zwei Spiele sind durch, das dritte läuft noch
+  let names = await shown();
+  assert.deepStrictEqual(names.map((n) => n.length), [2, 2, 0], 'zwei neue Spiele stehen da');
+  // Jetzt ist auch das dritte durch, die neuen sind noch nicht gestartet: andere Auswahl, alle drei Boards spielen
+  finish(boards[2].id);
+  names = await shown();
+  assert.strictEqual(new Set(names.flat()).size, 6, `alle sechs spielen, jeder an einem Board: ${JSON.stringify(names)}`);
+  // Nächste Runde: Diesmal laufen die beiden neuen Spiele schon, wenn das dritte endet – Board 3 wartet
+  start();
+  finish(boards[0].id); finish(boards[1].id);
+  start();
+  finish(boards[2].id);
+  await pages[2].locator('.next-empty', { hasText: 'von selbst' }).waitFor();
+  assert.strictEqual(await pages[2].locator('.nx-start').count(), 0);
+  // Ein Spiel ist vorbei, Board 1 mit einem freien Spiel zweier Gäste belegt: Board 3 bekommt ohne Zutun sein nächstes Spiel
+  finish(boards[0].id);
+  const guests = ['Gast 1', 'Gast 2'].map((name) => e.svc.savePlayer({ name }).id);
+  e.svc.openGame(e.svc.createFriendly({ a: [guests[0]], b: [guests[1]], board_id: boards[0].id }).id);
+  await pages[2].locator('.nx-start').waitFor();
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Tablets: Start mit beschäftigtem Spieler wird abgelehnt, angezeigtes Spiel bleibt an seinem Board', { skip }, async (t) => {
+  const e = await setup(t);
+  const b2 = e.svc.saveBoard({ name: 'Board 2' });
+  e.tournament();
+  await e.tablet();
+  await e.page.locator('.nx-start').waitFor();
+  const p2 = await e.ctx.newPage();
+  await p2.addInitScript((x) => { if (location.protocol !== 'about:') localStorage.setItem('dm_board', JSON.stringify(x)); }, { id: b2.id, name: b2.name });
+  await p2.goto(`${e.base}/scorer`);
+  await p2.locator('.nx-start').waitFor();
+  // Tablet 1 zeigt noch einen alten Stand (Verbindung weg), sein Spiel steht inzwischen an Board 2: Start holt es dort nicht weg
+  const old = await e.page.locator('.nx-name').allTextContents();
+  await e.page.evaluate(() => { softRenderList = () => {}; });
+  e.svc.setBoard(e.svc.listGames({ status: 'pending' }).find((x) => x.names.join() === old.join()).id, b2.id, { force: true });
+  await p2.waitForFunction((n) => [...document.querySelectorAll('.nx-name')].map((x) => x.textContent).join() === n, old.join());
+  await e.page.locator('.nx-start').tap();
+  await e.page.getByText('steht schon an Board 2').waitFor();
+  await e.page.waitForFunction((n) => { const now = [...document.querySelectorAll('.nx-name')].map((x) => x.textContent); return now.length === 2 && !now.some((x) => n.includes(x)); }, old);
+  assert.deepStrictEqual(await p2.locator('.nx-name').allTextContents(), old, 'Board 2 bleibt stehen');
+  assert.strictEqual(e.svc.listGames({ status: 'live' }).length, 0);
+  // In der Liste bewusst einen Spieler wählen, der an Board 2 steht: erst nach Rückfrage, danach sucht Board 2 neu
+  const g = e.svc.listGames({ status: 'pending' }).find((x) => !x.board_id && x.names.filter((n) => old.includes(n)).length === 1);
+  let asked = 0;
+  let answer = false;
+  e.page.on('dialog', (d) => { asked++; assert.match(d.message(), /steht schon an Board 2/); return answer ? d.accept() : d.dismiss(); });
+  await e.page.locator('.next-other').tap();
+  const tile = e.page.locator('button.tile', { hasText: `${g.names[0]}  vs  ${g.names[1]}` }).first();
+  await tile.tap();
+  await e.page.waitForTimeout(300);
+  assert.strictEqual(asked, 1);
+  assert.strictEqual(e.svc.listGames({ status: 'live' }).length, 0, 'abgelehnt: nichts gestartet');
+  answer = true;
+  await tile.tap();
+  await e.page.locator('.s-player').first().waitFor();
+  await p2.waitForFunction((busy) => {
+    const now = [...document.querySelectorAll('.nx-name')].map((x) => x.textContent);
+    return now.length === 2 && !now.some((n) => busy.includes(n));
+  }, g.names);
+  // „Andere Partie wählen“ mit einem beschäftigten Spieler: Hinweis, Spiel startet nicht und bleibt frei
+  await p2.locator('.next-other').tap();
+  await p2.locator('button.tile', { hasText: 'Spieler noch auf Board 1' }).first().tap();
+  await p2.getByText('spielt noch auf Board 1').waitFor();
+  await p2.locator('.nx-start').waitFor();
+  assert.strictEqual(e.svc.listGames({ status: 'live' }).length, 1);
+  assert.deepStrictEqual(e.svc.listGames({ status: 'pending', board: b2.id }).map((x) => x.names), [old], 'nur das vorher zugewiesene Spiel');
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Tablet: Spielende mit Revanche und automatischem Weiter', { skip }, async (t) => {
   const e = await setup(t, { clock: true });
   e.freeGame([180, 26, 81, 45], { start_score: 301 });
