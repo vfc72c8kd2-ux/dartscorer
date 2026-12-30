@@ -93,7 +93,7 @@ test('Kopie bei Cloudflare: Einrichten legt Speicher, Worker und Route an und lÃ
   assert.strictEqual(text(cf, 'a:/api/public/players'), '[]', 'Spielerseiten erst nach dem Turnier (SchreibvorgÃ¤nge sparen)');
   assert.strictEqual(text(cf, 'a:/api/public/years'), '[]', 'Jahresstatistik ebenso');
   assert.strictEqual(JSON.parse(text(cf, 'a:/api/public/competitions'))[0].name, 'Vereinsmeisterschaft');
-  for (const f of ['/turnier', '/js/turnier.js', '/js/common.js', '/css/style.css', '/css/tokens.css', '/css/turnier.css']) assert.ok(cf.state.kv[`f:${f}`], `fehlt: ${f}`);
+  for (const f of ['/turnier', '/js/turnier.js', '/js/common.js', '/js/mode.js', '/css/style.css', '/css/tokens.css', '/css/turnier.css']) assert.ok(cf.state.kv[`f:${f}`], `fehlt: ${f}`);
   assert.match(cf.state.kv['f:/css/style.css'].metadata.t, /text\/css/);
   assert.ok(Object.keys(cf.state.kv).some((k) => k.endsWith('.woff2')), 'Schriften');
   assert.ok(JSON.parse(text(cf, 'meta')).at);

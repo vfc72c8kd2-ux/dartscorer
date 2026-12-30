@@ -206,3 +206,12 @@ dialog[open] { overscroll-behavior: contain; }
   .me { padding: var(--space-xs) var(--space-md) var(--space-md); }
   .pod { grid-template-columns: 1fr; gap: var(--space-xs); padding: var(--space-md); }
 }
+
+/* ---------- Hell/Dunkel ---------- */
+.nav.ext { gap: var(--space-xs); }
+/* Dunkel: Farben kommen aus tokens.css (wie Scorer und Live); hier nur, was sonst zu grell wäre oder in der Fläche verschwände */
+html[data-mode="dark"] .st-card .st-fix { background: var(--color-paper-2); }
+html[data-mode="dark"] :is(.tg:not(:disabled):hover, tr.clickable:hover td) { background: var(--color-paper-3); }
+html[data-mode="dark"] .kb-row.win .kb-score:not(:empty) { background: var(--color-accent-soft); color: var(--color-ink); }
+html[data-mode="dark"] .tn-sub a.on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-ink); }
+html[data-mode="dark"] :is(.me-now, .me-next) { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-ink); }

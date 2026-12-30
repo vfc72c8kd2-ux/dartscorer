@@ -358,6 +358,10 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
 - **Jahresstatistik** (Nutzerwunsch 28.12.2026, ausdrücklich **ohne Punkte**, nur Zahlen je Spieler; `#/jahr[/JJJJ]`, Link auf der Startseite von `/turnier`;
   `publicYears`, `yearStats` in stats.js, `/api/public/years[/:jahr]`): Tabelle wie Reiter „Statistik“ (`statsTable`) plus Spalte „Abende“. Jahr = Jahr des
   Spieltags (`dayOf`, Start minus 5 h), Turnier- und Ligaspiele, keine freien Spiele. Cloudflare-Kopie: nur Beendetes (`doneOnly`).
+- **Dunkle Ansicht auf `/turnier` und in der Verwaltung** (Nutzerwunsch 31.12.2026; Anmeldeseite geht mit): dieselben Nacht-Farben wie Scorer/Live
+  (`data-mode="dark"`), Akzent bleibt Vereinsblau. Ohne eigene Wahl wie am Gerät eingestellt, Knopf Mond/Sonne in der Kopfzeile (`public/js/mode.js`, steht
+  im Kopf der Seiten vor den Farben; localStorage `dm_mode`, nur wenn abweichend vom Gerät, gilt für alle diese Seiten). Ausnahmen am Ende von
+  `turnier.css` und `style.css`. PDF-Spielbericht und Anleitung bleiben hell.
 - **Reiter „Highlights“** (früher „Bestleistungen“, Nutzerwunsch 20.12.2026; Unterreiter „Nach Highlight-Art“ / „Nach Spieler“, Hash bleibt `rekorde`).
   **Wischen am Handy** zwischen den Reitern (turnier.js `tabNav`, `touchstart/touchend` am `document`: ≥ 60 px, waagerecht ≥ 1,5 × senkrecht,
   < 700 ms; nicht in seitlich scrollenden Bereichen (`scrollsSideways`: Statistik-Tabelle, K.-o.-Baum, Reiterleiste) und nicht bei offenem

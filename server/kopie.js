@@ -69,7 +69,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     for (const dir of ['css', 'fonts', 'icons']) {
       for (const f of fs.readdirSync(path.join(PUBLIC, dir))) add(`/${dir}/${f}`, path.join(PUBLIC, dir, f));
     }
-    for (const f of ['common.js', 'turnier.js']) add(`/js/${f}`, path.join(PUBLIC, 'js', f));
+    for (const f of ['mode.js', 'common.js', 'turnier.js']) add(`/js/${f}`, path.join(PUBLIC, 'js', f));
     return files;
   }
 

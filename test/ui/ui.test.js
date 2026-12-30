@@ -615,6 +615,45 @@ test('Turnierseite: „Wann bin ich dran?“ und Spielerseite', { skip }, async 
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Turnierseite und Verwaltung: dunkel wie am Gerät eingestellt, Knopf schaltet um und bleibt gemerkt', { skip }, async (t) => {
+  const e = await setup(t, { size: [390, 844] });
+  const { page } = e;
+  const mode = () => page.evaluate(() => document.documentElement.dataset.mode || 'light');
+  const bright = () => page.evaluate(() => { // Helligkeit des Seitengrunds, wie der Browser ihn zeichnet
+    const c = document.createElement('canvas').getContext('2d');
+    c.fillStyle = getComputedStyle(document.body).backgroundColor;
+    c.fillRect(0, 0, 1, 1);
+    return c.getImageData(0, 0, 1, 1).data[0];
+  });
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto(`${e.base}/turnier`);
+  assert.strictEqual(await mode(), 'light');
+  assert.ok(await bright() > 200);
+  // Gerät schaltet abends um: die offene Seite geht mit
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.waitForFunction(() => document.documentElement.dataset.mode === 'dark');
+  assert.ok(await bright() < 40);
+  // Eigene Wahl geht vor und bleibt nach dem Neuladen
+  await page.getByRole('button', { name: 'Helle Ansicht' }).tap();
+  assert.strictEqual(await mode(), 'light');
+  await page.reload();
+  await page.getByRole('button', { name: 'Dunkle Ansicht' }).waitFor();
+  assert.strictEqual(await mode(), 'light');
+  // Dieselbe Wahl gilt in der Verwaltung und auf der Anmeldeseite, der Knopf ist dort ohne „Menü“ zu sehen
+  await page.goto(`${e.base}/#/players`);
+  await page.locator('#app h1').first().waitFor();
+  assert.strictEqual(await mode(), 'light');
+  await page.getByRole('button', { name: 'Dunkle Ansicht' }).tap();
+  assert.ok(await bright() < 40);
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('dm_mode')), null, 'wieder wie am Gerät');
+  await page.goto(`${e.base}/login?denied`);
+  assert.strictEqual(await mode(), 'dark');
+  // folgt dem Gerät wieder von selbst
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.waitForFunction(() => !document.documentElement.dataset.mode);
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Anleitung: alle Bilder da, Adresse eingesetzt', { skip }, async (t) => {
   const e = await setup(t);
   await e.page.goto(`${e.base}/anleitung.html`);
