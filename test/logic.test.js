@@ -1829,3 +1829,104 @@ test('Spielmodus 170: wählbar, aber kein Shortleg und kein bestes Leg neben lä
   assert.deepStrictEqual(jahr.map((s) => s.bestLeg).filter((x) => x != null).includes(3), false);
   assert.strictEqual(Math.min(...jahr.map((s) => s.bestLeg || 99)), 6);
 });
+
+test('Spieler löschen: überall weg, Ergebnisse der Gegner bleiben, laufende Wettbewerbe sperren, gleicher Name kommt zurück', () => {
+  const { svc, player } = setup();
+  const [a, b, c, frei] = ['Änne', 'Ben', 'Cem', 'Neu'].map(player);
+  const comp = svc.saveCompetition({ name: 'Cup', format: 'roundrobin', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(comp.id, [a, b, c].map((id) => ({ player1_id: id })));
+  svc.startCompetition(comp.id, {});
+  assert.throws(() => svc.deletePlayer(a), /Änne ist noch in „Cup“ dabei/);
+  for (const f of svc.getCompetition(comp.id).fixtures) win(svc, f.games[0].id, 0);
+  const before = svc.getCompetition(comp.id);
+  assert.strictEqual(before.status, 'finished');
+  const stats = () => svc.playerStats(comp.id);
+  const benBefore = stats().find((s) => s.player_id === b);
+  const highlights = () => Object.values(svc.records(comp.id)).flat();
+  assert.ok(highlights().some((x) => x.name === 'Änne') && highlights().some((x) => x.name !== 'Änne'));
+  // offene freie Spiele und Entwürfe werden bereinigt, ein laufendes freies Spiel sperrt
+  const draft = svc.saveCompetition({ name: 'Nächstes', format: 'roundrobin' });
+  svc.setEntrants(draft.id, [a, b].map((id) => ({ player1_id: id })));
+  const live = svc.createFriendly({ a: [a], b: [b], start_score: 301, legs_to_win: 1 });
+  svc.addVisit(live.id, { score: 60 });
+  assert.throws(() => svc.deletePlayer(a), /spielt gerade ein freies Spiel/);
+  assert.strictEqual(svc.getCompetition(draft.id).entrants.length, 2, 'abgelehnt: nichts verändert');
+  svc.abortGame(live.id);
+  const idle = svc.createFriendly({ a: [a], b: [b] });
+  svc.deletePlayer(a);
+  assert.throws(() => svc.getGame(idle.id));
+  assert.deepStrictEqual(svc.getCompetition(draft.id).entrants.map((e) => e.name), ['Ben']);
+  assert.ok(!svc.listPlayers().some((p) => p.id === a));
+  assert.ok(!svc.publicPlayers().some((p) => p.player_id === a));
+  assert.throws(() => svc.setEntrants(draft.id, [{ player1_id: a }]), /nicht gefunden/);
+  assert.throws(() => svc.createFriendly({ a: [a], b: [b] }), /nicht gefunden/);
+  const after = svc.getCompetition(comp.id);
+  const neutral = (rows) => rows.map((r) => (r.name === 'Änne' ? { ...r, name: 'Gelöschter Spieler' } : r));
+  assert.deepStrictEqual(after.standings, neutral(before.standings), 'Tabelle: gleiche Zahlen, nur ohne Namen');
+  assert.throws(() => svc.playerProfile(a), /nicht gefunden/);
+  assert.deepStrictEqual(svc.playerProfile(b).opponents.map((o) => o.name), ['Cem']);
+  assert.deepStrictEqual(svc.yearStats(svc.publicYears()[0]).map((s) => s.name).sort(), ['Ben', 'Cem']);
+  assert.deepStrictEqual(stats().map((s) => s.name).sort(), ['Ben', 'Cem']);
+  assert.deepStrictEqual(stats().find((s) => s.player_id === b), benBefore);
+  assert.ok(highlights().length && highlights().every((x) => x.player_id !== a));
+  const all = JSON.stringify([svc.publicCompetitions(), svc.publicCompetition(comp.id), svc.listPlayers(), after.fixtures.map((f) => svc.gameDetail(f.games[0].id))]);
+  assert.ok(!all.includes('Änne'), 'der Name kommt nirgends mehr vor');
+  // gleicher Name: derselbe Spieler samt Ergebnissen; ohne Spiele wird wirklich gelöscht
+  const back = svc.savePlayer({ name: 'änne' });
+  assert.deepStrictEqual([back.id, back.restored], [a, true]);
+  assert.strictEqual(svc.listPlayers().find((p) => p.id === a).played, 2);
+  assert.ok(stats().some((s) => s.name === 'änne'));
+  assert.notStrictEqual(svc.savePlayer({ name: 'Änne' }).id, a, 'zweiter Spieler gleichen Namens bleibt möglich');
+  svc.deletePlayer(frei);
+  assert.notStrictEqual(svc.savePlayer({ name: 'Neu' }).id, frei);
+});
+
+test('Spieler löschen nach Rückzug im laufenden Turnier: kein Schreiber mehr, Aufheben gesperrt', () => {
+  const { svc, player } = setup();
+  const ps = ['A', 'B', 'C', 'D', 'E'].map(player);
+  const comp = svc.saveCompetition({ name: 'Cup', format: 'roundrobin', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(comp.id, ps.map((id) => ({ player1_id: id })));
+  const e = svc.startCompetition(comp.id, {}).entrants.find((x) => x.player1_id === ps[0]);
+  svc.withdrawEntrant(comp.id, e.id);
+  svc.deletePlayer(ps[0]);
+  assert.throws(() => svc.reinstateEntrant(comp.id, e.id), /gelöscht/);
+  for (const f of svc.getCompetition(comp.id).fixtures) {
+    if (f.status === 'finished') continue;
+    assert.notStrictEqual(f.games[0].marker_id, ps[0]);
+    win(svc, f.games[0].id, 0);
+  }
+  const done = svc.getCompetition(comp.id);
+  assert.strictEqual(done.status, 'finished');
+  assert.strictEqual(done.standings.length, 5);
+});
+
+test('Mannschaft und ihre Spieler löschen: alter Spielbericht bleibt vollständig', () => {
+  const { svc, player } = setup();
+  const [h1, h2, g1, g2] = ['H1', 'H2', 'G1', 'G2'].map(player);
+  const t1 = svc.saveTeam({ name: 'Heim', playerIds: [h1, h2] });
+  const t2 = svc.saveTeam({ name: 'Gast', playerIds: [g1, g2] });
+  const c = svc.saveCompetition({ name: 'Liga', kind: 'league', mode: 'team', game_schema: 'EE', start_score: 301, legs_to_win: 1 });
+  svc.setEntrants(c.id, [{ team_id: t1.id }, { team_id: t2.id }]);
+  const f = svc.startCompetition(c.id).fixtures[0];
+  const home = f.name1 === 'Heim';
+  svc.setSquad(f.id, { side: home ? 0 : 1, players: [h1, h2] });
+  assert.throws(() => svc.deleteTeam(t1.id), /Heim ist noch in „Liga“ dabei/);
+  assert.throws(() => svc.deletePlayer(h1), /H1 ist für .* noch aufgestellt/);
+  f.games.forEach((g, i) => {
+    svc.setLineup(g.id, home ? { a: [[h1, h2][i]], b: [[g1, g2][i]] } : { a: [[g1, g2][i]], b: [[h1, h2][i]] });
+    win(svc, g.id, 0);
+  });
+  const before = svc.getCompetition(c.id);
+  assert.strictEqual(before.status, 'finished');
+  svc.deletePlayer(h1);
+  assert.deepStrictEqual(svc.getTeam(t1.id).players.map((p) => p.name), ['H2']);
+  svc.deleteTeam(t1.id);
+  assert.deepStrictEqual(svc.listTeams().map((t) => t.name), ['Gast']);
+  assert.ok(svc.listPlayers().some((p) => p.id === h2), 'Spieler der Mannschaft bleiben');
+  const after = svc.getCompetition(c.id);
+  assert.deepStrictEqual([after.standings, after.squad_names], [before.standings, { [h1]: 'Gelöschter Spieler', [h2]: 'H2' }]);
+  assert.deepStrictEqual(after.fixtures[0].games.map((g) => g.names),
+    before.fixtures[0].games.map((g) => g.names.map((n) => (n === 'H1' ? 'Gelöschter Spieler' : n))));
+  const back = svc.saveTeam({ name: 'heim', playerIds: [h2] });
+  assert.deepStrictEqual([back.id, back.restored], [t1.id, true]);
+});

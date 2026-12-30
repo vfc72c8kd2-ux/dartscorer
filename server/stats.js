@@ -124,17 +124,22 @@ function createStats({
     return out;
   }
 
+  /** Gelöschte Spieler: tauchen in Statistiken und Highlights nicht mehr auf (Nutzerwunsch 31.12.2026). */
+  const deletedPlayers = () => new Set(q('SELECT id FROM players WHERE deleted=1').all().map((p) => p.id));
+
   function recordsOf(games) {
+    const gone = deletedPlayers();
     const names = new Map(q('SELECT id, name FROM players').all().map((p) => [p.id, p.name]));
     const out = { shortgame: [], highscore: [], highfinish: [], bullfinish: [] };
     for (const g of games) {
       for (const { v, side, pid, legDarts, checkout } of visitDetails(g)) {
         const entry = { player_id: pid, name: names.get(pid), game_id: g.id, game_no: g.game_no, side: v.slot };
-        if (!v.bust && v.score >= 171) out.highscore.push({ ...entry, value: v.score });
+        const counts = !gone.has(pid);
+        if (counts && !v.bust && v.score >= 171) out.highscore.push({ ...entry, value: v.score });
         if (!checkout) continue;
-        if (v.score >= 100) out.highfinish.push({ ...entry, value: v.score });
-        if (v.bull_finish) out.bullfinish.push({ ...entry, value: v.score });
-        if (legDarts <= 18 && !isShortStart(g)) out.shortgame.push({ ...entry, player_id: side[0], name: side.map((p) => names.get(p)).join(' / '), value: legDarts });
+        if (counts && v.score >= 100) out.highfinish.push({ ...entry, value: v.score });
+        if (counts && v.bull_finish) out.bullfinish.push({ ...entry, value: v.score });
+        if (legDarts <= 18 && !isShortStart(g) && !side.every((p) => gone.has(p))) out.shortgame.push({ ...entry, player_id: side[0], name: side.map((p) => names.get(p)).join(' / '), value: legDarts });
       }
     }
     out.highscore.sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
@@ -208,7 +213,8 @@ function createStats({
       }
     }
     const r1 = (n) => Math.round(n * 10) / 10;
-    return [...stats.values()]
+    const gone = deletedPlayers();
+    return [...stats.values()].filter((s) => !gone.has(s.player_id))
       .map((s) => ({
         player_id: s.player_id, name: s.name, games: s.games, won: s.won, legsWon: s.legsWon, legsLost: s.legsLost,
         average: s.darts ? r1((s.points / s.darts) * 3) : 0,
@@ -254,10 +260,10 @@ function createStats({
   }
 
   function playerProfile(id, opts = {}) {
-    const p = q('SELECT id, name FROM players WHERE id=?').get(id);
+    const p = q('SELECT id, name FROM players WHERE id=? AND deleted=0').get(id);
     if (!p) throw notFound('Spieler');
     const games = countedGames({ ...opts, playerId: id });
-    const names = new Map(q('SELECT id, name FROM players').all().map((x) => [x.id, x.name]));
+    const names = new Map(q('SELECT id, name FROM players WHERE deleted=0').all().map((x) => [x.id, x.name]));
     const days = new Map();
     const comps = new Map();
     const opponents = new Map();
@@ -279,7 +285,7 @@ function createStats({
       // Bilanz: nur wirklich gespielte Einzel (kein Rückzug)
       if (done && g.kind === 'single' && !g.walkover) {
         const opp = me === 0 ? g.b1 : g.a1;
-        if (!opp) continue;
+        if (!names.has(opp)) continue; // offen oder gelöscht
         if (!opponents.has(opp)) opponents.set(opp, { player_id: opp, name: names.get(opp), won: 0, draw: 0, lost: 0, legsWon: 0, legsLost: 0 });
         const o = opponents.get(opp);
         if (won) o.won++; else if (g.winner_side == null) o.draw++; else o.lost++;

@@ -222,7 +222,8 @@ function playerDialog(p = {}) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api(p.id ? 'PUT' : 'POST', p.id ? `/api/players/${p.id}` : '/api/players', formData(form));
+      const saved = await api(p.id ? 'PUT' : 'POST', p.id ? `/api/players/${p.id}` : '/api/players', formData(form));
+      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       closeDialog();
       render();
     } catch (err) { toast(err.message); }
@@ -231,7 +232,7 @@ function playerDialog(p = {}) {
 }
 
 async function deletePlayer(p) {
-  if (!confirm(`${p.name} wirklich löschen?`)) return;
+  if (!confirm(`${p.name} wirklich löschen?\n\nDer Name verschwindet überall, auch aus Statistiken und Highlights. In alten Tabellen und Spielen steht dann „Gelöschter Spieler“, die Ergebnisse der Gegner bleiben.`)) return;
   try { await api('DELETE', `/api/players/${p.id}`); render(); } catch (e) { toast(e.message); }
 }
 
@@ -273,7 +274,8 @@ async function teamDialog(t = {}) {
   form.onsubmit = async (e) => {
     e.preventDefault();
     try {
-      await api(t.id ? 'PUT' : 'POST', t.id ? `/api/teams/${t.id}` : '/api/teams', { ...formData(form), playerIds: [...chosen] });
+      const saved = await api(t.id ? 'PUT' : 'POST', t.id ? `/api/teams/${t.id}` : '/api/teams', { ...formData(form), playerIds: [...chosen] });
+      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       closeDialog();
       render();
     } catch (err) { toast(err.message); }
@@ -282,7 +284,7 @@ async function teamDialog(t = {}) {
 }
 
 async function deleteTeam(t) {
-  if (!confirm(`Mannschaft ${t.name} löschen?`)) return;
+  if (!confirm(`Mannschaft ${t.name} wirklich löschen?\n\nDie Spieler bleiben angelegt. In alten Tabellen und Ergebnissen steht die Mannschaft weiter.`)) return;
   try { await api('DELETE', `/api/teams/${t.id}`); render(); } catch (e) { toast(e.message); }
 }
 

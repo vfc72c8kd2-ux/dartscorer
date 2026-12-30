@@ -187,6 +187,8 @@ function standings(entrants, fixtures) {
       w.won++; w.points += 2; l.lost++;
     }
   }
+  const sortNames = new Map(entrants.map((e) => [e.id, e.sortName || e.name || '']));
+  const sortName = (r) => sortNames.get(r.entrantId);
   const list = [...rows.values()]
     .map(({ pts, darts, ...r }) => ({
       ...r,
@@ -206,7 +208,7 @@ function standings(entrants, fixtures) {
       const h2h = headToHead(block.map((r) => r.entrantId), fixtures);
       block.forEach((r) => { r.h2h = h2h.get(r.entrantId); });
       block.sort((x, y) => y.h2h.points - x.h2h.points || y.h2h.scoreDiff - x.h2h.scoreDiff || y.h2h.legDiff - x.h2h.legDiff
-        || y.average - x.average || y.legsFor - x.legsFor || x.name.localeCompare(y.name));
+        || y.average - x.average || y.legsFor - x.legsFor || sortName(x).localeCompare(sortName(y)));
       // Markieren, wenn der direkte Vergleich (nicht erst der Average) entschieden hat
       for (let k = 0; k + 1 < block.length; k++) {
         const a = block[k].h2h;

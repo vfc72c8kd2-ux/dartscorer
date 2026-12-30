@@ -142,6 +142,7 @@ async function meCard(c) {
   const people = new Map();
   for (const e of c.entrants) for (const [id, name] of [[e.player1_id, e.p1_name], [e.player2_id, e.p2_name]]) if (id) people.set(id, name);
   for (const f of c.fixtures) for (const g of f.games) for (const p of g.sides.flat()) people.set(p.id, p.name);
+  for (const [id, name] of people) if (name === 'Gelöschter Spieler') people.delete(id);
   if (!people.size) return null;
   const me = getMe();
   if (!people.has(me)) {
