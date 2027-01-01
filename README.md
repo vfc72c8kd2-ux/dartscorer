@@ -462,6 +462,16 @@ Woche. Darunter steht die **Liste, wer dabei ist**, fürs nächste Training; **�
 gestartet ist. Ein dabei angelegter Spieler bleibt unter Spieler stehen und kann dort gelöscht werden. Meldet sich der Name
 später neu an, zählt das wieder. (`/api/settings/anmeldung`, `…/import`, `…/list`, `…/remove`)
 
+**Turniere von zuhause anlegen** (Einstellungen → „Turniere von zuhause“; braucht die Kopie bei Cloudflare): „Einrichten“ erzeugt einen
+geheimen Schlüssel und zeigt ihn als QR-Code. Das Handy, das ihn scannt, ist freigeschaltet und kann unter
+`https://<Internetadresse>/anmeldung/anlegen` Turniere planen (Name, Datum, Uhrzeit, Spielmodus wie bei einem früheren Turnier),
+ändern und absagen, auch wenn der Vereinsrechner aus ist. Geplante Turniere stehen auf der Anmeldeseite neben dem Training, jeder
+wählt, wofür er sich anmeldet; „Link teilen“ öffnet die Anmeldeseite gleich beim richtigen Turnier. Am Turniertag legt der Rechner
+das Turnier mit allen Angemeldeten als Entwurf an und holt alle 2 Minuten neue Anmeldungen (Änderungen von Hand haben wie beim
+Training Vorrang). Danach gelten Name, Datum und Spielmodus des Entwurfs in der Verwaltung; wird der Entwurf dort gelöscht, kommt er nicht wieder.
+Der Schlüssel erlaubt nur das Planen, im Speicher bei Cloudflare steht davon nur die Prüfsumme; „Neuer Schlüssel“ sperrt alle
+bisherigen Handys. (`/api/settings/planen`)
+
 Tests: `npm test` (Regeln und Server) und `npm run test:ui` (Bedienung von Tablet, Verwaltung und Turnierseite im Browser, braucht
 Playwright mit Chromium: `npm install --no-save playwright && npx playwright install chromium`). Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).

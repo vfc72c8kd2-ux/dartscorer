@@ -505,7 +505,7 @@ test('Verwaltung und öffentliche Seiten laden ohne Fehler', { skip }, async (t)
     await e.page.locator('#app h1', { hasText: title }).first().waitFor();
     const heads = await e.page.locator('#app h2').allInnerTexts();
     if (path === 'boards') assert.deepStrictEqual(heads, ['Spielaufruf']);
-    if (path === 'settings') assert.deepStrictEqual(heads, ['Fernseher', 'Von außen erreichbar', 'Kopie bei Cloudflare', 'Online-Anmeldung zum Training', 'Updates']);
+    if (path === 'settings') assert.deepStrictEqual(heads, ['Fernseher', 'Von außen erreichbar', 'Kopie bei Cloudflare', 'Online-Anmeldung zum Training', 'Turniere von zuhause', 'Updates']);
   }
   for (const [url, sel] of [['/live', '#app h1'], ['/tv', 'iframe'], ['/turnier', '.tn-item'],
     ...['spiele', 'tabelle', 'statistik', 'rekorde'].map((x) => [`/turnier#/c/${c}/${x}`, '.tn-body'])]) {

@@ -6,7 +6,7 @@
 // =====================================================================
 async function viewSettings() {
   const tv = await api('GET', '/api/public/tv');
-  return h('div.stack', h('h1', 'Einstellungen'), tvCard(tv), publicUrlCard(tv), kopieCard(tv), signupCard(), updateCard());
+  return h('div.stack', h('h1', 'Einstellungen'), tvCard(tv), publicUrlCard(tv), kopieCard(tv), signupCard(), planCard(), updateCard());
 }
 
 /**
@@ -168,7 +168,8 @@ function signupCard() {
     const fetchNow = async () => {
       try {
         const r = await api('POST', '/api/settings/anmeldung/import');
-        toast(r.skipped ? `Nichts abgeholt (${r.skipped})` : `Abgeholt: ${r.count} Zusagen`, true);
+        const events = r.events && r.events.length ? `${r.events.join(', ')} abgeholt` : '';
+        toast([r.skipped ? (events ? '' : `Nichts abgeholt (${r.skipped})`) : `Abgeholt: ${r.count} Zusagen`, events].filter(Boolean).join('. '), true);
         draw(r, comps);
       } catch (e) { toast(e.message); }
     };
@@ -183,9 +184,9 @@ function signupCard() {
       st.last_import && h('p.muted', `Zuletzt abgeholt: ${when(st.last_import)}, ${st.count} Zusagen.`),
       st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
       h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
-        st.on && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
+        (st.on || st.plan) && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
         h('button.primary', { onclick: (e) => whileBusy(e.currentTarget, save) }, 'Speichern')),
-      st.on && st.kopie && signupList(),
+      (st.on || st.plan) && st.kopie && signupList(),
       info('Spieler melden sich unter der Internetadresse für das nächste Training an, auch wenn der Vereinsrechner aus ist. ',
         'Am Trainingstag legt der Rechner beim Hochfahren das Turnier „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, ',
         'legt neue Namen als Spieler an und trägt alle Zusagen als Teilnehmer ein. Danach nur noch prüfen und „Auslosen & Spielplan erstellen“.'));
@@ -195,21 +196,66 @@ function signupCard() {
   return card.el;
 }
 
+/** Turniere von zuhause anlegen (Nutzerwunsch 01.01.2027): Handy per QR-Code mit dem geheimen Schlüssel freischalten. */
+function planCard() {
+  const card = settingCard('planen', 'Turniere von zuhause');
+  const draw = (st) => {
+    card.state(st.on ? 'Anlegen am Handy möglich' : 'ausgeschaltet', st.on ? 'an' : 'aus');
+    const put = async (on, text) => {
+      try { draw(await api('PUT', '/api/settings/planen', { on })); toast(text, true); } catch (e) { toast(e.message); }
+    };
+    const create = (e) => whileBusy(e.currentTarget, () => put(true, 'Eingerichtet, jetzt den QR-Code scannen'));
+    const renew = (e) => {
+      if (confirm('Neuen Schlüssel erzeugen? Alle bisher freigeschalteten Handys müssen den QR-Code dann neu scannen.')) whileBusy(e.currentTarget, () => put(true, 'Neuer Schlüssel, der alte gilt nicht mehr'));
+    };
+    const stop = (e) => {
+      if (confirm('Ausschalten? Von zuhause kann dann niemand mehr Turniere anlegen, und schon geplante verschwinden von der Anmeldeseite.')) whileBusy(e.currentTarget, () => put(false, 'Ausgeschaltet'));
+    };
+    const text = info('Auf der Seite „Turnier anlegen“ trägst du Name, Datum und Uhrzeit ein. Das Turnier steht dann bei der Online-Anmeldung, auch wenn der ',
+      'Vereinsrechner aus ist. Am Turniertag legt er es beim Hochfahren mit allen Angemeldeten als Entwurf an. Der Schlüssel erlaubt nur das Planen: ',
+      'Ergebnisse, Spieler und Einstellungen sind damit nicht erreichbar. Handy verloren? Dann einen neuen Schlüssel erzeugen.');
+    if (!st.on) {
+      card.show(
+        !st.kopie && h('p', { style: 'color:var(--color-next-ink)' }, 'Zuerst oben die Kopie bei Cloudflare einrichten – die Seite läuft dort.'),
+        h('p', 'Turniere am Handy anlegen, ohne im Vereinsheim zu sein.'),
+        h('div.row', { style: 'justify-content:flex-end' }, h('button.primary', { disabled: !st.kopie, onclick: create }, 'Einrichten')), text);
+      return;
+    }
+    const code = h('div.plan-qr', { role: 'img', 'aria-label': 'QR-Code zum Freischalten des Handys' });
+    if (st.link) {
+      const qr = qrcode(0, 'M');
+      qr.addData(st.link);
+      qr.make();
+      code.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true });
+    }
+    card.show(
+      st.link && h('div.plan-box', code, h('div',
+        h('p', h('strong', 'Handy freischalten: '), 'einmal diesen QR-Code scannen. Danach auf dem Handy die Seite als Lesezeichen speichern.'),
+        h('p', h('a', { href: st.link, target: '_blank', rel: 'noopener' }, 'Auf diesem Gerät öffnen')),
+        h('p.muted', 'Den Code nicht weitergeben: Wer ihn hat, kann Turniere anlegen und absagen.'))),
+      h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
+        h('button.danger', { onclick: stop }, 'Ausschalten'), h('button', { onclick: renew }, 'Neuer Schlüssel')), text);
+  };
+  api('GET', '/api/settings/planen').then(draw).catch((e) => card.fail(e));
+  return card.el;
+}
+
 /** Wer fürs nächste Training dabei ist, mit „Entfernen“ (z. B. Spaß-Einträge, doppelte Namen). */
 function signupList() {
   const box = h('div.signup-list', h('p.muted', 'Anmeldungen werden geladen …'));
   const dayLabel = (d) => { const [y, m, t] = d.split('-'); return `${WEEKDAY_NAMES[new Date(`${d}T12:00:00Z`).getUTCDay()]}, ${t}.${m}.${y}`; };
-  const draw = (r) => {
-    const n = r.list.length;
-    box.replaceChildren(
-      h('h3', `Dabei am ${dayLabel(r.date)}`),
-      h('p.muted', n ? `${n} ${n === 1 ? 'Anmeldung' : 'Anmeldungen'}.` : 'Noch keine Anmeldungen.'),
-      n > 0 && h('ul.signup-rows', r.list.map((x) => h('li',
-        h('span.signup-name', x.name),
-        h('button.small', { onclick: () => remove(x) }, 'Entfernen')))));
-  };
+  const part = (title, list) => [
+    h('h3', title),
+    h('p.muted', list.length ? `${list.length} ${list.length === 1 ? 'Anmeldung' : 'Anmeldungen'}.` : 'Noch keine Anmeldungen.'),
+    ...(list.length ? [h('ul.signup-rows', list.map((x) => h('li',
+      h('span.signup-name', x.name),
+      h('button.small', { onclick: () => remove(x) }, 'Entfernen'))))] : []),
+  ];
+  const draw = (r) => box.replaceChildren(
+    ...(r.training ? part(`Dabei am ${dayLabel(r.date)}`, r.list) : []),
+    ...r.events.flatMap((e) => part(`${e.name}, ${dayLabel(e.date)}`, e.list)));
   const remove = async (x) => {
-    if (!confirm(`${x.name} aus der Anmeldung entfernen? Der Eintrag verschwindet auch auf der Anmeldeseite und aus dem Training.`)) return;
+    if (!confirm(`${x.name} aus der Anmeldung entfernen? Der Eintrag verschwindet auch auf der Anmeldeseite und aus dem Turnier.`)) return;
     try { draw(await api('POST', '/api/settings/anmeldung/remove', { key: x.key })); toast(`${x.name} entfernt`, true); } catch (e) { toast(e.message); }
   };
   api('GET', '/api/settings/anmeldung/list').then(draw).catch((e) => box.replaceChildren(h('p', { style: 'color:var(--color-live)' }, e.message)));

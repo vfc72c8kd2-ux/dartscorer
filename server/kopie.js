@@ -106,7 +106,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     for (const [p, v] of Object.entries(buildApi())) entries[`a:${p}`] = { value: v };
     for (const [p, f] of Object.entries(staticFiles())) entries[`f:${p}`] = { value: f.b, base64: true, metadata: { t: f.t } };
     // Einstellungen der Online-Anmeldung für den Worker (nur wenn sie schon einmal eingerichtet wurde)
-    if (get('anm_weekday')) entries['reg:meta'] = { value: JSON.stringify(signupMeta()) };
+    if (get('anm_weekday') || get('anm_key')) entries['reg:meta'] = { value: JSON.stringify(signupMeta()) };
     return entries;
   }
 
@@ -120,9 +120,59 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   const nameKey = (n) => cleanName(n).toLocaleLowerCase('de');
   const signupOn = () => get('anm_on') === '1';
 
+  // Turniere von zuhause anlegen (/anmeldung/anlegen, Nutzerwunsch 01.01.2027): geplante Turniere liegen bei Cloudflare als
+  // „e:<id>“ (Metadaten { n Name, d Datum, h Uhrzeit, p Vorlage, x abgesagt, t }), die Anmeldungen dazu als „e:<id>:<Name>“.
+  // Anlegen darf nur, wer den Schlüssel hat; im Speicher steht davon nur die Prüfsumme.
+  const SLOT = /^e[a-z0-9]{8}$/;
+  const sha = (t) => crypto.createHash('sha256').update(t).digest('hex');
+  const kvBase = () => `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
+  const planUrl = () => `https://${get('kopie_host')}/anmeldung/anlegen`;
+
+  function planSettings() {
+    const key = get('anm_key');
+    return { kopie: configured(), on: !!key, link: key && configured() ? `${planUrl()}#key=${key}` : null };
+  }
+
+  /** Neuen Schlüssel erzeugen (der alte gilt dann nicht mehr) bzw. das Anlegen von zuhause ausschalten. */
+  async function setPlanKey({ on } = {}) {
+    if (on && !configured()) throw userError('Zuerst die Kopie bei Cloudflare einrichten – die Seite läuft dort.');
+    const before = get('anm_key');
+    set('anm_key', on ? crypto.randomBytes(24).toString('base64url') : '');
+    if (configured()) {
+      try {
+        if (running) await running.catch(() => {});   // läuft gerade ein Hochladen, kennt es den neuen Schlüssel noch nicht
+        await upload();
+      } catch (e) { set('anm_key', before); throw e; }
+    }
+    return planSettings();
+  }
+
+  /** Vorlagen zur Auswahl auf der Seite „Turnier anlegen“: die letzten Einzel-Turniere mit kurzer Beschreibung. */
+  function planTemplates() {
+    const label = { ko: 'K.-o.', roundrobin: 'Jeder gegen jeden', groups_ko: 'Gruppen und K.-o.' };
+    const bo = (legs) => (Number(legs) === 0 ? 'Best of 2' : `Best of ${2 * legs - 1}`);
+    const chosen = trainingTemplate();
+    const all = svc.listCompetitions().filter((c) => c.kind === 'tournament' && c.mode === 'single');
+    const list = [...all.filter((c) => chosen && c.id === chosen.id), ...all.filter((c) => !chosen || c.id !== chosen.id)].slice(0, 12);
+    return list.map(({ id }) => {
+      const c = svc.getCompetition(id);
+      const legs = c.format === 'ko' ? bo(c.ko_legs_to_win) : c.format === 'roundrobin' ? bo(c.legs_to_win)
+        : `Gruppen ${bo(c.legs_to_win)}, K.-o. ${bo(c.ko_legs_to_win)}`;
+      return { id, name: c.name, info: `${label[c.format]}, ${c.start_score}, ${legs}` };
+    });
+  }
+
+  /** Geplante Turniere aus den Einträgen „e:…“ (nur gültige, nach Datum). */
+  function plannedFrom(keys) {
+    return keys.filter((k) => /^e:e[a-z0-9]{8}$/.test(k.name) && k.metadata && !k.metadata.x)
+      .map(({ name, metadata: m }) => ({ id: name.slice(2), name: cleanName(m.n).slice(0, 60), date: String(m.d || ''), time: String(m.h || ''), template: Number(m.p) || null }))
+      .filter((e) => e.name && /^\d{4}-\d{2}-\d{2}$/.test(e.date))
+      .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  }
+
   function signupSettings() {
     return {
-      on: signupOn(), weekday: get('anm_weekday') === '' ? 3 : Number(get('anm_weekday')),
+      on: signupOn(), plan: !!get('anm_key'), weekday: get('anm_weekday') === '' ? 3 : Number(get('anm_weekday')),
       code: get('anm_code'), template: Number(get('anm_template')) || null,
       last_import: get('anm_last') || null, count: Number(get('anm_count')) || 0, error: get('anm_error') || null,
       url: get('kopie_host') ? `https://${get('kopie_host')}/anmeldung` : null, kopie: configured(),
@@ -131,16 +181,20 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
 
   function signupMeta() {
     const st = signupSettings();
-    const closed = q(`SELECT key, value FROM settings WHERE key LIKE 'anm_comp_%'`).all()
-      .filter((r) => { try { return svc.getCompetition(Number(r.value)).status !== 'draft'; } catch { return false; } })
-      .map((r) => r.key.slice('anm_comp_'.length)).sort().slice(-10);
+    const all = q(`SELECT key, value FROM settings WHERE key LIKE 'anm_comp_%'`).all()
+      .map((r) => ({ slot: r.key.slice('anm_comp_'.length), comp: compOf(r.value) }));
+    const closed = all.filter((r) => !SLOT.test(r.slot) && r.comp && r.comp.status !== 'draft').map((r) => r.slot).sort().slice(-10);
+    // geplante Turniere: gestartet oder von der Turnierleitung gelöscht → keine Anmeldung mehr
+    const done = all.filter((r) => SLOT.test(r.slot) && (!r.comp || r.comp.status !== 'draft')).map((r) => r.slot);
     return {
       on: st.on, weekday: st.weekday, title: 'Training',
-      codeHash: st.code ? crypto.createHash('sha256').update(st.code.trim().toLowerCase()).digest('hex') : '',
+      codeHash: st.code ? sha(st.code.trim().toLowerCase()) : '',
       names: svc.listPlayers().map((p) => p.name).sort((a, b) => a.localeCompare(b, 'de')),
       closed,
+      ...(get('anm_key') ? { keyHash: sha(get('anm_key')), templates: planTemplates(), done } : {}),
     };
   }
+  const compOf = (id) => { try { return svc.getCompetition(Number(id)); } catch { return null; } };
 
   function saveSignup(data = {}) {
     const weekday = Number(data.weekday);
@@ -168,15 +222,15 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     return last ? svc.getCompetition(last.id) : null;
   }
 
-  function createTraining(day) {
-    const t = trainingTemplate() || {};
+  function createTraining(day, { slot = day, name, template } = {}) {
+    const t = (template && compOf(template)) || trainingTemplate() || {};
     const [y, m, d] = day.split('-');
     const keys = ['format', 'groups_count', 'qualifiers', 'consolation', 'third_place', 'start_score', 'legs_to_win', 'ko_legs_to_win',
       'ko_late_from', 'ko_late_legs', 'bull_after', 'double_out', 'boards', 'location'];
-    const data = { name: `Training ${d}.${m}.${y}`, kind: 'tournament', mode: 'single', date: day };
+    const data = { name: name || `Training ${d}.${m}.${y}`, kind: 'tournament', mode: 'single', date: day };
     for (const k of keys) if (t[k] !== undefined && t[k] !== null) data[k] = t[k];
     const c = svc.saveCompetition(data);
-    set(`anm_comp_${day}`, String(c.id));
+    set(`anm_comp_${slot}`, String(c.id));
     return c;
   }
 
@@ -196,19 +250,22 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   const removedSignups = () => { try { return JSON.parse(get('anm_removed') || '{}'); } catch { return {}; } };
   const isRemoved = (removed, key, m) => removed[key] && String(m.t || '') <= removed[key];
 
-  async function signupKeys(day) {
-    const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
-    const keys = await cf('GET', `${base}/keys?prefix=${encodeURIComponent(`s:${day}:`)}&limit=1000`);
+  const kvKeys = async (prefix) => (await cf('GET', `${kvBase()}/keys?prefix=${encodeURIComponent(prefix)}&limit=1000`)) || [];
+  /** Anmeldungen zu einem Termin: Trainingstag („s:<Datum>:…“) oder geplantes Turnier („e:<id>:…“, keys = schon geholte Liste). */
+  async function signupKeys(slot, keys) {
+    const prefix = `${SLOT.test(slot) ? 'e' : 's'}:${slot}:`;
+    const list = keys ? keys.filter((k) => k.name.startsWith(prefix)) : await kvKeys(prefix);
     const removed = removedSignups();
-    return (keys || []).filter((k) => k.metadata && cleanName(k.metadata.n).length >= 2 && !isRemoved(removed, k.name, k.metadata));
+    return list.filter((k) => k.metadata && cleanName(k.metadata.n).length >= 2 && !isRemoved(removed, k.name, k.metadata));
   }
 
   // Stand des letzten Abgleichs (Einstellung „anm_sync“): done = Schlüssel → [Zeitpunkt, Zusage 1/0] der zuletzt
   // übernommenen Angabe, ids = Teilnehmer danach. Jede Zu-/Absage wird nur einmal übernommen, und was sich seitdem an den Teilnehmern
   // geändert hat, kommt von der Turnierleitung. So haben Änderungen von Hand Vorrang vor dem Abgleich.
-  function syncState(compId) {
+  const syncKey = (slot) => (SLOT.test(slot) ? `anm_sync_${slot}` : 'anm_sync');
+  function syncState(compId, slot) {
     try {
-      const s = JSON.parse(get('anm_sync'));
+      const s = JSON.parse(get(syncKey(slot)));
       if (s.comp === compId) return s;
     } catch { /* noch kein Abgleich */ }
     return { comp: compId, done: {}, ids: null };
@@ -219,30 +276,37 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
     const day = signupDay(now);
     // nur wer dabei ist (Ausgetragene sind uninteressant)
-    const list = (await signupKeys(day)).filter((k) => k.metadata.c)
+    const names = (keys) => keys.filter((k) => k.metadata.c)
       .map((k) => ({ key: k.name, name: cleanName(k.metadata.n), coming: true, at: k.metadata.t || null }))
       .sort((a, b) => a.name.localeCompare(b.name, 'de'));
-    return { date: day, list };
+    const list = signupOn() ? names(await signupKeys(day)) : [];
+    const events = [];
+    if (get('anm_key')) {
+      const keys = await kvKeys('e:');
+      const today = berlinDay(now);
+      for (const e of plannedFrom(keys)) if (e.date >= today) events.push({ ...e, list: names(await signupKeys(e.id, keys)) });
+    }
+    return { date: day, training: signupOn(), list, events };
   }
 
   /** Eintrag entfernen: bei Cloudflare löschen und, solange das Training noch nicht gestartet ist, als Teilnehmer austragen. */
   async function removeSignup({ key } = {}) {
     if (!configured()) throw userError('Die Kopie bei Cloudflare ist noch nicht eingerichtet.');
-    const m = /^s:(\d{4}-\d{2}-\d{2}):./.exec(String(key || ''));
+    const m = /^(?:s:(\d{4}-\d{2}-\d{2})|e:(e[a-z0-9]{8})):./.exec(String(key || ''));
     if (!m) throw userError('Unbekannter Eintrag.');
-    const day = m[1];
-    const entry = (await signupKeys(day)).find((k) => k.name === key);
+    const slot = m[1] || m[2];
+    const entry = (await signupKeys(slot)).find((k) => k.name === key);
     if (!entry) throw userError('Diesen Eintrag gibt es nicht mehr.');
-    const base = `/accounts/${get('kopie_account')}/storage/kv/namespaces/${get('kopie_kv')}`;
-    await cf('POST', `${base}/bulk/delete`, { body: [key] });
-    // merken (alte Einträge nach 3 Wochen vergessen)
+    await cf('POST', `${kvBase()}/bulk/delete`, { body: [key] });
+    // merken (Trainings nach 3 Wochen vergessen, geplante Turniere nach einem Jahr)
     const removed = removedSignups();
     const old = berlinDay(new Date(Date.now() - 21 * 864e5));
-    for (const k of Object.keys(removed)) if (k.slice(2, 12) < old) delete removed[k];
+    const veryOld = berlinDay(new Date(Date.now() - 365 * 864e5));
+    for (const k of Object.keys(removed)) if (k.startsWith('e:') ? removed[k] < veryOld : k.slice(2, 12) < old) delete removed[k];
     removed[key] = String(entry.metadata.t || new Date().toISOString());
     set('anm_removed', JSON.stringify(removed));
     // aus dem Training austragen (nur Entwurf; Spieler selbst bleibt angelegt)
-    const compId = Number(get(`anm_comp_${day}`));
+    const compId = Number(get(`anm_comp_${slot}`));
     if (compId && entry.metadata.c) {
       try {
         const comp = svc.getCompetition(compId);
@@ -251,8 +315,8 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
           const ids = comp.entrants.map((e) => e.player1_id).filter((id) => id && id !== pid);
           if (ids.length !== comp.entrants.length) svc.setEntrants(comp.id, ids.map((id) => ({ player1_id: id })));
           // hier ist der Zeitpunkt bekannt (anm_removed): Eine neue Anmeldung danach soll sofort wieder zählen
-          const sync = syncState(comp.id);
-          if (sync.ids) set('anm_sync', JSON.stringify({ ...sync, ids: sync.ids.filter((id) => id !== pid) }));
+          const sync = syncState(comp.id, slot);
+          if (sync.ids) set(syncKey(slot), JSON.stringify({ ...sync, ids: sync.ids.filter((id) => id !== pid) }));
         }
       } catch { /* Training gelöscht */ }
     }
@@ -267,17 +331,38 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     if (!configured() || !signupOn()) return { ...signupSettings(), skipped: 'aus' };
     const day = berlinDay(now);
     if (weekdayOf(day) !== signupSettings().weekday) return { ...signupSettings(), skipped: 'kein Trainingstag' };
-    const training = () => { try { return svc.getCompetition(Number(get(`anm_comp_${day}`))); } catch { return null; } };
+    return pull(day, () => signupKeys(day), () => createTraining(day));
+  }
+
+  /** Geplante Turniere, die heute stattfinden, mit ihren Anmeldungen abholen. Gibt die Turniere von heute zurück. */
+  async function importEvents({ now = new Date() } = {}) {
+    if (!configured() || !get('anm_key')) return [];
+    const day = berlinDay(now);
+    let keys;
+    try { keys = await kvKeys('e:'); } catch (e) { set('anm_error', e.message); throw e; }
+    const today = plannedFrom(keys).filter((e) => e.date === day);
+    for (const e of today) {
+      // von der Turnierleitung gelöscht → nicht wieder anlegen
+      const known = get(`anm_comp_${e.id}`);
+      if (known && !compOf(known)) continue;
+      await pull(e.id, () => signupKeys(e.id, keys), () => createTraining(day, { slot: e.id, name: e.name, template: e.template }), true);
+    }
+    return today;
+  }
+
+  /** Einen Termin abgleichen. always: auch ohne Anmeldungen anlegen (die Turnierleitung hat es ja geplant). */
+  async function pull(slot, fetchKeys, create, always = false) {
+    const training = () => compOf(get(`anm_comp_${slot}`));
     const started = (c) => c && c.status !== 'draft';
     if (started(training())) return { ...signupSettings(), skipped: 'Training läuft schon' };
     try {
-      const keys = await signupKeys(day);
+      const keys = await fetchKeys();
       const entries = keys.map((k) => k.metadata);
       // erst jetzt lesen: Während der Abfrage kann die Turnierleitung etwas geändert oder das Training gestartet haben
       let comp = training();
       if (started(comp)) return { ...signupSettings(), skipped: 'Training läuft schon' };
-      if (!comp && !entries.length) { set('anm_last', new Date().toISOString()); set('anm_count', '0'); set('anm_error', ''); return signupSettings(); }
-      if (!comp) comp = createTraining(day);
+      if (!comp && !entries.length && !always) { set('anm_last', new Date().toISOString()); set('anm_count', '0'); set('anm_error', ''); return signupSettings(); }
+      if (!comp) comp = create();
       // Spieler zu den Namen (neue werden angelegt)
       const players = new Map(svc.listPlayers().map((p) => [nameKey(p.name), p.id]));
       const idOf = (name, create) => {
@@ -287,7 +372,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
       };
       const current = comp.entrants.map((e) => e.player1_id).filter(Boolean);
       const ids = new Set(current);
-      const sync = syncState(comp.id);
+      const sync = syncState(comp.id, slot);
       const changedByHand = (id) => sync.ids && sync.ids.includes(id) !== current.includes(id);
       for (const { name: key, metadata: m } of keys) {
         const at = String(m.t || '');
@@ -304,9 +389,11 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
       if (next.length !== current.length || next.some((id) => !current.includes(id))) {
         svc.setEntrants(comp.id, next.map((id) => ({ player1_id: id })));
       }
-      set('anm_sync', JSON.stringify({ ...sync, ids: next }));
-      set('anm_last', new Date().toISOString());
-      set('anm_count', String(entries.filter((m) => m.c).length));
+      set(syncKey(slot), JSON.stringify({ ...sync, ids: next }));
+      if (!always) {
+        set('anm_last', new Date().toISOString());
+        set('anm_count', String(entries.filter((m) => m.c).length));
+      }
       set('anm_error', '');
       return { ...signupSettings(), competition_id: comp.id };
     } catch (e) {
@@ -459,22 +546,31 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
   // Änderungen an Spielen und Wettbewerben → Kopie erneuern
   for (const ev of ['game', 'competition', 'players', 'teams', 'tv']) events.on(ev, () => schedule());
 
-  // Am Trainingstag regelmäßig Anmeldungen abholen
+  // Am Trainingstag regelmäßig Anmeldungen abholen; geplante Turniere alle 2 Minuten, wenn heute eines ist, sonst halbstündlich
+  // (die kostenlose Stufe erlaubt 1000 Listen-Abfragen am Tag)
+  let nextEvents = 0;
+  async function importAll() {
+    const jobs = [importSignups()];
+    if (Date.now() >= nextEvents) {
+      jobs.push(importEvents().then((today) => { nextEvents = today.length ? 0 : Date.now() + 30 * 60000; }));
+    }
+    await Promise.allSettled(jobs);   // Fehler steht in anm_error
+  }
   let pollTimer = null;
   function poll() {
     pollTimer = setTimeout(() => {
-      importSignups().catch(() => { /* Fehler steht in anm_error */ }).finally(poll);
+      importAll().finally(poll);
     }, wait.poll);
     if (pollTimer.unref) pollTimer.unref();
   }
 
   function start() {
     if (configured()) schedule(wait.start);
-    setTimeout(() => importSignups().catch(() => {}), wait.start).unref?.();
+    setTimeout(importAll, wait.start).unref?.();
     if (!pollTimer) poll();
   }
 
-  return { setup, upload, disable, status, start, build, schedule, signupSettings, saveSignup, importSignups, signupList, removeSignup };
+  return { setup, upload, disable, status, start, build, schedule, signupSettings, saveSignup, importSignups, signupList, removeSignup, importEvents, planSettings, setPlanKey };
 }
 
 module.exports = { createKopie };

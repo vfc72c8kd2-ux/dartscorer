@@ -310,6 +310,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   verzögert sein kann; neuere Anmeldung desselben Namens zählt wieder.
   **Nur „Ich bin dabei“** (Nutzerwunsch 12.12.2026: wer nicht kommt, ist uninteressant): Seite und Verwaltung zeigen nur Angemeldete;
   „Doch nicht dabei? Hier austragen“ speichert intern weiter `c: 0` (Pi trägt aus), wird aber nirgends angezeigt.
+- **Turniere von zuhause anlegen** (Nutzerwunsch 01.01.2027, Pi aus): Seite `/anmeldung/anlegen` im Worker, nur mit Schlüssel (`settings.anm_key`, zufällig; Link/QR
+  `#key=…`, am Handy localStorage `dm_plan_key`, Kopfzeile `X-DM-Key`; `reg:meta` enthält nur `keyHash`, dazu `templates` und `done`). Geplantes Turnier =
+  `e:<id>` mit Metadaten `{n, d, h, p, x, t}`, Anmeldungen `e:<id>:<Name>` (ein Präfix = eine Listen-Abfrage, 1000/Tag frei). Absagen = `x: 1` statt löschen (Liste
+  verzögert). Die Anmeldeseite zeigt `slots` (Training + Turniere). Pi: `importEvents` nur am Turniertag, Entwurf auch ohne Anmeldungen, in der Verwaltung
+  gelöscht → kommt nicht wieder; gemeinsamer Abgleich `pull` mit dem Training, Stand je Turnier in `anm_sync_<id>`.
 - **Fernseher-Startseite** `/tv` (Pi am Fernseher hat nur eine Maus): Auswahl „Turnier-Live“ (`/live?tv` im Rahmen) oder
   „Ligaspiel (3K Live)“ = externer Link aus der Verwaltung (Einstellungen → Fernseher, Tabelle `settings`, `GET /api/public/tv`),
   bildschirmfüllend per iframe (3K erlaubt Einbetten). Vergrößerung per − / + (iframe kleiner aufbauen + `scale`, localStorage

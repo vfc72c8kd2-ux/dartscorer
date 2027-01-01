@@ -167,7 +167,13 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   // Online-Anmeldung zum Training (Seite läuft bei Cloudflare, siehe server/kopie.js)
   app.get('/api/settings/anmeldung', admin, wrap(() => kopie.signupSettings()));
   app.put('/api/settings/anmeldung', admin, wrap((req) => kopie.saveSignup(req.body || {})));
-  app.post('/api/settings/anmeldung/import', admin, wrapAsync(() => kopie.importSignups()));
+  app.post('/api/settings/anmeldung/import', admin, wrapAsync(async () => {
+    const events = await kopie.importEvents();
+    return { ...(await kopie.importSignups()), events: events.map((e) => e.name) };
+  }));
+  // Turniere von zuhause anlegen: Schlüssel für die Seite /anmeldung/anlegen
+  app.get('/api/settings/planen', admin, wrap(() => kopie.planSettings()));
+  app.put('/api/settings/planen', admin, wrapAsync((req) => kopie.setPlanKey(req.body || {})));
   app.get('/api/settings/anmeldung/list', admin, wrapAsync(() => kopie.signupList()));
   app.post('/api/settings/anmeldung/remove', admin, wrapAsync((req) => kopie.removeSignup(req.body || {})));
   // Automatisches Update beim Hochfahren (deploy/auto-update.sh): Stand anzeigen, ein-/ausschalten

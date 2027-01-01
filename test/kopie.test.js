@@ -427,3 +427,115 @@ test('Anmeldeseite: eingebettetes Logo ist dasselbe wie public/icons/logo-klein.
   const worker = fs.readFileSync(path.join(root, 'deploy/cloudflare-kopie.mjs'), 'utf8');
   assert.ok(worker.includes(`const LOGO = '${svg}'`), 'Logo im Worker und in public/icons unterscheiden sich');
 });
+
+/** Turniere von zuhause: Pi eingerichtet, Seite „Turnier anlegen“ bei Cloudflare mit Schlüssel. */
+async function planSetup({ training = true } = {}) {
+  const { svc, cf, kopie } = setup();
+  svc.savePlayer({ name: 'Anna' });
+  const vorlage = svc.saveCompetition({ name: 'Vorlage 301', format: 'groups_ko', groups_count: 2, qualifiers: 2, start_score: 301, legs_to_win: 2, ko_legs_to_win: 3 });
+  svc.saveCompetition({ name: 'Anderes', format: 'ko', start_score: 501, ko_legs_to_win: 2 });
+  await assert.rejects(kopie.setPlanKey({ on: true }), /Zuerst die Kopie/);
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  if (training) kopie.saveSignup({ on: true, weekday: 3, code: '' });
+  const link = (await kopie.setPlanKey({ on: true })).link;
+  const key = new URL(link).hash.slice('#key='.length);
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  const call = async (path, now, body, k) => {
+    const r = await worker.fetch(new Request(`https://dart.meinverein.de${path}`, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...(k ? { 'x-dm-key': k } : {}) }, body: body && JSON.stringify(body) }), workerEnv(cf, now));
+    return { status: r.status, data: await r.json() };
+  };
+  return { svc, cf, kopie, key, vorlage,
+    plan: (now, body, k = key) => call('/anmeldung/anlegen/api', now, body, k),
+    signup: (now, body) => call('/anmeldung/api', now, body) };
+}
+
+test('Turnier von zuhause: nur mit Schlüssel, erscheint bei der Anmeldung, der Pi legt es am Turniertag an', async () => {
+  const { svc, cf, kopie, key, vorlage, plan, signup } = await planSetup();
+  const di = '2026-12-29T18:00:00Z';                        // Dienstag; Training Mittwoch 30.12., Turnier Freitag 01.01.
+  assert.ok(key.length >= 32);
+  assert.ok(!Object.values(cf.state.kv).some((e) => e.value.toString().includes(key)), 'Schlüssel liegt nur als Prüfsumme bei Cloudflare');
+  const turnier = { name: 'Neujahrsturnier', date: '2027-01-01', time: '18:30', template: vorlage.id };
+  assert.strictEqual((await plan(di, turnier, 'falsch')).status, 403);
+  assert.strictEqual((await plan(di, turnier, '')).status, 403);
+  assert.strictEqual((await plan(di, undefined, 'falsch')).status, 403, 'auch Lesen nur mit Schlüssel');
+  for (const falsch of [{ name: 'x' }, { date: '2026-12-28' }, { date: '2027-02-30' }, { date: '' }, { time: '25:00' }]) {
+    assert.strictEqual((await plan(di, { ...turnier, ...falsch })).status, 400, JSON.stringify(falsch));
+  }
+  let r = await plan(di, turnier);
+  assert.strictEqual(r.status, 200);
+  const id = r.data.saved;
+  assert.deepStrictEqual(r.data.templates.find((t) => t.id === vorlage.id).info, 'Gruppen und K.-o., 301, Gruppen Best of 3, K.-o. Best of 5');
+  // Anmeldeseite: Training und Turnier, jeder wählt
+  r = await signup(di);
+  assert.deepStrictEqual(r.data.slots.map((s) => [s.title, s.when]), [['Training', 'Mittwoch, 30.12.2026'], ['Neujahrsturnier', 'Freitag, 01.01.2027, 18:30\u00a0Uhr']]);
+  await signup(di, { name: 'Anna', coming: true, slot: id });
+  r = await signup(di, { name: 'Gast Gerd', coming: true, slot: id });
+  await signup(di, { name: 'Bernd', coming: true });
+  r = await signup(di);
+  assert.deepStrictEqual(r.data.slots.map((s) => s.list.map((x) => x.name)), [['Bernd'], ['Anna', 'Gast Gerd']]);
+  assert.strictEqual((await signup(di, { name: 'Carla', coming: true, slot: 'e00000000' })).status, 409);
+  assert.strictEqual((await plan(di)).data.events[0].count, 2);
+  // Ändern behält die Anmeldungen
+  await plan(di, { ...turnier, id, time: '19:00' });
+  r = await signup(di);
+  assert.strictEqual(r.data.slots[1].when, 'Freitag, 01.01.2027, 19:00\u00a0Uhr');
+  assert.strictEqual(r.data.slots[1].list.length, 2);
+  // Verwaltung: Liste und Entfernen
+  const l = await kopie.signupList({ now: new Date(di) });
+  assert.deepStrictEqual(l.events.map((e) => [e.name, e.list.length]), [['Neujahrsturnier', 2]]);
+  // Vorher passiert am Pi nichts, am Turniertag kommt der Entwurf
+  const count = () => svc.listCompetitions().length;
+  const before = count();
+  await kopie.importEvents({ now: new Date('2026-12-31T18:00:00Z') });
+  assert.strictEqual(count(), before);
+  const fr = { now: new Date('2027-01-01T15:00:00Z') };
+  await kopie.importEvents(fr);
+  const comp = svc.getCompetition(svc.listCompetitions().find((c) => c.name === 'Neujahrsturnier').id);
+  assert.deepStrictEqual([comp.status, comp.date, comp.format, comp.start_score], ['draft', '2027-01-01', 'groups_ko', 301]);
+  assert.deepStrictEqual(comp.entrants.map((e) => e.name).sort(), ['Anna', 'Gast Gerd']);
+  await kopie.importEvents(fr);
+  assert.strictEqual(count(), before + 1, 'nicht doppelt');
+  await kopie.removeSignup({ key: `e:${id}:${encodeURIComponent('gast gerd')}` });
+  assert.deepStrictEqual(svc.getCompetition(comp.id).entrants.map((e) => e.name), ['Anna']);
+  // Von Hand geändert: bleibt, neue Anmeldungen kommen dazu
+  svc.setEntrants(comp.id, []);
+  await signup('2027-01-01T15:30:00Z', { name: 'Carla', coming: true, slot: id });
+  await signup('2027-01-01T15:31:00Z', { name: 'Dirk', coming: true, slot: id });
+  await kopie.importEvents(fr);
+  assert.deepStrictEqual(svc.getCompetition(comp.id).entrants.map((e) => e.name).sort(), ['Carla', 'Dirk']);
+  // Gestartet: keine Anmeldung und keine Änderung mehr
+  svc.startCompetition(svc.saveCompetition({ ...comp, format: 'ko' }, comp.id).id);
+  await kopie.upload();
+  r = await signup('2027-01-01T17:00:00Z');
+  assert.deepStrictEqual(r.data.slots.map((s) => s.title), ['Training']);
+  assert.strictEqual((await plan('2027-01-01T17:00:00Z', { ...turnier, id })).status, 404);
+});
+
+test('Turnier von zuhause: absagen, neuer Schlüssel, ausschalten, auch ohne Online-Anmeldung zum Training', async () => {
+  const { svc, kopie, key, plan, signup } = await planSetup({ training: false });
+  const now = '2026-12-29T18:00:00Z';
+  assert.strictEqual((await signup(now)).data.on, false, 'nichts geplant, Training aus');
+  const a = (await plan(now, { name: 'Neujahrsturnier', date: '2027-01-01' })).data.saved;
+  const b = (await plan(now, { name: 'Dreikönigsturnier', date: '2027-01-06' })).data.saved;
+  assert.deepStrictEqual((await signup(now)).data.slots.map((s) => s.title), ['Neujahrsturnier', 'Dreikönigsturnier']);
+  assert.strictEqual((await signup(now, { name: 'Anna', coming: true })).status, 409, 'Training ist aus');
+  await plan(now, { id: a, cancel: true });
+  assert.deepStrictEqual((await signup(now)).data.slots.map((s) => s.id), [b]);
+  await kopie.importEvents({ now: new Date('2027-01-01T12:00:00Z') });
+  assert.ok(!svc.listCompetitions().some((c) => c.name === 'Neujahrsturnier'), 'abgesagt → wird nicht angelegt');
+  // In der Verwaltung gelöscht → kommt beim nächsten Abgleich nicht zurück
+  const drei = { now: new Date('2027-01-06T12:00:00Z') };
+  await kopie.importEvents(drei);
+  svc.deleteCompetition(svc.listCompetitions().find((c) => c.name === 'Dreikönigsturnier').id);
+  await kopie.importEvents(drei);
+  assert.ok(!svc.listCompetitions().some((c) => c.name === 'Dreikönigsturnier'));
+  // Neuer Schlüssel: der alte gilt nicht mehr
+  const neu = new URL((await kopie.setPlanKey({ on: true })).link).hash.slice(5);
+  assert.notStrictEqual(neu, key);
+  assert.strictEqual((await plan(now)).status, 403);
+  assert.strictEqual((await plan(now, undefined, neu)).status, 200);
+  await kopie.setPlanKey({ on: false });
+  assert.strictEqual((await plan(now, undefined, neu)).status, 403);
+  assert.strictEqual((await plan(now, undefined, '')).status, 403);
+});
