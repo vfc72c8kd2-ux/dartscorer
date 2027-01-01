@@ -287,7 +287,7 @@ html:not([data-mode="dark"]) .tn-sub a.on { background: var(--color-accent-deep)
 .tg-n { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
 .tg-avg, .tg-side.win .tg-avg { min-width: 3.1rem; text-align: center; border: 0; background: var(--color-paper-3); color: var(--color-ink-2); }
 .tg-side.win .tg-avg { background: var(--color-accent-soft); color: var(--color-accent-deep); }
-.tg-legs { width: auto; }
+.tg-legs { width: auto; text-align: center; } /* mittig untereinander: die 1 ist in der Anzeigetafel-Schrift schmaler als die 0 */
 .tg-stats { width: 2.25rem; height: 2.25rem; border: 0; } .tg-stats svg { fill: var(--color-accent); }
 .tg:hover .tg-stats, .tg:active .tg-stats { background: var(--color-accent-soft); } .tg:hover .tg-stats svg, .tg:active .tg-stats svg { fill: var(--color-accent-deep); }
 .tg:disabled { padding-block: var(--space-xs); color: var(--color-ink-2); }
