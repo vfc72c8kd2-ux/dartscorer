@@ -128,10 +128,10 @@ const ttl = (date, now) => ({ expirationTtl: Math.max(3600, Math.round((Date.par
 
 async function anmeldung(request, env, url) {
   const path = url.pathname.replace(/\/$/, '');
-  if (path === '/anmeldung') return signupPage();
-  if (path === '/anmeldung/anlegen') return planPage();
-  if (path !== '/anmeldung/api' && path !== '/anmeldung/anlegen/api') return json({ error: 'Nicht gefunden.' }, 404);
+  if (!['/anmeldung', '/anmeldung/anlegen'].includes(path) && path !== '/anmeldung/api' && path !== '/anmeldung/anlegen/api') return json({ error: 'Nicht gefunden.' }, 404);
   const meta = await env.KOPIE.get('reg:meta', { type: 'json' }).catch(() => null);
+  if (path === '/anmeldung') return signupPage(meta || {});
+  if (path === '/anmeldung/anlegen') return planPage(meta || {});
   const now = env.TEST_NOW ? new Date(env.TEST_NOW) : new Date();
   if (path === '/anmeldung/anlegen/api') return plan(request, env, meta || {}, now);
   const off = () => json({ on: false, error: 'Die Online-Anmeldung ist gerade nicht eingeschaltet.' }, request.method === 'POST' ? 403 : 200);
@@ -232,7 +232,7 @@ button.yes{background:var(--blue);border-color:var(--blue);color:#fff;font-size:
 button.out{background:none;border:0;padding:.4rem;color:var(--muted);font-weight:500;text-decoration:underline;text-underline-offset:3px;justify-self:center}
 .msg{margin:.8rem 0 0;font-weight:600}.msg.ok{color:var(--go)}.msg.err{color:var(--no)}
 h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{padding:.35rem 0;border-bottom:1px solid var(--line)}li:last-child{border-bottom:0}
-.muted{color:var(--muted)}a{color:var(--blue-d)}footer{text-align:center;margin-top:1.5rem}
+.muted{color:var(--muted)}a{color:var(--blue-d)}footer{display:flex;flex-wrap:wrap;justify-content:center;gap:.2rem 1.2rem;margin-top:1.5rem}footer a{padding:.6rem 0}
 a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 select{width:100%;font:inherit;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 [hidden]{display:none!important}li{overflow-wrap:anywhere}
@@ -240,7 +240,7 @@ fieldset{border:0;margin:0 0 1rem;padding:0;display:grid;gap:.6rem}legend{font-w
 .slot{display:flex;align-items:center;gap:.8rem;margin:0;padding:.85rem 1rem;background:var(--card);border:2px solid var(--line);border-radius:14px;cursor:pointer;font-weight:400}
 .slot:has(input:checked){border-color:var(--blue)}.slot:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}.slot input{width:1.25rem;height:1.25rem;margin:0;flex:none;accent-color:var(--blue)}
 .slot span{flex:1;min-width:0}.slot strong{display:block;font-size:1.1rem;line-height:1.3;overflow-wrap:anywhere}.slot small{color:var(--muted);font-size:.95rem}.slot b{white-space:nowrap;font-weight:600}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}.two>div{min-width:0}.hint{color:var(--muted);font-size:.95rem;margin:.35rem 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}.two>div{min-width:0}.hint{color:var(--muted);font-size:.95rem;margin:.35rem 0 0}.note{margin-top:1rem;padding-top:.8rem;border-top:1px solid var(--line)}
 .ev{padding:.9rem 0}.ev:first-child{padding-top:0}.ev:last-child{padding-bottom:0}.ev strong{display:block;font-size:1.1rem}.ev-btns{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:.6rem}.ev-btns button{padding:.75rem .7rem;font-size:.95rem}.ev-btns .del{color:var(--no)}
 `;
 
@@ -252,7 +252,11 @@ ${body}
 ${script}
 </script></body></html>`, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-dartscorer': 'kopie' } });
 
-function signupPage() {
+/** Links zu Impressum und Datenschutz, sobald sie in der Verwaltung eingeschaltet sind (meta.legal). */
+const escapeAttr = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+const legalLinks = (meta) => (meta.legal ? `<a href="${escapeAttr(meta.legal.imprint)}">Impressum</a><a href="/turnier#/datenschutz">Datenschutz</a>` : '');
+
+function signupPage(meta) {
   return pageOf('Anmeldung', `<h1>Anmeldung</h1><p class="sub" id="label">Wird geladen …</p>
 <fieldset id="slots" hidden><legend>Wofür meldest du dich an?</legend></fieldset>
 <div class="card" id="form" hidden>
@@ -260,9 +264,10 @@ function signupPage() {
 <datalist id="names"></datalist>
 <div id="code-box" hidden><label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe"></div>
 <div class="btns"><button class="yes" id="yes" type="button">Ich bin dabei</button><button class="out" id="no" type="button">Doch nicht dabei? Hier austragen</button></div>
-<p class="msg" id="msg" role="status" hidden></p></div>
+<p class="msg" id="msg" role="status" hidden></p>
+<p class="hint note">Dein Name steht danach hier in der Liste, und deine Ergebnisse und Statistiken sind auf der Turnierseite im Internet für alle zu sehen. Ein Spitzname geht auch. Bist du unter 16, nimm bitte einen Spitznamen, solange deine Eltern uns kein Okay für deinen vollen Namen gegeben haben.${meta.legal ? ' <a href="/turnier#/datenschutz">Mehr zum Datenschutz</a>' : ''}</p></div>
 <div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul></div>
-<footer><a href="/turnier">Turniere &amp; Statistiken</a></footer>`, `const $=(id)=>document.getElementById(id);let needsCode=false,data=null,slot=location.hash.slice(1);
+<footer><a href="/turnier">Turniere &amp; Statistiken</a>${legalLinks(meta)}</footer>`, `const $=(id)=>document.getElementById(id);let needsCode=false,data=null,slot=location.hash.slice(1);
 const store={get(k){try{return localStorage.getItem(k)||''}catch(e){return ''}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const el=(tag,text)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;};
 $('name').value=store.get('dm_anm_name');$('code').value=store.get('dm_anm_code');
@@ -305,7 +310,7 @@ $('yes').onclick=()=>send(true);$('no').onclick=()=>send(false);load();`);
 }
 
 /** Seite „Turnier anlegen“. Der Schlüssel kommt über den Link aus der Verwaltung (#key=…, geht nie an einen Server) und bleibt auf dem Gerät. */
-function planPage() {
+function planPage(meta) {
   return pageOf('Turnier anlegen', `<h1>Turnier anlegen</h1><p class="sub" id="label">Wird geladen …</p>
 <form class="card" id="form" hidden novalidate>
 <h2 id="f-title">Neues Turnier</h2>

@@ -9,6 +9,7 @@ const checks = new Map();   // id -> { slot, score, darts, leg, visitId, timer }
 // TV-Modus (/live?tv): ganzer Bildschirm, Kacheln füllen den Fernseher je nach Anzahl der Spiele
 const TV = new URLSearchParams(location.search).has('tv');
 if (TV) document.body.classList.add('tv');
+else legalFooter();
 let nextUp = [];           // je Board die nächste Begegnung (wie am Tablet)
 
 const es = liveStream({

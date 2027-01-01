@@ -1465,7 +1465,7 @@ function createService(db, emitter) {
   const { publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, fixtureHighlights, playerStats } = createStats({
     q, getComp, getFx, getGame, getCompetition, listCompetitions, notFound, entrantRows, fixtureRows, isThird,
   });
-  const { tvSettings, savePublicUrl, saveTvSettings } = createSettings({
+  const { tvSettings, savePublicUrl, saveTvSettings, legalSettings, saveLegal, publicLegal } = createSettings({
     q, events,
   });
 
@@ -1475,7 +1475,7 @@ function createService(db, emitter) {
     listBoards, saveBoard, deleteBoard, liveNext,
     listCompetitions, getCompetition, saveCompetition, setEntrants, changeEntrants, deleteCompetition, startCompetition,
     publicYears, yearStats, publicPlayers, playerProfile, gameDetail, publicCompetitions, publicCompetition, records, playerStats, setBullFinish, setThrower,
-    listGames, getGame, createFriendly, setBoard, setStarter, announcedElsewhere, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl,
+    listGames, getGame, createFriendly, setBoard, setStarter, announcedElsewhere, openGame, closeGame, setLineup, setMarker, addVisit, undoVisit, correctVisit, abortGame, setResult, clearResult, withdrawEntrant, reinstateEntrant, setHalfLineup, setSquad, swapHomeAway, fixtureHighlights, deleteGame, deleteIdleFriendlies, tvSettings, saveTvSettings, savePublicUrl, legalSettings, saveLegal, publicLegal,
   };
 }
 

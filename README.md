@@ -472,6 +472,13 @@ Training Vorrang). Danach gelten Name, Datum und Spielmodus des Entwurfs in der 
 Der Schlüssel erlaubt nur das Planen, im Speicher bei Cloudflare steht davon nur die Prüfsumme; „Neuer Schlüssel“ sperrt alle
 bisherigen Handys. (`/api/settings/planen`)
 
+**Impressum und Datenschutz** (Einstellungen → „Impressum und Datenschutz“): Angaben des Vereins eintragen, mit „ansehen“ prüfen und dann
+**„Auf den öffentlichen Seiten anzeigen“** anhaken. Ohne Häkchen sehen nur angemeldete Admins die Vorschau. Links stehen unten auf der Turnierseite, der
+Live-Ansicht (nicht am Fernseher) und der Anmeldeseite; die Texte liegen unter `/turnier#/impressum` und `/turnier#/datenschutz`, also auch in der Kopie bei Cloudflare.
+Gibt es schon ein Impressum auf der Vereinsseite, reicht dessen Link. Der Datenschutztext nennt Online-Anmeldung und Cloudflare nur, wenn sie
+eingerichtet sind. Die Anmeldeseite weist immer darauf hin, dass Name und Ergebnisse im Internet zu sehen sind. Anmeldungen zum
+Training werden nach einem halben Jahr bei Cloudflare gelöscht. Die Texte sind ein Vorschlag, keine Rechtsberatung. (`/api/settings/legal`, `/api/public/legal`)
+
 Tests: `npm test` (Regeln und Server) und `npm run test:ui` (Bedienung von Tablet, Verwaltung und Turnierseite im Browser, braucht
 Playwright mit Chromium: `npm install --no-save playwright && npx playwright install chromium`). Dieselben Tests laufen bei jedem Hochladen nach `main`, `dev` und `claude/…` automatisch auf GitHub
 (`.github/workflows/tests.yml`, Reiter **Actions**; grüner Haken bzw. rotes Kreuz am Commit).

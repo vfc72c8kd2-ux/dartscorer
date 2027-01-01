@@ -1,5 +1,5 @@
 'use strict';
-/* Einstellungen für Fernseher und Internetadresse (Tabelle settings). Teil von server/service.js. */
+/* Einstellungen für Fernseher, Internetadresse, Impressum und Datenschutz (Tabelle settings). Teil von server/service.js. */
 const { userError } = require('../shared/game');
 
 function createSettings({
@@ -47,7 +47,40 @@ function createSettings({
     return tvSettings();
   }
 
-  return { tvSettings, savePublicUrl, saveTvSettings };
+  // ---------- Impressum und Datenschutz (Nutzerwunsch 02.01.2027) ----------
+  // Angaben des Vereins als JSON in „legal“. Öffentlich erst mit Häkchen „on“, vorher nur als Vorschau für Admins.
+  const LEGAL = {
+    name: 'Vereinsname', street: 'Straße und Hausnummer', city: 'PLZ und Ort', board: 'Vertreten durch', email: 'E-Mail',
+    phone: 0, court: 0, register: 0, vat: 0, editor: 0, dpo: 0, imprint_url: 0, // freiwillig oder nur, wenn vorhanden
+  };
+  function legalSettings() {
+    const row = q("SELECT value FROM settings WHERE key='legal'").get();
+    const saved = row ? JSON.parse(row.value) : {};
+    return { on: !!saved.on, ...Object.fromEntries(Object.keys(LEGAL).map((k) => [k, saved[k] || ''])) };
+  }
+
+  function saveLegal(data) {
+    const next = { on: !!data.on };
+    for (const k of Object.keys(LEGAL)) next[k] = String(data[k] || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+    if (next.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(next.email)) throw userError('Bitte eine gültige E-Mail-Adresse eintragen.');
+    if (next.imprint_url && !/^https?:\/\/[^\s]+$/i.test(next.imprint_url)) throw userError('Bitte den vollständigen Link zum Impressum eintragen, der mit https:// beginnt.');
+    const missing = Object.keys(LEGAL).filter((k) => LEGAL[k] && !next[k]).map((k) => LEGAL[k]);
+    if (next.on && missing.length) throw userError(`Zum Veröffentlichen fehlt noch: ${missing.join(', ')}.`);
+    q("INSERT INTO settings (key, value) VALUES ('legal', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(JSON.stringify(next));
+    events.emit('tv'); // stößt auch das Hochladen der Kopie an
+    return legalSettings();
+  }
+
+  /** Für die öffentlichen Seiten. draft = Vorschau für Admins. Der Datenschutztext nennt nur, was wirklich eingeschaltet ist. */
+  function publicLegal({ draft = false } = {}) {
+    const legal = legalSettings();
+    if (!legal.on && !draft) return { on: false };
+    const has = (k) => !!(q('SELECT value FROM settings WHERE key=?').get(k) || {}).value;
+    const signup = (q("SELECT value FROM settings WHERE key='anm_on'").get() || {}).value === '1' || has('anm_key');
+    return { ...legal, signup, internet: has('public_url'), copy: has('kopie_token') };
+  }
+
+  return { tvSettings, savePublicUrl, saveTvSettings, legalSettings, saveLegal, publicLegal };
 }
 
 module.exports = { createSettings };

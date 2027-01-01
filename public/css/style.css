@@ -348,3 +348,12 @@ button.icon { min-width: 32px; padding: 0; font-size: var(--text-lg); }
   .admin button.icon { min-width: 44px; }
   .admin .fx-link { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* ---------- Impressum und Datenschutz ---------- */
+.legal-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 var(--space-lg); padding: 0 var(--gutter) var(--space-lg); font-size: var(--text-sm); color: var(--color-muted); }
+.legal-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.legal-text { overflow-wrap: anywhere; }
+.legal-text > * { max-width: 42rem; }
+.legal-text h2 { margin: var(--space-lg) 0 var(--space-2xs); font-size: var(--text-lg); }
+.legal-text h2:first-child { margin-top: 0; }
+.legal-text p { margin: 0 0 var(--space-sm); }

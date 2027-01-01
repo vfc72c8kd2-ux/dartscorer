@@ -166,6 +166,27 @@ test('Fernseher: Link für Ligaspiele speichern (nur Admin), öffentlich lesbar'
   assert.strictEqual((await anon('GET', '/api/public/tv')).data.public_url, 'https://dart.verein.de');
 });
 
+test('Impressum und Datenschutz: erst mit Häkchen öffentlich, Vorschau nur für Admins', async (t) => {
+  const { server, base } = await startServer();
+  t.after(() => server.close());
+  const anon = client(base);
+  const admin = client(base);
+  await admin('POST', '/api/auth/setup', { username: 'chef', password: 'geheim123' });
+  assert.strictEqual((await anon('GET', '/api/settings/legal')).status, 401);
+  assert.strictEqual((await anon('PUT', '/api/settings/legal', { name: 'X' })).status, 401);
+  const club = { name: 'DC Test', street: 'Testweg 1', city: '12345 Teststadt', board: 'Test Person' };
+  assert.strictEqual((await admin('PUT', '/api/settings/legal', { ...club })).status, 200, 'Entwurf darf unvollständig sein');
+  assert.deepStrictEqual((await anon('GET', '/api/public/legal')).data, { on: false });
+  assert.strictEqual((await admin('GET', '/api/public/legal')).data.name, 'DC Test');
+  const r = await admin('PUT', '/api/settings/legal', { ...club, on: true });
+  assert.strictEqual(r.status, 400);
+  assert.match(r.data.error, /fehlt noch: E-Mail/);
+  assert.strictEqual((await admin('PUT', '/api/settings/legal', { imprint_url: 'javascript:alert(1)' })).status, 400);
+  await admin('PUT', '/api/settings/legal', { ...club, email: 'test@example.org', on: true });
+  const pub = (await anon('GET', '/api/public/legal')).data;
+  assert.deepStrictEqual([pub.on, pub.name, pub.signup, pub.internet, pub.copy], [true, 'DC Test', false, false, false]);
+});
+
 test('Spiel starten am Tablet: sofort live, freies Spiel ohne Wurf verlassen = gelöscht, Aufräumen', async (t) => {
   const { server, base } = await startServer();
   t.after(() => server.close());

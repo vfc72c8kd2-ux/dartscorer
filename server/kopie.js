@@ -80,6 +80,7 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     const comps = svc.publicCompetitions();
     api['/api/public/competitions'] = JSON.stringify(comps);
     put('/api/public/tv', () => svc.tvSettings());
+    put('/api/public/legal', () => svc.publicLegal());
     // Spielerseiten nur aus beendeten Turnieren und Ligabegegnungen (sonst zu viele Schreibvorgänge an einem Abend)
     const players = svc.publicPlayers({ doneOnly: true });
     api['/api/public/players'] = JSON.stringify(players);
@@ -185,12 +186,14 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
       .map((r) => ({ slot: r.key.slice('anm_comp_'.length), comp: compOf(r.value) }));
     const closed = all.filter((r) => !SLOT.test(r.slot) && r.comp && r.comp.status !== 'draft').map((r) => r.slot).sort().slice(-10);
     // geplante Turniere: gestartet oder von der Turnierleitung gelöscht → keine Anmeldung mehr
+    const legal = svc.publicLegal();
     const done = all.filter((r) => SLOT.test(r.slot) && (!r.comp || r.comp.status !== 'draft')).map((r) => r.slot);
     return {
       on: st.on, weekday: st.weekday, title: 'Training',
       codeHash: st.code ? sha(st.code.trim().toLowerCase()) : '',
       names: svc.listPlayers().map((p) => p.name).sort((a, b) => a.localeCompare(b, 'de')),
       closed,
+      ...(legal.on ? { legal: { imprint: legal.imprint_url || '/turnier#/impressum' } } : {}),
       ...(get('anm_key') ? { keyHash: sha(get('anm_key')), templates: planTemplates(), done } : {}),
     };
   }
@@ -331,7 +334,19 @@ function createKopie({ db, svc, events, fetchImpl = (...a) => fetch(...a), apiBa
     if (!configured() || !signupOn()) return { ...signupSettings(), skipped: 'aus' };
     const day = berlinDay(now);
     if (weekdayOf(day) !== signupSettings().weekday) return { ...signupSettings(), skipped: 'kein Trainingstag' };
+    await forgetOldSignups(day);
     return pull(day, () => signupKeys(day), () => createTraining(day));
+  }
+
+  /** Anmeldungen früherer Trainings nach einem halben Jahr löschen (so steht es im Datenschutztext), einmal je Trainingstag. */
+  async function forgetOldSignups(day) {
+    if (get('anm_cleaned') === day) return;
+    try {
+      const old = berlinDay(new Date(Date.parse(`${day}T12:00:00Z`) - 180 * 864e5));
+      const keys = (await kvKeys('s:')).map((k) => k.name).filter((k) => k.slice(2, 12) < old);
+      if (keys.length) await cf('POST', `${kvBase()}/bulk/delete`, { body: keys });
+      set('anm_cleaned', day);
+    } catch { /* beim nächsten Abholen noch einmal */ }
   }
 
   /** Geplante Turniere, die heute stattfinden, mit ihren Anmeldungen abholen. Gibt die Turniere von heute zurück. */

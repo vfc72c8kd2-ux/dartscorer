@@ -247,6 +247,37 @@ test('Einstellungen zugeklappt mit Stand, Kopfzeile am Laptop in einer Reihe', {
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Impressum und Datenschutz: Vorschau mit fehlenden Angaben, danach Links auf Turnier- und Live-Seite', { skip }, async (t) => {
+  const e = await setup(t);
+  const { page } = e;
+  await page.goto(`${e.base}/turnier#/impressum`);
+  await page.getByText('Vereinsname fehlt noch').waitFor();
+  assert.strictEqual(await page.locator('.legal-links').count(), 0);
+  await page.goto(`${e.base}/#/settings`);
+  const card = page.locator('.set-card', { hasText: 'Impressum und Datenschutz' });
+  await card.locator('summary').first().click();
+  const fill = (label, value) => card.getByLabel(label).fill(value);
+  await fill('Vereinsname', 'DC Test');
+  await fill('Straße und Hausnummer', 'Testweg 1');
+  await fill('PLZ und Ort', '12345 Teststadt');
+  await fill('Vertreten durch', 'Test Person');
+  await card.getByLabel('Auf den öffentlichen Seiten anzeigen').check();
+  await card.locator('button', { hasText: 'Speichern' }).click();
+  await page.getByText('Zum Veröffentlichen fehlt noch: E-Mail').waitFor();
+  await card.getByLabel('E-Mail').fill('test@example.org');
+  await card.locator('button', { hasText: 'Speichern' }).click();
+  await card.getByText('auf den öffentlichen Seiten verlinkt').waitFor();
+  await page.goto(`${e.base}/live`);
+  await page.locator('.legal-links a', { hasText: 'Datenschutz' }).click();
+  await page.locator('.legal-text').getByText('Wer ist verantwortlich?').waitFor();
+  await page.locator('.legal-text').getByText('Jugendliche unter 16').waitFor();
+  assert.ok(!(await page.locator('.legal-text').innerText()).match(/fehlt noch|Cloudflare|Online-Anmeldung/));
+  await page.goto(`${e.base}/live?tv`);
+  await page.waitForTimeout(300);
+  assert.strictEqual(await page.locator('.legal-links').count(), 0);
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Verwaltung: Teilnehmer ändern wirft inzwischen online Angemeldete nicht hinaus', { skip }, async (t) => {
   const e = await setup(t);
   const [anna, ben, cem, dora] = e.players;
@@ -505,7 +536,7 @@ test('Verwaltung und öffentliche Seiten laden ohne Fehler', { skip }, async (t)
     await e.page.locator('#app h1', { hasText: title }).first().waitFor();
     const heads = await e.page.locator('#app h2').allInnerTexts();
     if (path === 'boards') assert.deepStrictEqual(heads, ['Spielaufruf']);
-    if (path === 'settings') assert.deepStrictEqual(heads, ['Fernseher', 'Von außen erreichbar', 'Kopie bei Cloudflare', 'Online-Anmeldung zum Training', 'Turniere von zuhause', 'Updates']);
+    if (path === 'settings') assert.deepStrictEqual(heads, ['Fernseher', 'Von außen erreichbar', 'Kopie bei Cloudflare', 'Online-Anmeldung zum Training', 'Turniere von zuhause', 'Impressum und Datenschutz', 'Updates']);
   }
   for (const [url, sel] of [['/live', '#app h1'], ['/tv', 'iframe'], ['/turnier', '.tn-item'],
     ...['spiele', 'tabelle', 'statistik', 'rekorde'].map((x) => [`/turnier#/c/${c}/${x}`, '.tn-body'])]) {

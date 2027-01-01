@@ -539,3 +539,28 @@ test('Turnier von zuhause: absagen, neuer Schlüssel, ausschalten, auch ohne Onl
   assert.strictEqual((await plan(now, undefined, neu)).status, 403);
   assert.strictEqual((await plan(now, undefined, '')).status, 403);
 });
+
+test('Anmeldeseite: Hinweis auf Veröffentlichung, Links zu Impressum und Datenschutz nur wenn eingeschaltet, alte Anmeldungen gelöscht', async () => {
+  const { svc, cf, kopie } = setup();
+  svc.savePublicUrl({ public_url: 'https://dart.meinverein.de' });
+  await kopie.setup({ token: 'geheim' });
+  kopie.saveSignup({ on: true, weekday: 3 });
+  await kopie.upload();
+  const worker = (await import('../deploy/cloudflare-kopie.mjs')).default;
+  const html = async (path = '/anmeldung') => (await worker.fetch(new Request(`https://dart.meinverein.de${path}`), workerEnv(cf, '2026-12-08T10:00:00Z'))).text();
+  assert.match(await html(), /im Internet für alle zu sehen[\s\S]*unter 16/);
+  assert.ok(!/Impressum|datenschutz/.test(await html()));
+  const club = { on: true, name: 'DC Test', street: 'Testweg 1', city: '12345 Teststadt', board: 'Test Person', email: 'test@example.org' };
+  svc.saveLegal(club);
+  await kopie.upload();
+  assert.match(await html(), /href="\/turnier#\/impressum"[\s\S]*href="\/turnier#\/datenschutz"/);
+  const legal = JSON.parse(text(cf, 'a:/api/public/legal'));
+  assert.deepStrictEqual([legal.name, legal.signup, legal.internet, legal.copy], ['DC Test', true, true, true]);
+  svc.saveLegal({ ...club, imprint_url: 'https://verein.example/impressum?a="b' });
+  await kopie.upload();
+  assert.match(await html(), /href="https:\/\/verein\.example\/impressum\?a=&quot;b"/);
+  // Anmeldungen früherer Trainings: nach einem halben Jahr weg, jüngere bleiben
+  for (const day of ['2026-06-03', '2026-09-02']) cf.state.kv[`s:${day}:anna`] = { value: Buffer.from('1'), metadata: { n: 'Anna', c: 1, t: `${day}T10:00:00Z` } };
+  await kopie.importSignups({ now: new Date('2026-12-09T10:00:00Z') });
+  assert.deepStrictEqual(Object.keys(cf.state.kv).filter((k) => k.startsWith('s:')), ['s:2026-09-02:anna']);
+});

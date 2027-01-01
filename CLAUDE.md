@@ -406,6 +406,11 @@ alles in einer Zeile (bis 1600 px ohne Benutzername). Tabellen ≤ 640 px ohne s
 (`.cell-sub`), Spielaufruf als Karten (`.games-table`), Spieler löschen im Fenster „Bearbeiten“ (`.only-phone`). Nicht die Klasse `wide`
 nehmen, die gehört den breiten Fenstern (`dialog.wide`). K.-o.-Baum bleibt seitlich wischbar.
 
+**Impressum und Datenschutz** (Nutzerwunsch 02.01.2027; `settings.legal`, `saveLegal`/`publicLegal` in settings.js, `legalCard`, `viewImprint`/`viewPrivacy` in turnier.js):
+als `/turnier#/impressum` und `#/datenschutz`, weil der Tunnel nur bestimmte Pfade freigibt und die Kopie sie so mitliefert. Öffentlich erst mit Häkchen, vorher Vorschau
+für Admins. Der Text nennt nur, was eingeschaltet ist: **Speichert oder überträgt eine Änderung neue Daten über Personen, den Datenschutztext (`viewPrivacy`) anpassen.**
+Anmeldeseite: fester Hinweis, dass Name und Ergebnisse im Internet stehen. Es spielen Jugendliche unter 16 mit (02.01.2027): voller Name nur mit Okay der Eltern, sonst Spitzname (steht in beiden Texten, das Programm prüft es nicht). Trainings-Anmeldungen löscht `forgetOldSignups` nach 180 Tagen.
+
 **Seite „Einstellungen“** (Nutzerwunsch 21.12.2026, `#/settings`): Fernseher, Von außen erreichbar, Kopie bei Cloudflare, Online-Anmeldung, Updates
 (vorher alle unter „Boards“). **Jede Einstellung zugeklappt** (Nutzerwunsch 24.12.2026, `settingCard`): Name, kurzer Stand, an/aus/Fehler; Antippen öffnet,
 Erklärungen darin unter „Erklärung“ (`info`); „Boards“ zeigt nur noch Boards und Spielaufruf. Die Seite wird bei Live-Ereignissen nicht neu gezeichnet

@@ -145,6 +145,16 @@ function swapContent(root, node) {
   document.body.prepend(h('button.skip', { type: 'button', onclick: () => main.focus() }, 'Zum Inhalt springen'));
 })();
 
+/** Impressum und Datenschutz unten auf den öffentlichen Seiten, sobald sie in den Einstellungen eingeschaltet sind. */
+async function legalFooter() {
+  try {
+    const l = await (await fetch('/api/public/legal')).json();
+    if (!l.on) return;
+    document.querySelector('main').after(h('footer.legal-links',
+      h('a', { href: l.imprint_url || '/turnier#/impressum' }, 'Impressum'), h('a', { href: '/turnier#/datenschutz' }, 'Datenschutz')));
+  } catch { /* ohne Verbindung keine Links */ }
+}
+
 const STATUS_LABEL = { waiting: 'wartet', pending: 'offen', live: 'live', finished: 'beendet', bye: 'Freilos' };
 function statusBadge(status) {
   return h('span.badge.' + status, STATUS_LABEL[status] || status);

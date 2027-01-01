@@ -158,6 +158,9 @@ function createApp(db, { kopieOptions = {}, updateOptions = {} } = {}) {
   // ---------- Statistiken (öffentlich, nur lesend) ----------
   app.get('/api/public/tv', wrap(() => svc.tvSettings()));
   app.put('/api/settings/tv', admin, wrap((req) => svc.saveTvSettings(req.body || {})));
+  app.get('/api/public/legal', wrap((req) => svc.publicLegal({ draft: !!req.user && req.user.role === 'admin' })));
+  app.get('/api/settings/legal', admin, wrap(() => svc.legalSettings()));
+  app.put('/api/settings/legal', admin, wrap((req) => svc.saveLegal(req.body || {})));
   app.put('/api/settings/public', admin, wrap((req) => svc.savePublicUrl(req.body || {})));
   // Kopie der Statistiken bei Cloudflare (springt ein, wenn der Vereinsrechner aus ist)
   app.get('/api/settings/kopie', admin, wrap(() => kopie.status()));

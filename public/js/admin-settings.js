@@ -1,4 +1,4 @@
-/* Verwaltung, Seite „Einstellungen“: Fernseher, Internetadresse, Kopie bei Cloudflare, Online-Anmeldung, Updates. */
+/* Verwaltung, Seite „Einstellungen“: Fernseher, Internetadresse, Kopie bei Cloudflare, Online-Anmeldung, Impressum, Updates. */
 'use strict';
 
 // =====================================================================
@@ -6,7 +6,7 @@
 // =====================================================================
 async function viewSettings() {
   const tv = await api('GET', '/api/public/tv');
-  return h('div.stack', h('h1', 'Einstellungen'), tvCard(tv), publicUrlCard(tv), kopieCard(tv), signupCard(), planCard(), updateCard());
+  return h('div.stack', h('h1', 'Einstellungen'), tvCard(tv), publicUrlCard(tv), kopieCard(tv), signupCard(), planCard(), legalCard(), updateCard());
 }
 
 /**
@@ -260,6 +260,44 @@ function signupList() {
   };
   api('GET', '/api/settings/anmeldung/list').then(draw).catch((e) => box.replaceChildren(h('p', { style: 'color:var(--color-live)' }, e.message)));
   return box;
+}
+
+/** Impressum und Datenschutz (Nutzerwunsch 02.01.2027): Angaben des Vereins, öffentlich erst mit Häkchen. */
+function legalCard() {
+  const card = settingCard('legal', 'Impressum und Datenschutz');
+  const draw = (st) => {
+    card.state(st.on ? 'auf den öffentlichen Seiten verlinkt' : st.name ? 'Entwurf, noch nicht öffentlich' : 'noch nichts eingetragen', st.on ? 'an' : 'aus');
+    const inputs = {};
+    const field = (key, label, attrs = {}) => h('div.field', h('label', label),
+      inputs[key] = h('input', { type: 'text', maxlength: 200, autocomplete: 'off', value: st[key], ...attrs }));
+    const on = h('input', { type: 'checkbox', checked: st.on });
+    const form = h('form', { novalidate: true },
+      field('name', 'Vereinsname'),
+      h('div.fields', field('street', 'Straße und Hausnummer (kein Postfach)'), field('city', 'PLZ und Ort')),
+      field('board', 'Vertreten durch (Vorstand laut Satzung, Vor- und Nachnamen)'),
+      h('div.fields', field('email', 'E-Mail', { type: 'email' }), field('phone', 'Telefon (empfohlen)', { type: 'tel' })),
+      h('h3', 'Nur ausfüllen, was es bei euch gibt'),
+      h('div.fields', field('court', 'Registergericht'), field('register', 'Registernummer')),
+      h('div.fields', field('vat', 'Umsatzsteuer-ID'), field('dpo', 'Datenschutzbeauftragte Person mit Kontakt')),
+      field('editor', 'Verantwortlich für den Inhalt (Name und Anschrift)'),
+      field('imprint_url', 'Link zum Impressum der Vereinsseite (ersetzt das eigene)', { type: 'url', placeholder: 'https://…' }),
+      h('label.check', { style: 'margin:.4rem 0 .8rem' }, on, 'Auf den öffentlichen Seiten anzeigen'),
+      h('div.row.spread', h('div.row', { style: 'gap:1rem' },
+        h('a', { href: '/turnier#/impressum', target: '_blank' }, 'Impressum ansehen'), h('a', { href: '/turnier#/datenschutz', target: '_blank' }, 'Datenschutz ansehen')),
+        h('button.primary', { type: 'submit' }, 'Speichern')));
+    onSubmit(form, async () => {
+      try {
+        const data = Object.fromEntries(Object.entries(inputs).map(([k, i]) => [k, i.value]));
+        const r = await api('PUT', '/api/settings/legal', { on: on.checked, ...data });
+        draw(r);
+        toast(r.on ? 'Gespeichert, Impressum und Datenschutz sind jetzt öffentlich' : 'Gespeichert, noch nicht öffentlich', true);
+      } catch (e) { toast(e.message); }
+    });
+    card.show(form, info('Die Links stehen dann unten auf der Turnierseite, der Live-Ansicht und der Anmeldeseite. Ohne Häkchen sehen nur Admins die Vorschau, zum Beispiel ',
+      'um sie dem Vorstand zu zeigen. Die Texte sind ein Vorschlag und keine Rechtsberatung. „Ansehen“ zeigt den zuletzt gespeicherten Stand.'));
+  };
+  api('GET', '/api/settings/legal').then(draw).catch((e) => card.fail(e));
+  return card.el;
 }
 
 /** Automatisches Update beim Hochfahren (deploy/auto-update.sh): Version, letzter Lauf, ein-/ausschalten. */

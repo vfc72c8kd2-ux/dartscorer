@@ -75,7 +75,7 @@ async function route() {
   if (!m) tabNav = null;
   const p = path.match(/^#\/p\/(\d+)/);
   const y = path.match(/^#\/jahr(?:\/(\d{4}))?$/);
-  current = y ? () => viewYear(Number(y[1])) : p ? () => viewPlayer(Number(p[1])) : path === '#/spieler' ? viewPlayers : m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
+  current = y ? () => viewYear(Number(y[1])) : p ? () => viewPlayer(Number(p[1])) : path === '#/spieler' ? viewPlayers : path === '#/impressum' ? viewImprint : path === '#/datenschutz' ? viewPrivacy : m ? () => viewCompetition(Number(m[1]), m[2] || 'spiele', m[3]) : viewList;
   try {
     swapContent(app, await current());
     const name = app.querySelector('h1').textContent;
@@ -120,6 +120,73 @@ async function viewList() {
       h('a.card.pl-link', { href: '#/jahr' }, h('h2', 'Jahresstatistik'), h('span', 'Alle Spieler im Vergleich'))),
     !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
 }
+
+// ---------------- Impressum und Datenschutz (Angaben aus Einstellungen → „Impressum und Datenschutz“) ----------------
+legalFooter();
+/** Gemeinsamer Rahmen: body(l, v) liefert den Text, v(Feld, Name) den Wert oder in der Vorschau „fehlt noch“. */
+async function legalPage(title, body) {
+  const l = await pub('/api/public/legal');
+  const back = ['#/', 'Alle Turniere'];
+  if (l.on === false && l.name === undefined) return h('div.stack', mast({ back, title }), h('div.card.empty', 'Hier ist noch nichts eingetragen.'));
+  const v = (key, label) => l[key] || h('mark', `${label} fehlt noch`);
+  return h('div.stack', mast({ back, title }),
+    !l.on && h('div.notice', 'Vorschau: Diese Seite sehen nur Admins. Öffentlich wird sie in der Verwaltung unter Einstellungen.'),
+    h('section.card.legal-text', body(l, v)));
+}
+const lines = (...rows) => h('p', rows.filter(Boolean).flatMap((r, i) => (i ? [h('br'), r] : [r])));
+const mailTo = (l, v) => (l.email ? h('a', { href: `mailto:${l.email}` }, l.email) : v('email', 'E-Mail'));
+const clubLines = (l, v) => lines(v('name', 'Vereinsname'), v('street', 'Straße und Hausnummer'), v('city', 'PLZ und Ort'));
+const contactLines = (l, v) => lines(h('span', 'E-Mail: ', mailTo(l, v)), l.phone && `Telefon: ${l.phone}`);
+
+const viewImprint = () => legalPage('Impressum', (l, v) => [
+  l.imprint_url && h('p', 'Es gilt das Impressum unserer Vereinsseite: ', h('a', { href: l.imprint_url }, l.imprint_url)),
+  h('h2', 'Anbieter dieser Seite'), clubLines(l, v),
+  h('h2', 'Vertreten durch'), h('p', v('board', 'Vertretungsberechtigter Vorstand')),
+  h('h2', 'Kontakt'), contactLines(l, v),
+  (l.court || l.register) && [h('h2', 'Vereinsregister'), lines(l.court && `Registergericht: ${l.court}`, l.register && `Registernummer: ${l.register}`)],
+  l.vat && [h('h2', 'Umsatzsteuer-Identifikationsnummer'), h('p', l.vat)],
+  l.editor && [h('h2', 'Verantwortlich für den Inhalt'), h('p', l.editor)],
+]);
+
+const viewPrivacy = () => legalPage('Datenschutz', (l, v) => [
+  h('p', 'Hier steht, welche Daten wir bei unseren Dartturnieren und auf dieser Seite verarbeiten, wer sie sehen kann und welche Rechte du hast.'),
+  h('h2', 'Wer ist verantwortlich?'), clubLines(l, v), h('p', 'Vertreten durch: ', v('board', 'Vertretungsberechtigter Vorstand')), contactLines(l, v),
+  l.dpo && h('p', `Datenschutzbeauftragte Person: ${l.dpo}`),
+  h('h2', 'Namen, Ergebnisse und Statistiken'),
+  h('p', 'Wenn du bei uns mitspielst, speichern wir deinen Namen, deine Spiele mit allen Aufnahmen und die daraus berechneten Werte, zum Beispiel Average, ',
+    'Highlights, Platzierungen und Bilanz. Wir brauchen sie, um Turniere und Ligaspiele durchzuführen und über den Spielbetrieb zu berichten.'),
+  h('p', l.internet ? 'Diese Angaben sind auf dieser Seite und in der Live-Ansicht im Internet für alle sichtbar, auch ohne Anmeldung.'
+    : 'Diese Angaben sind auf dieser Seite und in der Live-Ansicht für alle im Netz des Vereinsheims sichtbar.'),
+  h('p', 'Rechtsgrundlage ist unser berechtigtes Interesse an der Durchführung und Darstellung des Spielbetriebs (Art. 6 Abs. 1 Buchst. f DSGVO).'),
+  h('p', 'Wir speichern die Ergebnisse, solange wir sie für die Vereinsstatistik brauchen. Möchtest du nicht mehr genannt werden, sag uns Bescheid: ',
+    'Wir entfernen dann deinen Namen und deine Statistiken von dieser Seite. Die Spiele selbst bleiben ohne deinen Namen stehen, damit die Tabellen stimmen. ',
+    'Du kannst auch von Anfang an unter einem Spitznamen mitspielen.'),
+  h('h2', 'Jugendliche unter 16'),
+  h('p', 'Bist du unter 16, veröffentlichen wir deinen vollen Namen mit Ergebnissen und Statistiken nur, wenn deine Eltern oder andere Sorgeberechtigte eingewilligt haben ',
+    '(Art. 6 Abs. 1 Buchst. a DSGVO). Ohne Einwilligung erscheinst du nur unter einem Spitznamen. Die Einwilligung ist freiwillig und kann jederzeit für die Zukunft ',
+    'widerrufen werden, eine kurze Nachricht an ', mailTo(l, v), ' genügt. Was bis dahin veröffentlicht wurde, bleibt rechtmäßig.'),
+  l.signup && [h('h2', 'Online-Anmeldung'),
+    h('p', 'Meldest du dich online für ein Training oder Turnier an, speichern wir deinen Namen, den Termin und den Zeitpunkt deiner Anmeldung. ',
+      'Wer dabei ist, steht für alle sichtbar auf der Anmeldeseite. Die Namen unserer Spieler erscheinen dort außerdem als Vorschläge beim Eintippen.'),
+    h('p', 'Rechtsgrundlage ist die Durchführung des Trainings oder Turniers, für das du dich anmeldest (Art. 6 Abs. 1 Buchst. b DSGVO). ',
+      'Die Anmeldungen löschen wir etwa ein halbes Jahr nach dem Termin.')],
+  h('h2', 'Aufruf dieser Seite'),
+  h('p', 'Beim Aufruf überträgt dein Gerät technisch notwendige Daten wie die IP-Adresse, die aufgerufene Adresse und die Art des Browsers. ',
+    'Ohne sie kann die Seite nicht angezeigt werden. Wir werten sie nicht aus. Rechtsgrundlage ist unser berechtigtes Interesse an einer funktionierenden und sicheren Seite (Art. 6 Abs. 1 Buchst. f DSGVO).'),
+  (l.internet || l.copy) && h('p', 'Die Seite wird über den Dienstleister Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, USA, ausgeliefert. ',
+    'Er verarbeitet diese Daten in unserem Auftrag, ', l.copy && 'speichert eine Kopie der Ergebnisse, damit sie auch bei ausgeschaltetem Vereinsrechner erreichbar sind, ',
+    'und kann Daten dabei auch in den USA verarbeiten. Grundlage dafür sind das EU-U.S. Data Privacy Framework und die Standardvertragsklauseln der EU (',
+    h('a', { href: 'https://www.cloudflare.com/de-de/dpa/', rel: 'noopener' }, 'Vertrag zur Auftragsverarbeitung von Cloudflare'), ').'),
+  h('h2', 'Was auf deinem Gerät gespeichert wird'),
+  h('p', 'Wir verwenden keine Werbung, keine Besucherzählung und keine Cookies zur Nachverfolgung. Dein Browser merkt sich nur, was du selbst einstellst: ',
+    'die helle oder dunkle Ansicht, deinen Namen bei „Wann bin ich dran?“', l.signup && ' und was du zuletzt bei der Anmeldung eingetragen hast', '. ',
+    'Du kannst das jederzeit in deinem Browser löschen.'),
+  h('h2', 'Deine Rechte'),
+  h('p', 'Du kannst Auskunft über deine Daten verlangen, sie berichtigen oder löschen lassen, ihre Verarbeitung einschränken lassen und sie in einem gängigen Format erhalten.'),
+  h('p', h('strong', 'Widerspruch: '), 'Soweit wir Daten wegen eines berechtigten Interesses verarbeiten, kannst du dem aus Gründen, die sich aus deiner besonderen Situation ergeben, jederzeit widersprechen. ',
+    'Eine kurze Nachricht an ', mailTo(l, v), ' genügt.'),
+  h('p', 'Du kannst dich außerdem bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel bei der des Bundeslands, in dem du wohnst.'),
+]);
 
 // ---------------- „Wann bin ich dran?“ (Nutzerwunsch 24.12.2026) ----------------
 // Der gewählte Name bleibt auf diesem Handy gespeichert (Spieler-ID).
