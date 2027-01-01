@@ -31,7 +31,7 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Im Checkout-Bereich werden die Tasten **1/2/3** grün: **gedrückt halten** trägt den Checkout mit so vielen Darts ein
   (kurz tippen = normale Ziffer).
   Jede Aufnahme wird **sofort an den Server übertragen**; K.-o.-Sieger rücken automatisch in die nächste Runde.
-- **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger grün), Tabellen,
+- **Turniere & Statistiken** (`/turnier`, ohne Login) – Spiele mit Averages je Spieler (Sieger fett), Tabellen,
   K.-o.-Baum mit Averages, Event-Average, **Statistik-Rangliste** (Average, Spiele, Siege, 180, 171+, High-Finish,
   bestes Leg, First 9, Checkout-Quote – sortierbar, filterbar nach Gruppenphase/K.-o.) und **Highlights** (Reiter, früher „Bestleistungen“: Shortgame 9–18 Darts, 180er, Highscore 171–177 (getrennte Kategorien),
   Highfinish ab 100, Bullfinish) – nach Art oder nach Spieler. **Am Handy wischen** (links/rechts) wechselt zwischen den Reitern. **Goldener Stern** hinter dem Namen in der Spieleliste und im
@@ -40,7 +40,8 @@ Dart-Management-Software für Vereine und Turniere – mit Tablet-Scorer und Liv
   Averages, First 9, 180/171+, Checkouts, bestes Leg und jedes Leg mit allen Aufnahmen und dem Average beider Spieler in diesem Leg.
 - **Endstand und Spieleliste** – ist ein Turnier beendet, stehen Platz 1 bis 3 oben auf seiner Seite und der Sieger in der Turnierliste
   (ohne Spiel um Platz 3 teilen sich die beiden Halbfinal-Verlierer Platz 3). Die Spieleliste zeigt laufende Spiele zuerst, dann die
-  K.-o.-Runden (sobald beide Gegner feststehen), dann Gruppen bzw. Liga.
+  K.-o.-Runden (sobald beide Gegner feststehen), dann Gruppen bzw. Liga. Laufende Spiele stehen als dunkle Anzeigetafel mit Board da.
+- **Laufendes Turnier oben** – auf der Startseite von `/turnier` steht das laufende Turnier groß im blauen Kopfband, mit Balken „8 von 23 Spielen beendet“.
 - **Ältere Turniere eingeklappt** – unter „Abgeschlossen“ stehen die drei zuletzt gespielten Turniere und Ligen, alle anderen unter
   „Ältere (Anzahl)“ zum Aufklappen. Gilt für `/turnier` und für „Turniere & Ligen“ in der Verwaltung.
 - **„Wann bin ich dran?“** – auf der Seite eines laufenden Turniers einmal den eigenen Namen wählen: zeigt, ob man spielt, schreibt oder

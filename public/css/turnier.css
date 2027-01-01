@@ -215,3 +215,134 @@ html[data-mode="dark"] :is(.tg:not(:disabled):hover, tr.clickable:hover td) { ba
 html[data-mode="dark"] .kb-row.win .kb-score:not(:empty) { background: var(--color-accent-soft); color: var(--color-ink); }
 html[data-mode="dark"] .tn-sub a.on { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-ink); }
 html[data-mode="dark"] :is(.me-now, .me-next) { background: var(--color-accent-soft); border-color: var(--color-accent); color: var(--color-ink); }
+
+/* ---------- Entwurf 01.01.2027 (Impeccable): Vereinsblau als Kopfband, Anzeigetafel für laufende Spiele ---------- */
+/* Hell: kühles Weiß statt Papierton, Grautöne mit einem Hauch Vereinsblau */
+html:not([data-mode="dark"]) {
+  --color-paper: oklch(97% 0.008 247); --color-paper-2: oklch(100% 0 0); --color-paper-3: oklch(94% 0.016 247);
+  --color-ink: oklch(22% 0.035 255); --color-ink-2: oklch(33% 0.03 255); --color-muted: oklch(48% 0.03 252);
+  --color-rule: oklch(90% 0.016 247); --color-rule-2: oklch(76% 0.03 247); --grain: none;
+  --shadow-card: 0 1px 2px oklch(30% 0.05 250 / 0.06), 0 12px 24px -18px oklch(35% 0.08 250 / 0.28);
+}
+:root { --tn-mast: oklch(37% 0.1 250); --tn-mast-ink: oklch(99% 0.005 247); --tn-mast-soft: oklch(87% 0.045 247); --tn-board: oklch(21% 0.035 255); --tn-board-soft: oklch(79% 0.035 247); }
+html[data-mode="dark"] { --tn-mast: oklch(24% 0.05 250); --tn-board: oklch(24% 0.03 250); }
+
+/* Kopfzeile und Kopfband bilden eine Fläche über die ganze Breite */
+.topbar { background: var(--tn-mast); border-bottom: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.topbar .brand, .topbar .mode-btn { color: var(--tn-mast-ink); }
+.topbar .mode-btn:hover { background: oklch(100% 0 0 / 0.14); color: var(--tn-mast-ink); }
+.topbar :focus-visible, .tn-mast :focus-visible { outline-color: var(--tn-mast-ink); }
+main { padding-top: 0; }
+main > .empty { margin-top: var(--space-xl); }
+.tn-mast { position: relative; isolation: isolate; padding: var(--space-md) 0 var(--space-lg); color: var(--tn-mast-ink); }
+.tn-mast::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(50% - 50vw); background: var(--tn-mast); }
+.tn-mast:has(.tn-tabs) { padding-bottom: 0; }
+.tn-back { display: inline-flex; align-items: center; min-height: 44px; color: var(--tn-mast-soft); text-decoration: underline; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); text-underline-offset: 4px; }
+.tn-back:hover { color: var(--tn-mast-ink); }
+.tn-head { padding: 0; border: 0; }
+.tn-mast h1 { margin: 0; color: inherit; font-size: clamp(1.75rem, 6.5vw, 2.6rem); line-height: 1.08; }
+.tn-meta { margin-top: var(--space-2xs); color: var(--tn-mast-soft); }
+.tn-avg { color: var(--tn-mast-soft); }
+.tn-avg b { color: inherit; color: var(--tn-mast-ink); font-size: 2.2rem; }
+.tn-tabs { margin-top: var(--space-md); border: 0; gap: var(--space-lg); }
+.tn-tabs a { display: flex; align-items: center; min-height: 48px; margin: 0; padding: 3px 0 0; color: var(--tn-mast-soft); border-bottom-width: 3px; }
+.tn-tabs a:hover { color: var(--tn-mast-ink); border-bottom-color: var(--tn-mast-soft); text-decoration: none; }
+.tn-tabs a.on { color: var(--tn-mast-ink); border-bottom-color: var(--tn-mast-ink); }
+.tn-tabs a:active { color: var(--tn-mast-ink); }
+
+/* Auswahl unter den Reitern: groß genug für den Daumen, am Handy eine Zeile zum Schieben */
+.tn-sub { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: var(--space-xs); }
+.tn-sub::-webkit-scrollbar { display: none; }
+.tn-sub a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 var(--space-md); background: var(--color-paper-2); border-color: var(--color-rule); }
+.tn-sub a:hover { text-decoration: none; border-color: var(--color-accent); }
+html:not([data-mode="dark"]) .tn-sub a.on { background: var(--color-accent-deep); border-color: var(--color-accent-deep); color: var(--color-accent-ink); }
+
+/* „live“ bleibt gut lesbar: nur der Punkt pulsiert, nicht die Schrift */
+.badge.live { display: inline-flex; align-items: center; gap: 6px; animation: none; background: oklch(53% 0.19 27); color: oklch(99% 0.005 27); font-weight: 600; }
+.badge.live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1.6s infinite; }
+
+/* Startseite: laufende Turniere groß im Kopfband, Beendete mit Sieger, zwei Wege zur Statistik nebeneinander */
+.tn-nows { margin-top: var(--space-lg); }
+.tn-now { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0; padding: var(--space-md) 0 0; border-bottom: 0; border-top: 1px solid oklch(100% 0 0 / 0.2); color: inherit; }
+.tn-now + .tn-now { margin-top: var(--space-lg); }
+.tn-now strong { margin-top: var(--space-xs); font-size: clamp(1.5rem, 5.5vw, 2rem); }
+.tn-now:hover { text-decoration: none; } .tn-now:hover strong { color: inherit; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.tn-prog { display: grid; gap: var(--space-xs); justify-self: stretch; max-width: 26rem; margin-top: var(--space-md); font-size: var(--text-sm); color: var(--tn-mast-soft); }
+.tn-bar { height: 6px; border-radius: 3px; background: oklch(100% 0 0 / 0.2); overflow: hidden; }
+.tn-bar i { display: block; height: 100%; background: var(--tn-mast-ink); border-radius: inherit; }
+.tn-item { align-items: center; }
+.tn-winner { margin: 0; color: var(--color-muted); } .tn-winner b { color: var(--color-ink); }
+.pl-links { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-md); }
+.pl-links .card + .card { margin-top: 0; }
+.pl-link { display: block; } .pl-link span { display: block; margin-top: var(--space-2xs); color: var(--color-muted); }
+.pl-link:hover { text-decoration: none; border-color: var(--color-accent); } .pl-link:hover h2 { color: var(--color-accent); }
+
+/* Spielliste: Name, Average und Legs in Spalten; Sieger fett, Verlierer ruhig */
+.tg-secs { display: grid; gap: var(--space-lg) var(--space-md); }
+.tg-sec { min-width: 0; }
+.tg-side { display: grid; grid-template-columns: minmax(0, 1fr) auto 1.4rem; align-items: center; gap: var(--space-sm); color: var(--color-ink); }
+.tg-side.win .tg-name { color: inherit; } .tg-side.lose { color: var(--color-muted); }
+.tg-n { white-space: normal; overflow: visible; overflow-wrap: anywhere; line-height: 1.25; }
+.tg-avg, .tg-side.win .tg-avg { min-width: 3.1rem; text-align: center; border: 0; background: var(--color-paper-3); color: var(--color-ink-2); }
+.tg-side.win .tg-avg { background: var(--color-accent-soft); color: var(--color-accent-deep); }
+.tg-legs { width: auto; }
+.tg-stats { width: 2.25rem; height: 2.25rem; border: 0; } .tg-stats svg { fill: var(--color-accent); }
+.tg:hover .tg-stats, .tg:active .tg-stats { background: var(--color-accent-soft); } .tg:hover .tg-stats svg, .tg:active .tg-stats svg { fill: var(--color-accent-deep); }
+.tg:disabled { padding-block: var(--space-xs); color: var(--color-ink-2); }
+
+/* Laufende Spiele: dunkle Anzeigetafel wie Tablet und Live-Ansicht */
+.now .tg-list { display: grid; gap: var(--space-md); background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+.tg.live { display: block; padding: var(--space-sm) var(--space-md) var(--space-md); background: var(--tn-board); color: var(--tn-mast-ink); border: 0; border-radius: var(--radius-card); }
+.tg.live:hover { background: color-mix(in oklab, var(--tn-board) 90%, white); }
+.tg-top { display: flex; align-items: center; gap: var(--space-sm); margin-bottom: var(--space-xs); font-size: var(--text-sm); color: var(--tn-board-soft); }
+.tg-top b { color: var(--tn-mast-ink); } .tg-top .badge { margin-left: auto; }
+.tg.live .tg-side { color: inherit; } .tg.live .tg-name { font-weight: 600; font-size: var(--text-lg); }
+.tg.live .tg-avg { background: oklch(100% 0 0 / 0.12); color: var(--tn-mast-ink); }
+.tg.live .tg-legs { font: 700 2rem/1.1 "Rajdhani", var(--font-display); }
+.tg.live .hl { color: oklch(84% 0.14 88); }
+
+/* K.-o.-Baum: Freilose klein, Sieger in Vereinsblau statt schwarz */
+.kb h2 { margin: 0; padding-bottom: var(--space-xs); border-bottom: 1px solid var(--color-rule-2); font: 600 var(--text-sm)/1.3 var(--font-body); letter-spacing: 0; color: var(--color-ink-2); }
+.kb h2 + .kb-round .kb-cell::before { display: none; }
+.kb-bye { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); padding: var(--space-xs) var(--space-sm); border-style: dashed; background: none; }
+.kb-bye span:last-child { flex: none; color: var(--color-muted); font-size: var(--text-sm); }
+.kb-row.win .kb-name { color: inherit; } .kb-row.lose { color: var(--color-muted); }
+html:not([data-mode="dark"]) .kb-row.win .kb-score:not(:empty) { background: var(--color-accent-deep); color: var(--color-accent-ink); }
+
+/* Tabellen */
+.card .st-fix { background: var(--color-paper-2); }
+.rec td.num { white-space: nowrap; }
+.rec-grid { display: grid; gap: var(--space-lg) var(--space-md); align-items: start; }
+.rec-grid > .card { margin: 0; }
+.pl-table td { padding-block: 2px; } .pl-table td a { padding-block: 11px; }
+
+.tg:disabled, .kb-match:disabled { box-shadow: none; }
+.tg-name { display: block; } .tg-name .hl { display: inline-flex; margin-left: var(--space-xs); vertical-align: -0.1em; }
+
+@media (min-width: 900px) {
+  .tg-secs, .rec-grid, .now .tg-list { grid-template-columns: 1fr 1fr; }
+  .tg-sec:not(.one), .tg-sec.now { grid-column: 1 / -1; }
+  .tg-sec:not(.one, .now) .tg-list { display: grid; grid-template-columns: 1fr 1fr; }
+  .tg-sec:not(.one, .now) .tg:nth-child(odd):not(:last-child) { border-right: 1px solid var(--color-rule); }
+  .tg-sec:not(.one, .now) .tg:nth-child(odd):nth-last-child(2) { border-bottom: 0; }
+}
+@media (max-width: 640px) {
+  .tn-mast { padding-top: var(--space-2xs); }
+  .tn-mast:not(:has(.tn-back)) { padding-top: var(--space-md); }
+  .tn-mast h1 { font-size: 1.75rem; }
+  .tn-head { align-items: flex-end; } .tn-head > :first-child { flex: 1 1 12rem; }
+  .tn-avg { flex-direction: column; align-items: flex-end; gap: 0; font-size: var(--text-xs); } .tn-avg b { font-size: 1.5rem; }
+  .tn-tabs { margin-top: var(--space-xs); gap: var(--space-sm); }
+  .tn-sub { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); }
+  .tn-item:not(.tn-now, .pl-item) { display: block; } .tn-winner { margin-top: 2px; }
+  .pl-links { gap: var(--space-sm); } .pl-link { padding: var(--space-md); } .pl-link h2 { font-size: var(--text-lg); hyphens: auto; }
+  .tg { grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: var(--space-xs); padding-inline: var(--space-sm); }
+  .tg-side { gap: var(--space-2xs); } .tg-stats { width: 1.75rem; } .tg-name .hl { margin-left: var(--space-2xs); }
+  .tg-avg, .tg-side.win .tg-avg { min-width: 2.75rem; padding: 0 var(--space-2xs); }
+  .kb { --kb-gap: 1.25rem; grid-template-columns: repeat(var(--rounds), minmax(232px, 1fr)); }
+  .kb-row { grid-template-columns: minmax(0, 1fr) 2.4rem; grid-template-rows: auto auto; gap: 0 var(--space-xs); padding-block: 0; min-height: 3rem; }
+  .kb-row .kb-who { grid-row: 1; align-self: end; } .kb-row .kb-avg { grid-row: 2; grid-column: 1; padding-bottom: 4px; } .kb-row .kb-avg:empty { display: none; }
+  .kb-row .kb-score { grid-column: 2; grid-row: 1 / 3; } .kb-row:has(.kb-avg:empty) .kb-who { align-self: center; }
+  .kb-who { display: block; line-height: 1.25; padding-top: 4px; } .kb-name { white-space: normal; } .kb-who .hl { display: inline-flex; margin-left: var(--space-2xs); vertical-align: -0.1em; }
+  .st-table .st-fix2 { width: 9.25rem; min-width: 9.25rem; max-width: 9.25rem; font-size: var(--text-sm); }
+}

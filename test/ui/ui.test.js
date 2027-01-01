@@ -508,6 +508,12 @@ test('Turnierseite: K.-o.-Spiele in der Liste, laufende zuerst, Endstand, lange 
   await page.locator('.tg').first().waitFor();
   assert.deepStrictEqual(await page.locator('.tg-sec h2').allInnerTexts(), ['Läuft gerade', 'Halbfinale']);
   assert.strictEqual(await page.locator('.tg').count(), 2, 'Finale erst, wenn beide Gegner feststehen');
+  assert.match(await page.locator('.tg.live .tg-top').innerText(), /Board 1/, 'laufendes Spiel nennt sein Board');
+  assert.ok(await page.locator('.tg-n').evaluateAll((l) => l.every((x) => x.scrollWidth <= x.clientWidth + 1 && getComputedStyle(x).textOverflow !== 'ellipsis' || x.clientWidth === 0)), 'Namen stehen ganz da');
+  assert.ok(await page.locator('.tn-mast .tn-tabs').isVisible(), 'Reiter im Kopfband');
+  await page.goto(`${e.base}/turnier#/`);
+  await page.locator('.tn-mast .tn-now', { hasText: '0 von 3 Spielen beendet' }).waitFor();
+  await page.goto(`${e.base}/turnier#/c/${c}`);
   for (let g; (g = svc.listGames({ status: 'pending,live' })[0]);) svc.setResult(g.id, { legs1: 1, legs2: 0 });
   await page.reload();
   await page.locator('.pod-1').waitFor();

@@ -73,21 +73,30 @@ async function route() {
   swipeDir = 0;
 }
 
+/** Kopfband in Vereinsblau, auf jeder Seite gleich: Rückweg, Titel, Angaben, rechts eine Zahl, darunter Reiter o. Ä. */
+function mast({ back, title, meta, side, extra }) {
+  return h('div.tn-mast', back && h('a.tn-back', { href: back[0] }, back[1]),
+    h('div.tn-head', h('div', h('h1', title), meta && h('div.tn-meta', meta)), side && h('div.tn-avg', h('span', side[0]), h('b', side[1]))), extra);
+}
+
 // ---------------- Übersicht ----------------
 async function viewList() {
   const comps = await pub('/api/public/competitions');
   const running = comps.filter((c) => c.status === 'running');
   const done = comps.filter((c) => c.status === 'finished');
+  const meta = (c) => [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', ');
+  const now = (c) => h('a.tn-item.tn-now', { href: `#/c/${c.id}` }, h('span.badge.live', 'läuft'), h('strong', c.name), h('span.tn-meta', meta(c)),
+    c.fixture_count > 0 && h('span.tn-prog', h('span.tn-bar', h('i', { style: `width:${Math.round((c.finished_count / c.fixture_count) * 100)}%` })),
+      `${c.finished_count} von ${c.fixture_count} ${c.mode === 'team' ? 'Begegnungen' : 'Spielen'} beendet`));
   const item = (c) => h('a.tn-item', { href: `#/c/${c.id}` },
-    h('div', h('strong', c.name), h('div.muted', { style: 'font-size:.85rem' }, [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', ')),
-      c.winner && h('div.tn-winner', 'Sieger: ', h('b', c.winner))),
-    h('span.badge' + (c.status === 'running' ? '.live' : '.finished'), c.status === 'running' ? 'läuft' : 'beendet'));
+    h('div', h('strong', c.name), h('div.muted.small-note', meta(c))),
+    c.winner && h('div.tn-winner', 'Sieger: ', h('b', c.winner)));
   return h('div.stack',
-    h('h1', 'Turniere & Statistiken'),
-    running.length > 0 && h('div.card', h('h2', 'Laufend'), running.map(item)),
-    comps.length > 0 && h('a.card.pl-link', { href: '#/spieler' }, h('h2', 'Spieler'), h('span', 'Average, Bestwerte und Bilanz')),
-    comps.length > 0 && h('a.card.pl-link', { href: '#/jahr' }, h('h2', 'Jahresstatistik'), h('span', 'Alle Spieler im Vergleich')),
-    done.length > 0 && h('div.card', h('h2', 'Abgeschlossen'), doneComps(done, (list) => list.map(item))),
+    mast({ title: 'Turniere & Statistiken', extra: running.length > 0 && h('div.tn-nows', running.map(now)) }),
+    done.length > 0 && h('section.card', h('h2', 'Abgeschlossen'), doneComps(done, (list) => list.map(item))),
+    comps.length > 0 && h('div.pl-links',
+      h('a.card.pl-link', { href: '#/spieler' }, h('h2', 'Spieler'), h('span', 'Average, Bestwerte und Bilanz')),
+      h('a.card.pl-link', { href: '#/jahr' }, h('h2', 'Jahresstatistik'), h('span', 'Alle Spieler im Vergleich'))),
     !comps.length && h('div.card.empty', 'Noch keine Turniere.'));
 }
 
@@ -160,7 +169,7 @@ async function meCard(c) {
 // ---------------- Spielerseite (Nutzerwunsch 24.12.2026) ----------------
 async function viewPlayers() {
   const rows = await pub('/api/public/players');
-  return h('div.stack', h('a', { href: '#/' }, 'Alle Turniere'), h('h1', 'Spieler'),
+  return h('div.stack', mast({ back: ['#/', 'Alle Turniere'], title: 'Spieler' }),
     rows.length ? h('div.card', rows.map((p) => h('a.tn-item.pl-item', { href: `#/p/${p.player_id}` }, h('strong', p.name),
       h('span.muted', `${p.games} ${p.games === 1 ? 'Spiel' : 'Spiele'}`), h('span.pl-avg', `Ø ${p.average ? fmt1(p.average) : '–'}`)))) : h('div.card.empty', 'Noch keine gespielten Spiele.'));
 }
@@ -170,9 +179,8 @@ async function viewPlayer(id) {
   const s = p.stats;
   const best = p.days.reduce((b, d) => (!b || d.average > b.average ? d : b), null);
   const tile = (label, value, note) => h('div', h('span.muted', label), h('b', value), note && h('span.muted', note));
-  return h('div.stack', h('a', { href: '#/spieler' }, 'Alle Spieler'),
-    h('div.tn-head', h('div', h('h1', { style: 'margin:0' }, p.name), h('div.muted', s ? `${s.games} Spiele, ${s.won} gewonnen` : 'Noch keine gespielten Spiele')),
-      s && h('div.tn-avg', h('span.muted', 'Average gesamt'), h('b', `Ø ${s.darts ? fmt1(s.average) : '–'}`))),
+  return h('div.stack', mast({ back: ['#/spieler', 'Alle Spieler'], title: p.name, meta: s ? `${s.games} Spiele, ${s.won} gewonnen` : 'Noch keine gespielten Spiele',
+    side: s && ['Average gesamt', `Ø ${s.darts ? fmt1(s.average) : '–'}`] }),
     s && h('div.card', h('h2', 'Bestwerte'), h('div.pl-best',
       tile('Bester Abend', best ? `Ø ${fmt1(best.average)}` : '–', best && fmtDate(best.day)),
       tile('Höchstes Finish', s.highFinish || '–'), tile('Kürzestes Leg', s.bestLeg ? `${s.bestLeg} Darts` : '–'),
@@ -193,7 +201,7 @@ async function viewYear(wanted) {
   const years = await pub('/api/public/years');
   const year = years.includes(wanted) ? wanted : years[0];
   const rows = year ? await pub(`/api/public/years/${year}`) : [];
-  return h('div.stack', h('a', { href: '#/' }, 'Alle Turniere'), h('h1', year ? `Jahresstatistik ${year}` : 'Jahresstatistik'),
+  return h('div.stack', mast({ back: ['#/', 'Alle Turniere'], title: year ? `Jahresstatistik ${year}` : 'Jahresstatistik' }),
     years.length > 1 && h('nav.tn-sub', { 'aria-label': 'Jahr wählen' }, years.map((y) => h('a' + (y === year ? '.on' : ''), { href: `#/jahr/${y}` }, y))),
     statsTable(rows, YEAR_COLS, 'Tippe auf eine Spaltenüberschrift zum Sortieren. Gezählt werden alle Turnier- und Ligaspiele des Jahres, keine freien Spiele.'));
 }
@@ -246,13 +254,11 @@ async function viewCompetition(id, tab, sub) {
   else if (tab === 'statistik') body = await statsTab(c, sub);
   else body = await recordsTab(c, sub);
   return h('div.stack',
-    h('a', { href: '#/' }, 'Alle Turniere'),
-    h('div.tn-head',
-      h('div', h('h1', { style: 'margin:0' }, c.name), h('div.muted', [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '))),
-      h('div.tn-avg', h('span.muted', 'Event-Average'), h('b', `Ø ${avg1(pts, darts)}`))),
+    mast({ back: ['#/', 'Alle Turniere'], title: c.name, meta: [c.kind === 'league' ? 'Liga' : 'Turnier', fmtDate(c.date), c.location].filter(Boolean).join(', '),
+      side: ['Event-Average', `Ø ${avg1(pts, darts)}`],
+      extra: h('nav.tn-tabs', { 'aria-label': 'Ansicht wählen' }, tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}`, 'aria-current': k === tab ? 'page' : null }, STAGE_TAB[k]))) }),
     tab === 'spiele' && podiumCard(c),
     await meCard(c),
-    h('nav.tn-tabs', tabs.map((k) => h('a' + (k === tab ? '.on' : ''), { href: `#/c/${c.id}/${k}` }, STAGE_TAB[k]))),
     h('div.tn-body', body),
     c.status === 'running' && meRaw() === 'aus' && h('button.me-change.me-back', { onclick: () => { setMe(null); window.scrollTo(0, 0); } }, 'Wann bin ich dran?'));
 }
@@ -264,17 +270,18 @@ function podiumCard(c) {
     h('span.pod-no', p.place), h('span.pod-name', p.place === 1 && h('span.pod-label', 'Sieger'), h('b', p.names.join(' und '))))));
 }
 
-/** Spielzeile wie im Turnierportal: Namen mit Average, Sieger grün, Legs rechts. */
+/** Spielzeile: Name, Average und Legs in festen Spalten, Sieger fett. Laufende Spiele als kleine Anzeigetafel mit Board. */
 function gameRow(g, no) {
-  const played = g.status === 'live' || g.status === 'finished';
-  const side = (i) => h('div.tg-side' + (g.winner_side === i ? '.win' : ''),
-    h('span.tg-name', h('span.tg-n', g.names[i]), played && h('span.tg-avg', avg1(g[`points${i + 1}`], g[`darts${i + 1}`])), hlMark(g, i)),
+  const live = g.status === 'live';
+  const played = live || g.status === 'finished';
+  const side = (i) => h('div.tg-side' + (g.winner_side === i ? '.win' : g.winner_side === 1 - i ? '.lose' : ''),
+    h('span.tg-name', h('span.tg-n', g.names[i]), hlMark(g, i)),
+    played && h('span.tg-avg', avg1(g[`points${i + 1}`], g[`darts${i + 1}`])),
     h('span.tg-legs', played ? g[`legs${i + 1}`] : ''));
-  return h('button.tg', { onclick: () => played && openGame(g.id), disabled: !played },
-    h('span.tg-no', no),
+  return h('button.tg' + (live ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
+    live ? h('span.tg-top', h('b', g.board_name || 'Ohne Board'), h('span', g.label), h('span.badge.live', 'live')) : h('span.tg-no', no),
     h('div.tg-main', side(0), side(1)),
-    h('div.tg-info',
-      g.status === 'live' ? h('span.badge.live', 'live') : played ? statsIcon() : h('span.tg-open', 'offen')));
+    !live && h('div.tg-info', played ? statsIcon() : h('span.tg-open', 'offen')));
 }
 
 /** Text eines Highlights: „180“, „Highfinish 121“, „Shortleg 15 Darts“ … */
@@ -353,7 +360,7 @@ function gamesTab(c, sub) {
   return h('div.stack',
     groups.length > 1 && h('nav.tn-sub', chip('alle', 'Alle'), groups.map((n) => chip(n, `Gruppe ${groupLetter(n)}`)),
       koFx('ko').length > 0 && chip('ko', 'K.O.'), koFx('consolation').length > 0 && chip('trost', 'Trostrunde')),
-    shown.length ? shown.map((s) => h('section.tg-sec', shown.length > 1 && h('h2', s.title), h('div.card.tg-list', s.rows.map((x) => gameRow(x.g, x.no)))))
+    shown.length ? h('div.tg-secs', shown.map((s) => h('section.tg-sec' + (s.rows.length === 1 ? '.one' : '') + (s.rows[0].g.status === 'live' ? '.now' : ''), shown.length > 1 && h('h2', s.title), h('div.card.tg-list', s.rows.map((x) => gameRow(x.g, x.no))))))
       : h('div.card.empty', 'Noch keine Spiele.'),
     typeof filter === 'number' && c.groups && h('div.card', h('h2', 'Tabelle'), standings(c.groups.find((x) => x.group_no === filter)?.standings || [], c, c.qualifiers)));
 }
@@ -397,6 +404,7 @@ function bracketTab(c, stage) {
   const match = (f) => {
     const g = f.games[0];
     const played = g && (g.status === 'live' || g.status === 'finished');
+    if (f.status === 'bye') return h('div.kb-match.kb-bye', h('span.kb-name', f[`name${f.src1 === 'BYE' ? 2 : 1}`] || f[`placeholder${f.src1 === 'BYE' ? 2 : 1}`] || 'offen'), h('span', 'Freilos'));
     return h('button.kb-match' + (g && g.status === 'live' ? '.live' : ''), { onclick: () => played && openGame(g.id), disabled: !played },
       cell(f, 1), cell(f, 2));
   };
@@ -405,9 +413,9 @@ function bracketTab(c, stage) {
   const third = fx.filter((f) => f.is_third);
   const numbers = Array.from({ length: rounds }, (_, r) => r + 1);
   return h('div.card', h('div.kb', { style: `--rounds: ${rounds}` },
-    numbers.map((r) => h('h3', roundName(r, rounds))),
+    numbers.map((r) => h('h2', roundName(r, rounds))),
     numbers.map((r) => h('div.kb-round', fx.filter((f) => f.round === r && !f.is_third).sort((a, b) => a.position - b.position).map((f) => h('div.kb-cell', match(f))))),
-    third.length > 0 && h('div.kb-third', h('h3', 'Spiel um Platz 3'), third.map(match))));
+    third.length > 0 && h('div.kb-third', h('h2', 'Spiel um Platz 3'), third.map(match))));
 }
 
 // ---------------- Statistik (Rangliste) ----------------
@@ -447,7 +455,7 @@ function statsTable(rows, cols, note) {
   };
   return rows.length ? h('div.card.st-card', h('div.st-wrap', h('table.st-table',
     h('thead', h('tr', h('th.st-fix', 'Pl.'), h('th.st-fix.st-fix2', 'Spieler'),
-      cols.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x), title: 'Sortieren' },
+      cols.map((x) => h('th.r.st-sort' + (statSort.key === x.key ? '.on' : ''), { onclick: () => sortBy(x), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); sortBy(x); } }, tabindex: 0, title: 'Sortieren', 'aria-sort': statSort.key === x.key ? (statSort.desc ? 'descending' : 'ascending') : null },
         x.label, statSort.key === x.key ? (statSort.desc ? ' ▼' : ' ▲') : '')))),
     h('tbody', sorted.map((r, i) => h('tr',
       h('td.num.st-fix', `${i + 1}.`), h('td.st-fix.st-fix2', h('a.pl-name', { href: `#/p/${r.player_id}` }, r.name)),
@@ -474,7 +482,7 @@ async function recordsTab(c, sub) {
     h('a' + (!byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde` }, 'Nach Highlight-Art'),
     h('a' + (byPlayer ? '.on' : ''), { href: `#/c/${c.id}/rekorde/spieler` }, 'Nach Spieler'));
   if (!byPlayer) {
-    return h('div.stack', nav, sections.map((s) => {
+    return h('div.stack', nav, h('div.rec-grid', sections.map((s) => {
       // gleiche Werte eines Spielers zusammenfassen (Anzahl)
       const rows = [];
       for (const e of r[s.key]) {
@@ -484,11 +492,11 @@ async function recordsTab(c, sub) {
       rows.sort((a, b) => (s.key === 'shortgame' ? a.value - b.value : b.value - a.value) || b.count - a.count || a.name.localeCompare(b.name, 'de'));
       return h('div.card.rec',
         h('h2', s.title),
-        rows.length ? h('table', h('thead', h('tr', h('th', 'Name'), h('th.r', `Anzahl (${r[s.key].length})`), h('th.r', 'Wert'))),
+        rows.length ? h('table', h('thead', h('tr', h('th', 'Name'), h('th.r', `Anzahl (${r[s.key].length})`), s.key !== 'max180' && h('th.r', 'Wert'))),
           h('tbody', rows.map((e) => h('tr', { class: 'clickable', onclick: () => openGame(e.game_id) },
-            h('td', e.name), h('td.r.num', e.count), h('td.r.num', h('strong', `${e.value}${s.unit ? ' ' + s.unit : ''}`))))))
+            h('td', e.name), h('td.r.num', e.count), s.key !== 'max180' && h('td.r.num', h('strong', `${e.value}${s.unit ? ' ' + s.unit : ''}`))))))
           : h('p.muted', 'Noch keine.'));
-    }));
+    })));
   }
   const players = new Map();
   for (const s of sections) for (const e of r[s.key]) {

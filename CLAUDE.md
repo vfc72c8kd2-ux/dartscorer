@@ -366,7 +366,12 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   **Wischen am Handy** zwischen den Reitern (turnier.js `tabNav`, `touchstart/touchend` am `document`: ≥ 60 px, waagerecht ≥ 1,5 × senkrecht,
   < 700 ms; nicht in seitlich scrollenden Bereichen (`scrollsSideways`: Statistik-Tabelle, K.-o.-Baum, Reiterleiste) und nicht bei offenem
   Spiel-Fenster); kurzes Hereingleiten von `.tn-body` (aus bei `prefers-reduced-motion`).
-- Spielliste auf `/turnier`: Name + Average als kleines Etikett in einer Zeile, Legs bündig, rechts nur Statistik-Symbol (SVG);
+- **Aussehen von `/turnier`** (Nutzerwunsch 01.01.2027, Entwurf nach Bewertung mit dem Skill Impeccable bestätigt; gilt **nur** für `/turnier`, Farben dafür am Ende von
+  `turnier.css`): Kopfband in Vereinsblau über die ganze Breite (`mast` in turnier.js: Rückweg, Titel, Average, Reiter), kühles Weiß statt Morgenpapier; Startseite zeigt
+  das laufende Turnier groß im Kopfband mit Fortschritt; laufende Spiele als dunkle Anzeigetafel mit Board (`.tg.live`); Sieger fett statt blau; Freilos im
+  K.-o.-Baum als eine Zeile; lange Namen werden nie abgeschnitten; ab 900 px Spiele und Highlights zweispaltig. Verwaltung, Scorer und Live unverändert.
+  Impeccable ist nicht im Projekt installiert.
+- Spielliste auf `/turnier`: Name links, Average als kleines Etikett und Legs in festen Spalten rechts in derselben Zeile, ganz rechts nur Statistik-Symbol (SVG);
   **kein Schreiber** in der Ergebnisliste (bewusst, spart Platz).
 
 **Vereinsfarben:** Blau `#4088c0` und Weiß – Akzent der hellen Seiten (`--color-brand`/`--color-accent` in `tokens.css`),

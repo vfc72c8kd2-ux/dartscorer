@@ -19,7 +19,7 @@
     const dark = isDark();
     if (dark) document.documentElement.dataset.mode = 'dark'; else delete document.documentElement.dataset.mode;
     const bar = document.querySelector('meta[name="theme-color"]');
-    if (bar) bar.content = dark ? '#050908' : '#f9f6ef';
+    if (bar) bar.content = dark ? bar.dataset.dark || '#050908' : bar.dataset.light || '#f9f6ef'; // /turnier: Farbe des Kopfbands
     const btn = document.querySelector('.mode-btn');
     if (!btn) return;
     btn.innerHTML = dark ? SUN : MOON;
