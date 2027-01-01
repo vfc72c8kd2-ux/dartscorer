@@ -56,7 +56,7 @@ function tvCard(tv) {
   card.show(
     h('label.check', { style: 'margin:.2rem 0 .8rem' }, on, ' Ligaspiel-Live am Fernseher anbieten (z. B. 3K)'),
     fields,
-    h('div.row.spread', { style: 'margin-top:.6rem' }, h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen'), h('button.primary', { onclick: save }, 'Speichern')),
+    h('div.row.spread', { style: 'margin-top:.6rem' }, h('a', { href: '/tv', target: '_blank' }, 'Fernseher-Startseite öffnen'), h('button.primary', { onclick: (e) => whileBusy(e.currentTarget, save) }, 'Speichern')),
     info('Ohne Häkchen zeigt der Fernseher sofort die Turnier-Live-Ansicht. Mit Häkchen wählt man am Fernseher (Adresse ', h('strong', '/tv'), ') mit der Maus ',
       'zwischen Turnier-Live und den Ligaspielen. Dafür den Link der externen Live-Seite eintragen, z. B. die Vereinsseite bei 3K Live ',
       '(auf live.3k-darts.com euren Verein oder eure Liga öffnen und die Adresse aus der Adresszeile kopieren).'));
@@ -79,7 +79,7 @@ function publicUrlCard(tv) {
   state(tv.public_url);
   card.show(
     h('label', 'Internetadresse', url),
-    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: save }, 'Speichern')),
+    h('div.row', { style: 'justify-content:flex-end;margin-top:.6rem' }, h('button.primary', { onclick: (e) => whileBusy(e.currentTarget, save) }, 'Speichern')),
     info('Sind Live und Statistiken auch über das Internet erreichbar (z. B. per Cloudflare-Tunnel), hier die Adresse ',
       'eintragen. Die QR-Codes auf den Tablets zeigen dann dorthin und funktionieren auch im Gastnetz und mit mobilen Daten. ',
       'Leer lassen = QR-Code zeigt auf die Adresse im Vereinsheim.'));
@@ -109,7 +109,7 @@ function kopieCard(tv) {
         },
       }, 'Einrichten');
       show(
-        !tv.public_url && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Internetadresse eintragen und speichern.'),
+        !tv.public_url && h('p', { style: 'color:var(--color-next-ink)' }, 'Zuerst oben die Internetadresse eintragen und speichern.'),
         h('ol.muted', { style: 'margin:.2rem 0 .8rem;padding-left:1.2rem;line-height:1.6' },
           h('li', 'Bei Cloudflare anmelden, oben rechts auf das Profil tippen, dann „My Profile“, „API Tokens“ und „Create Token“.'),
           h('li', 'Bei der Vorlage „Edit Cloudflare Workers“ auf „Use template“ tippen.'),
@@ -173,7 +173,7 @@ function signupCard() {
       } catch (e) { toast(e.message); }
     };
     show(
-      !st.kopie && h('p', { style: 'color:var(--color-next)' }, 'Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.'),
+      !st.kopie && h('p', { style: 'color:var(--color-next-ink)' }, 'Zuerst oben die Kopie bei Cloudflare einrichten – die Anmeldung läuft dort.'),
       h('label.check', { style: 'margin:.4rem 0 .6rem' }, on, 'Online-Anmeldung eingeschaltet'),
       h('div.fields',
         h('div.field', h('label', 'Trainingstag'), weekday),
@@ -184,7 +184,7 @@ function signupCard() {
       st.error && h('p', { style: 'color:var(--color-live)' }, `Letzter Fehler: ${st.error}`),
       h('div.row', { style: 'justify-content:flex-end;gap:.5rem;margin-top:.6rem' },
         st.on && h('button', { onclick: fetchNow }, 'Anmeldungen jetzt holen'),
-        h('button.primary', { onclick: save }, 'Speichern')),
+        h('button.primary', { onclick: (e) => whileBusy(e.currentTarget, save) }, 'Speichern')),
       st.on && st.kopie && signupList(),
       info('Spieler melden sich unter der Internetadresse für das nächste Training an, auch wenn der Vereinsrechner aus ist. ',
         'Am Trainingstag legt der Rechner beim Hochfahren das Turnier „Training TT.MM.JJJJ“ mit den Einstellungen der Vorlage an, ',

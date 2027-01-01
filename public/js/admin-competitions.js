@@ -49,7 +49,7 @@ async function competitionDialog(c) {
       h('div.field', h('label', 'Ort'), h('input', { name: 'location', value: v('location', '') })),
     ),
     // Boards: auf welchen Boards dieser Wettbewerb gespielt wird (auch nach dem Start änderbar)
-    boards.length > 1 && h('div.field',
+    boards.length > 1 && h('div.field', { role: 'group', 'aria-label': 'Gespielt wird auf' },
       h('label', 'Gespielt wird auf'),
       h('div.row.board-pick', { style: 'gap:1rem;flex-wrap:wrap' }, boards.map((b) => h('label.check',
         h('input', { type: 'checkbox', 'data-board': b.id, checked: !c.boards || c.boards.includes(b.id) }), b.name))),
@@ -114,8 +114,7 @@ async function competitionDialog(c) {
   };
   form.addEventListener('change', sync);
   sync();
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     try {
       const data = formData(form);
       const picks = [...form.querySelectorAll('input[data-board]')];
@@ -130,7 +129,7 @@ async function competitionDialog(c) {
       // Bei neuer Adresse zeichnet hashchange die Seite – nicht doppelt rendern
       if (location.hash !== target) location.hash = target; else render();
     } catch (err) { toast(err.message); }
-  };
+  });
   openDialog(form, true);
 }
 
@@ -278,7 +277,7 @@ async function entrantsEditor(c) {
     listEl.replaceChildren(...list.map((e, i) => h('li', h('div.seed-row',
       h('span', nameOf(e)),
       h('span.row', { style: 'gap:.2rem;flex-wrap:nowrap' },
-        h('button.small.danger', { type: 'button', title: 'entfernen', onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×'))))));
+        h('button.small.danger.icon', { type: 'button', title: `${nameOf(e)} entfernen`, 'aria-label': `${nameOf(e)} entfernen`, onclick: () => { list.splice(i, 1); refresh(); renderPicker(); save(); } }, '×'))))));
     counter.textContent = `${list.length} Teilnehmer`;
   };
 
@@ -294,8 +293,8 @@ async function entrantsEditor(c) {
     } else if (c.mode === 'double') {
       const used = usedPlayers();
       const free = players.filter((p) => !used.has(p.id));
-      const s1 = h('select', h('option', { value: '' }, 'Spieler 1…'), free.map((p) => h('option', { value: p.id }, p.name)));
-      const s2 = h('select', h('option', { value: '' }, 'Spieler 2…'), free.map((p) => h('option', { value: p.id }, p.name)));
+      const s1 = h('select', { 'aria-label': 'Spieler 1' }, h('option', { value: '' }, 'Spieler 1…'), free.map((p) => h('option', { value: p.id }, p.name)));
+      const s2 = h('select', { 'aria-label': 'Spieler 2' }, h('option', { value: '' }, 'Spieler 2…'), free.map((p) => h('option', { value: p.id }, p.name)));
       picker.replaceChildren(h('div.row', { style: 'gap:.5rem;flex-wrap:nowrap' }, s1, s2,
         h('button.primary', {
           type: 'button',
@@ -332,14 +331,14 @@ async function entrantsEditor(c) {
         h('h3', { style: 'margin-bottom:.4rem' }, 'Legs in der Gruppenphase'), groupLegsBox),
       h('button.primary', {
         style: 'width:100%;margin-top:.8rem',
-        onclick: async () => {
+        onclick: (ev) => whileBusy(ev.currentTarget, async () => {
           try {
             await saving;
             await api('POST', `/api/competitions/${c.id}/start`, { shuffle: true, group_legs: c.format === 'groups_ko' ? groupLegs : undefined });
             toast('Spielplan erstellt', true);
             render();
           } catch (e) { toast(e.message); }
-        },
+        }),
       }, 'Auslosen & Spielplan erstellen'),
     ),
   );
@@ -400,7 +399,7 @@ function resultDialog(g, after) {
   const need = g.legs_to_win;
   const live = g.status === 'live';
   const legs = [manual ? g.manual_legs1 : live ? g.legs1 : '', manual ? g.manual_legs2 : live ? g.legs2 : ''];
-  const inputs = [0, 1].map((i) => h('input', { type: 'number', min: 0, max: need, inputmode: 'numeric', value: legs[i], style: 'width:5rem;text-align:center;font-size:1.4rem;font-weight:800' }));
+  const inputs = [0, 1].map((i) => h('input', { type: 'number', min: 0, max: need, inputmode: 'numeric', 'aria-label': `Legs ${g.names[i]}`, value: legs[i], style: 'width:5rem;text-align:center;font-size:1.4rem;font-weight:800' }));
   const done = () => { closeDialog(); if (after) after(); else render(); };
   const save = async () => {
     try {
@@ -413,7 +412,7 @@ function resultDialog(g, after) {
     if (!confirm('Eingetragenes Ergebnis wirklich löschen? Das Spiel gilt dann wieder als offen bzw. läuft mit den geworfenen Aufnahmen weiter.')) return;
     try { await api('DELETE', `/api/games/${g.id}/result`); toast('Ergebnis gelöscht', true); done(); } catch (e) { toast(e.message); }
   };
-  openDialog(h('div.stack',
+  openDialog(h('div.stack', { 'data-guard': '' },
     h('h2', { style: 'margin:0' }, manual ? 'Ergebnis ändern' : 'Ergebnis eintragen'),
     h('p.muted', { style: 'margin:0' }, `Für Spiele, die nicht zu Ende gespielt werden (z. B. ein Spieler muss weg). `
       + (g.draw_ok ? `Best of 2: ${need}:0, 0:${need} oder ${need - 1}:${need - 1} (Unentschieden).` : `Best of ${2 * need - 1}: der Sieger hat ${need} Leg${need > 1 ? 's' : ''}.`)
@@ -432,7 +431,7 @@ function resultDialog(g, after) {
       manual ? h('button.danger', { type: 'button', onclick: remove }, 'Ergebnis löschen') : h('span'),
       h('div.row', { style: 'gap:.5rem' },
         h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
-        h('button.primary', { type: 'button', onclick: save }, 'Speichern'))),
+        h('button.primary', { type: 'button', onclick: (e) => whileBusy(e.currentTarget, save) }, 'Speichern'))),
   ));
 }
 

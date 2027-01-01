@@ -180,13 +180,13 @@ function halfLineups(c, f, teams, reload) {
         reload();
       } catch (e) { toast(e.message); reload(); }
     };
-    return h('div.lineup-half',
+    return h('div.lineup-half', { 'data-guard': '' },
       h('h3', { style: 'margin:0' }, 'Spieltagskader'),
       h('p.muted', { style: 'margin:0;font-size:.85rem' }, 'Wer spielt heute? Höchstens 8 Spieler je Mannschaft. Danach stehen in allen Auswahlfeldern nur noch diese Spieler. „In den Spielbericht übernehmen“ setzt bei beiden Mannschaften Spieler 1 bis 4 als Einzel 1 bis 4 der 1. Halbzeit.'),
       h('div.lineup-grid', sides.map((x) => x.el)),
       h('div.row', { style: 'gap:.5rem;flex-wrap:wrap' },
-        h('button', { type: 'button', onclick: save }, 'Kader speichern'),
-        h('button.primary', { type: 'button', onclick: takeOver }, 'In den Spielbericht übernehmen')));
+        h('button', { type: 'button', onclick: (e) => whileBusy(e.currentTarget, save) }, 'Kader speichern'),
+        h('button.primary', { type: 'button', onclick: (e) => whileBusy(e.currentTarget, takeOver) }, 'In den Spielbericht übernehmen')));
   };
   // Halbzeit-Blöcke gibt es nicht mehr (Nutzerwunsch): Spieler werden direkt in der Spieleliste gewählt
   return h('div.lineup-wrap', squadBlock());

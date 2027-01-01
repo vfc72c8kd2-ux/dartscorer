@@ -10,6 +10,8 @@
   <link rel="icon" href="/icons/logo-klein.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
   <script src="/js/mode.js"></script>
+  <link rel="preload" href="/fonts/schibsted-grotesk-700-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/fonts/instrument-sans-400-700-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/css/style.css">
 </head>
 <body class="login-page admin">
@@ -47,15 +49,14 @@
         setup && h('div.field', h('label', 'Passwort wiederholen'), h('input', { name: 'password2', type: 'password', autocomplete: 'new-password', required: true })),
         h('button.primary', { type: 'submit' }, setup ? 'Admin-Konto anlegen' : 'Anmelden'),
       );
-      f.onsubmit = async (e) => {
-        e.preventDefault();
+      onSubmit(f, async () => {
         const d = Object.fromEntries(new FormData(f));
         if (setup && d.password !== d.password2) return toast('Passwörter stimmen nicht überein.');
         try {
           const { user } = await api('POST', setup ? '/api/auth/setup' : '/api/auth/login', { username: d.username, password: d.password });
           location.href = safeNext(user.role);
         } catch (err) { toast(err.message); }
-      };
+      });
       return f;
     }
 

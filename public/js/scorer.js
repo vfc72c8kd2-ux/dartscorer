@@ -418,6 +418,7 @@ function friendlyForm(players, offline) {
   const opts = () => [h('option', { value: '' }, 'Spieler wählen…'), ...players.map((p) => h('option', { value: p.id }, p.name))];
   const sel = (name) => h('select', { name, required: true }, opts());
   const partners = [sel('a2'), sel('b2')];
+  partners.forEach((p, i) => p.setAttribute('aria-label', `Seite ${i + 1}, Partner`));
   const kind = h('select', { name: 'kind', onchange: () => partners.forEach((p) => { p.hidden = kind.value !== 'double'; p.required = kind.value === 'double'; }) },
     h('option', { value: 'single' }, 'Einzel'), h('option', { value: 'double' }, 'Doppel'));
   partners.forEach((p) => { p.hidden = true; p.required = false; p.style.marginTop = '.4rem'; });
@@ -436,8 +437,7 @@ function friendlyForm(players, offline) {
     h('button.primary', { type: 'submit', disabled: offline, style: 'width:100%;padding:.9rem;font-size:1.1rem' },
       offline ? 'Neues Spiel nur mit Verbindung' : board?.id ? `Spiel auf ${board.name} starten` : 'Spiel starten'),
   );
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     const d = Object.fromEntries(new FormData(form));
     const dbl = d.kind === 'double';
     try {
@@ -451,7 +451,7 @@ function friendlyForm(players, offline) {
       }
       location.hash = `game=${g.id}`;
     } catch (err) { toast(err.message); }
-  };
+  });
   return form;
 }
 

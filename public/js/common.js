@@ -1,12 +1,15 @@
 /* Gemeinsame Helfer für alle Seiten. */
 'use strict';
 
+/** Statt „Failed to fetch“: Der Browser meldet fehlende Verbindung nur auf Englisch. */
+const NO_CONNECTION = 'Keine Verbindung. Bitte WLAN prüfen und noch einmal versuchen.';
+
 async function api(method, url, body) {
   const res = await fetch(url, {
     method,
     headers: { 'X-DM': '1', ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-  });
+  }).catch(() => { throw httpError(NO_CONNECTION); }); // ohne status: daran erkennt der Scorer „offline“
   if (res.status === 401 && !url.startsWith('/api/auth/')) {
     goToLogin();
     throw httpError('Bitte anmelden.', 401);
@@ -66,14 +69,81 @@ function h(tag, attrs, ...children) {
     if (c == null || c === false) continue;
     el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
+  if (classes.includes('field')) linkLabel(el);
   return el;
 }
 
-function toast(msg, ok = false) {
-  const t = h('div.toast' + (ok ? '.ok' : ''), msg);
-  document.body.append(t);
-  setTimeout(() => t.remove(), 2600);
+/** Formularzeile h('div.field', h('label', …), feld): Beschriftung mit dem Feld verbinden (Antippen, Vorlesen). */
+let fieldNo = 0;
+function linkLabel(field) {
+  const [label, control] = field.children;
+  if (!label || !control || label.tagName !== 'LABEL' || !control.matches('input, select, textarea')) return;
+  control.id ||= `f${++fieldNo}`;
+  label.htmlFor = control.id;
 }
+
+/**
+ * Kurze Meldung unten. Als „popover“ liegt sie auch über offenen Fenstern (vorher verdeckt, man sah Fehler beim
+ * Speichern nicht). Lange Texte bleiben länger stehen, eine neue Meldung ersetzt die alte.
+ */
+function toast(msg, ok = false) {
+  document.querySelectorAll('.toast, .toast-say').forEach((x) => x.remove());
+  const t = h('div.toast' + (ok ? '.ok' : ''), { role: ok ? 'status' : 'alert', popover: 'manual' }, msg);
+  document.body.append(t);
+  raiseToast();
+  // Solange ein Fenster offen ist, lesen Vorlesefunktionen nur dessen Inhalt vor
+  const win = document.querySelector('dialog[open]');
+  const say = win && h('div.toast-say.visually-hidden', { role: 'alert' }, msg);
+  if (say) win.append(say);
+  setTimeout(() => { t.remove(); if (say) say.remove(); }, Math.max(2600, 1200 + String(msg).length * 55));
+}
+/** Meldung nach vorn holen (auch wenn danach erst ein Fenster aufgeht). Ältere Browser kennen popover nicht. */
+function raiseToast() {
+  const t = document.querySelector('.toast');
+  if (!t || !t.showPopover) return;
+  if (t.matches(':popover-open')) t.hidePopover();
+  t.showPopover();
+}
+for (const d of document.querySelectorAll('dialog')) new MutationObserver(() => { if (d.open) raiseToast(); else d.querySelector('.toast-say')?.remove(); }).observe(d, { attributeFilter: ['open'] });
+
+/** Knopf sperren, solange fn läuft: Doppeltes Tippen legte bei langsamem WLAN sonst alles zweimal an. */
+async function whileBusy(btn, fn) {
+  if (btn.disabled) return;
+  const label = btn.textContent;
+  const focused = document.activeElement === btn;
+  btn.disabled = true;
+  const t = setTimeout(() => { btn.textContent = 'Moment …'; }, 400);
+  try { await fn(); } finally {
+    clearTimeout(t);
+    btn.disabled = false;
+    btn.textContent = label;
+    if (focused && btn.isConnected && document.activeElement === document.body) btn.focus();
+  }
+}
+/** Formular absenden mit gesperrtem Knopf (die Eingabetaste löst dann auch nicht doppelt aus). */
+function onSubmit(form, fn) {
+  form.onsubmit = (e) => { e.preventDefault(); return whileBusy(form.querySelector('button[type=submit]'), fn); };
+}
+
+/** Seiteninhalt austauschen und die Tastatur dort lassen, wo sie war (sonst sprang sie bei jedem Wurf an den Anfang). */
+function swapContent(root, node) {
+  const sign = (e) => e.dataset.fkey || e.id || e.getAttribute('href') || e.getAttribute('aria-label') || e.textContent;
+  const same = (e, old) => e.tagName === old.tagName && sign(e) === sign(old);
+  const old = document.activeElement;
+  const nth = root.contains(old) && old !== root ? [...root.querySelectorAll(old.tagName)].filter((e) => same(e, old)).indexOf(old) : -1;
+  root.replaceChildren(node);
+  if (nth < 0) return;
+  const now = [...root.querySelectorAll(old.tagName)].filter((e) => same(e, old))[nth];
+  if (now) now.focus({ preventScroll: true });
+}
+
+/** Für die Tastatur: erster Halt auf jeder Seite mit Kopfzeile, überspringt das Menü. (Knopf, weil die Adresse nach # die Seite wählt.) */
+(() => {
+  const main = document.querySelector('.topbar ~ main');
+  if (!main) return;
+  main.tabIndex = -1;
+  document.body.prepend(h('button.skip', { type: 'button', onclick: () => main.focus() }, 'Zum Inhalt springen'));
+})();
 
 const STATUS_LABEL = { waiting: 'wartet', pending: 'offen', live: 'live', finished: 'beendet', bye: 'Freilos' };
 function statusBadge(status) {
@@ -104,13 +174,13 @@ function lineupForm(game, teams, onSaved, onCancel) {
       h('button.primary', { type: 'submit' }, 'Aufstellung speichern')),
   );
   for (const s of [...a, ...b]) s.style.marginBottom = '.4rem';
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  if (n === 2) [a, b].forEach((l, i) => l.forEach((s, k) => s.setAttribute('aria-label', `${i ? game.team2_name : game.team1_name}, Spieler ${k + 1}`)));
+  onSubmit(form, async () => {
     try {
       const g = await api('PUT', `/api/games/${game.id}/lineup`, { a: a.map((s) => s.value), b: b.map((s) => s.value) });
       onSaved(g);
     } catch (err) { toast(err.message); }
-  };
+  });
   return form;
 }
 

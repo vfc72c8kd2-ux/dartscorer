@@ -163,7 +163,7 @@ h2{font-size:1.1rem;margin:0 0 .5rem}ul{list-style:none;margin:0;padding:0}li{pa
 <datalist id="names"></datalist>
 <div id="code-box" hidden><label for="code">Vereins-Code</label><input id="code" autocomplete="off" placeholder="steht in der Gruppe"></div>
 <div class="btns"><button class="yes" id="yes" type="button">Ich bin dabei</button><button class="out" id="no" type="button">Doch nicht dabei? Hier austragen</button></div>
-<p class="msg" id="msg" hidden></p></div>
+<p class="msg" id="msg" role="status" hidden></p></div>
 <div class="card" id="lists" hidden><h2 id="h-yes"></h2><ul id="l-yes"></ul></div>
 <footer><a href="/turnier">Turniere &amp; Statistiken</a></footer>
 </main><script>

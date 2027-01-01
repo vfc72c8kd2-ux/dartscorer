@@ -42,14 +42,18 @@ async function render() {
   const y = window.scrollY;
   const openDetails = samePage ? [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key) : [];
   document.querySelectorAll('#nav a').forEach((a) => {
-    a.classList.toggle('active', a.dataset.route === path.split('/')[0]);
+    const on = a.dataset.route === path.split('/')[0];
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   for (const [re, fn] of routes) {
     const m = path.match(re);
     if (m) {
       currentView = () => fn(...m.slice(1));
       try {
-        app.replaceChildren(await fn(...m.slice(1)));
+        swapContent(app, await fn(...m.slice(1)));
+        const name = app.querySelector('h1')?.textContent;
+        document.title = name ? `${name} – Dart Manager` : 'Dart Manager';
         if (samePage) {
           openDetails.forEach((k) => { const d = app.querySelector(`details[data-key="${k}"]`); if (d) d.open = true; });
           window.scrollTo(0, y);
@@ -80,7 +84,7 @@ function softRefresh() {
     const y = window.scrollY;
     const openDetails = [...app.querySelectorAll('details[open]')].map((d) => d.dataset.key);
     try {
-      app.replaceChildren(await currentView());
+      swapContent(app, await currentView());
       openDetails.forEach((k) => { const d = app.querySelector(`details[data-key="${k}"]`); if (d) d.open = true; });
       window.scrollTo(0, y);
     } catch { /* ignorieren */ }
@@ -91,10 +95,22 @@ liveStream({ game: softRefresh, competition: softRefresh, boards: softRefresh, r
 function openDialog(content, wide = false) {
   dialog.classList.toggle('wide', !!wide);
   dialog.classList.toggle('xl', wide === 'xl');   // Spielbericht: fast bildschirmbreit
-  dialog.replaceChildren(closeX(closeDialog), content);
+  dialog.replaceChildren(closeX(leaveDialog), content);
   dialog.showModal();
+  before = entries();
 }
 function closeDialog() { dialog.close(); }
+
+// Kreuz und Esc-Taste fragen nach, wenn im Fenster etwas eingetragen, aber nicht gespeichert ist („Abbrechen“ fragt nicht).
+// Gilt für Formulare und für Bereiche mit data-guard (Ergebnis, Spieltagskader); alles andere speichert sofort.
+let before = '';
+const entries = () => JSON.stringify([...dialog.querySelectorAll(':is(form, [data-guard]) :is(input, select, textarea)')].map((e) => (e.type === 'checkbox' ? e.checked : e.value)));
+const unsaved = () => dialog.open && entries() !== before;
+function leaveDialog() {
+  if (!unsaved() || confirm('Fenster schließen? Deine Eingaben sind noch nicht gespeichert.')) closeDialog();
+}
+dialog.addEventListener('cancel', (e) => { if (unsaved()) { e.preventDefault(); leaveDialog(); } });
+window.addEventListener('beforeunload', (e) => { if (unsaved()) e.preventDefault(); });
 dialog.addEventListener('close', () => softRefresh());
 
 function formData(form) {
@@ -219,15 +235,14 @@ function playerDialog(p = {}) {
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     try {
       const saved = await api(p.id ? 'PUT' : 'POST', p.id ? `/api/players/${p.id}` : '/api/players', formData(form));
-      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       closeDialog();
+      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       render();
     } catch (err) { toast(err.message); }
-  };
+  });
   openDialog(form);
 }
 
@@ -271,15 +286,14 @@ async function teamDialog(t = {}) {
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     try {
       const saved = await api(t.id ? 'PUT' : 'POST', t.id ? `/api/teams/${t.id}` : '/api/teams', { ...formData(form), playerIds: [...chosen] });
-      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       closeDialog();
+      if (saved.restored) toast(`${saved.name} war gelöscht und ist wieder da, mit allen alten Ergebnissen.`, true);
       render();
     } catch (err) { toast(err.message); }
-  };
+  });
   openDialog(form, true);
 }
 
@@ -302,7 +316,7 @@ async function viewBoards() {
     boards.length ? h('div.card', boardStatusGrid(boards, live),
       h('div.row', { style: 'gap:.4rem;margin-top:.8rem;flex-wrap:wrap' }, boards.map((b) => h('span.row', { style: 'gap:.2rem' },
         h('button.small', { onclick: () => boardDialog(b) }, `${b.name} bearbeiten`),
-        h('button.small.danger', { onclick: () => deleteBoard(b) }, '×')))))
+        h('button.small.danger.icon', { onclick: () => deleteBoard(b), 'aria-label': `${b.name} löschen`, title: `${b.name} löschen` }, '×')))))
       : h('div.card.empty', 'Noch keine Boards angelegt.'),
     h('div.card',
       h('h2', 'Spielaufruf'),
@@ -338,6 +352,7 @@ function idleFriendlies(open) {
 
 function boardSelect(g, boards) {
   return h('select.board-sel', {
+    'aria-label': `Board für ${g.names.join(' gegen ')}`,
     onchange: async (e) => {
       e.target.blur(); // sonst aktualisiert sich die Seite nicht (softRefresh wartet, solange ein Feld markiert ist)
       try { await api('PUT', `/api/games/${g.id}/board`, { board_id: e.target.value || null, force: true }); toast('Board zugewiesen', true); } catch (err) { toast(err.message); e.target.value = g.board_id || ''; }
@@ -349,6 +364,7 @@ function boardSelect(g, boards) {
 function markerSelect(g, players) {
   const own = new Set(g.sides.flat().map((p) => p.id));
   return h('select.board-sel', {
+    'aria-label': `Schreiber für ${g.names.join(' gegen ')}`,
     title: g.marker_locked ? 'von Hand gesetzt' : 'automatisch eingeteilt',
     onchange: async (e) => {
       try { await api('PUT', `/api/games/${g.id}/marker`, { player_id: e.target.value || null }); toast('Schreiber gespeichert', true); } catch (err) { toast(err.message); }
@@ -369,14 +385,13 @@ function boardDialog(b = {}) {
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     try {
       await api(b.id ? 'PUT' : 'POST', b.id ? `/api/boards/${b.id}` : '/api/boards', formData(form));
       closeDialog();
       render();
     } catch (err) { toast(err.message); }
-  };
+  });
   openDialog(form);
 }
 
@@ -421,15 +436,14 @@ function userDialog(u = {}) {
       h('button', { type: 'button', onclick: closeDialog }, 'Abbrechen'),
       h('button.primary', { type: 'submit' }, 'Speichern')),
   );
-  form.onsubmit = async (e) => {
-    e.preventDefault();
+  onSubmit(form, async () => {
     try {
       await api(u.id ? 'PUT' : 'POST', u.id ? `/api/users/${u.id}` : '/api/users', formData(form));
       closeDialog();
       toast('Gespeichert', true);
       render();
     } catch (err) { toast(err.message); }
-  };
+  });
   openDialog(form);
 }
 

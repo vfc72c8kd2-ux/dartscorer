@@ -410,6 +410,12 @@ Erklärungen darin unter „Erklärung“ (`info`); „Boards“ zeigt nur noch 
 statt Knöpfen „Schließen“/„Zurück“; Verwaltung bekommt es in `openDialog` automatisch. „Abbrechen“ neben „Speichern“ bleibt. Fragen, die eine
 Antwort brauchen (Bullfinish?, Wer hat geworfen?), haben kein Kreuz.
 
+**Bedienung nach den Vercel-Designregeln** (Prüfung und Umsetzung auf Nutzerwunsch 01.01.2027): `toast` liegt als `popover` über offenen Fenstern;
+Formulare immer über `onSubmit`/`whileBusy` (common.js) absenden, damit doppeltes Tippen nichts doppelt anlegt; Seiten mit `swapContent` austauschen
+(Tastatur bleibt an ihrer Stelle; wechselnder Text → `data-fkey`); `h('div.field', label, feld)` verbindet Beschriftung und Feld von selbst. Kreuz und Esc
+fragen bei ungespeicherten Eingaben nach (`leaveDialog`; außerhalb von Formularen `data-guard`). Auf `/turnier` stehen Sortierung und offenes Spiel in der Adresse
+(`?sort=…&spiel=…`, `withQuery`), „Zurück“ schließt nur das Spiel-Fenster. Bewusst nicht übernommen: Zoom am Scorer freigeben, Averages mit Komma.
+
 **Spieler und Mannschaften löschen** (Nutzerwunsch 31.12.2026: auch nach gespielten Wettbewerben; `deletePlayer`/`deleteTeam`): Spieler sollen **überall** weg
 (fremde Spieler störten in den Statistiken; „Name bleibt in alten Ergebnissen“ verworfen): `players.deleted=1`, `name` = „Gelöschter Spieler“, echter Name nur in
 `deleted_name`; `statsOf`/`recordsOf`/Spielerseite/Bilanz lassen sie weg. Die Spiele selbst bleiben, damit Siege, Tabellen und Averages der Gegner stimmen. Ohne alte Spiele echtes

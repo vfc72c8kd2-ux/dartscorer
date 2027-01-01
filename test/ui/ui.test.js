@@ -778,3 +778,94 @@ test('Verwaltung: Spieler nach gespieltem Turnier löschen und wieder anlegen, S
   await row.waitFor();
   assert.deepStrictEqual(e.errors, []);
 });
+
+test('Verwaltung: Meldung liegt über dem Fenster, kein doppeltes Speichern, Nachfrage bei ungespeicherten Eingaben', { skip }, async (t) => {
+  const e = await setup(t);
+  e.svc.saveBoard({ name: 'Board 2' });
+  const { page } = e;
+  const open = async () => { await page.locator('button', { hasText: '+ Turnier' }).click(); await page.getByLabel('Name *').fill('Neu'); };
+  const save = page.locator('dialog[open] button[type=submit]');
+  await page.goto(`${e.base}/#/competitions`);
+  await open();
+  for (const x of await page.locator('dialog [data-board]').all()) await x.uncheck();
+  await save.click();
+  await page.locator('.toast', { hasText: 'mindestens ein Board' }).waitFor();
+  assert.ok(await page.locator('.toast').evaluate((x) => x.matches(':popover-open')), 'Meldung liegt in der obersten Ebene, über dem Fenster');
+
+  // Esc fragt nach: erst bleiben, dann verwerfen; ohne Eingaben keine Frage
+  const answers = [false, true];
+  let asked = 0;
+  page.on('dialog', (d) => { assert.match(d.message(), /noch nicht gespeichert/); return answers[asked++] ? d.accept() : d.dismiss(); });
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('dialog[open]').isVisible());
+  await page.locator('.dlg-x').click();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  await page.locator('button', { hasText: '+ Liga' }).click();
+  await page.locator('dialog[open]').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  assert.strictEqual(asked, 2);
+
+  // ohne Verbindung eine verständliche Meldung
+  await page.route('**/api/competitions', (r) => r.abort());
+  await open();
+  await save.click();
+  await page.locator('.toast', { hasText: 'Keine Verbindung' }).waitFor();
+  await page.unroute('**/api/competitions');
+
+  // langsames WLAN: zweimal getippt, einmal gespeichert
+  await page.route('**/api/competitions', async (r) => { await new Promise((z) => setTimeout(z, 300)); await r.continue(); });
+  await save.dblclick();
+  await page.locator('h1', { hasText: 'Neu' }).waitFor();
+  assert.strictEqual(e.svc.listCompetitions().length, 1);
+  assert.strictEqual(await page.title(), 'Neu – Dart Manager');
+  assert.deepStrictEqual(e.errors, []);
+});
+
+test('Turnierseite: Sortierung und Spiel in der Adresse, Bedienung mit der Tastatur', { skip }, async (t) => {
+  const e = await setup(t);
+  const { page } = e;
+  const c = e.tournament();
+  const [g, g2] = e.svc.listGames({ status: 'pending' });
+  for (const score of [180, 60, 180, 60, 141]) e.svc.addVisit(g.id, { score });
+  await page.goto(`${e.base}/turnier#/c/${c}/rekorde`);
+  await page.locator('tr.clickable .row-btn').first().focus();
+  await page.keyboard.press('Enter');
+  await page.locator('dialog[open] .gd').waitFor();
+  const link = page.url();
+  assert.match(link, new RegExp(`rekorde\\?spiel=${g.id}$`));
+  await page.goBack();
+  await page.locator('dialog[open]').waitFor({ state: 'detached' });
+  assert.match(page.url(), /rekorde$/, '„Zurück“ schließt nur das Fenster');
+  await page.locator('tr.clickable').first().click();
+  await page.locator('dialog[open] .dlg-x').click();
+  await page.waitForURL(/rekorde$/);
+
+  // verschickter Link öffnet das Spiel, nach dem Schließen steht die Turnierseite da
+  await page.goto('about:blank');
+  await page.goto(link);
+  await page.locator('dialog[open] .gd').waitFor();
+  await page.keyboard.press('Escape');
+  await page.waitForURL(/rekorde$/);
+  assert.strictEqual(await page.title(), 'Turnier – Turniere & Statistiken');
+
+  // Sortierung bleibt nach dem Neuladen, die Tastatur bleibt auf der Spalte
+  await page.goto(`${e.base}/turnier#/c/${c}/statistik`);
+  await page.locator('.st-sort', { hasText: 'Spiele' }).focus();
+  await page.keyboard.press('Enter');
+  await page.locator('.st-sort.on', { hasText: 'Spiele' }).waitFor();
+  assert.strictEqual(await page.evaluate(() => document.activeElement.dataset.fkey), 'games');
+  await page.reload();
+  await page.locator('.st-sort.on', { hasText: 'Spiele' }).waitFor();
+
+  // ein neuer Wurf nimmt der Tastatur nicht die Stelle
+  await page.goto(`${e.base}/turnier#/c/${c}`);
+  await page.locator('.tn-tabs a', { hasText: 'Tabelle' }).focus();
+  e.svc.addVisit(g2.id, { score: 60 });
+  await page.locator('.tg.live').waitFor();
+  assert.strictEqual(await page.evaluate(() => document.activeElement.textContent), 'Tabelle');
+  await page.route('**/api/public/**', (r) => r.abort());
+  await page.goto(`${e.base}/turnier#/spieler`);
+  await page.getByText('Keine Verbindung').waitFor();
+  assert.deepStrictEqual(e.errors, []);
+});
