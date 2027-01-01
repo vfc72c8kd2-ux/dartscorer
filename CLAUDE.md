@@ -241,7 +241,11 @@ für die Statistik. Gültig nur, wenn genau eine Seite `legs_to_win` hat. Undo a
   und Ziffern `1 2 3 Undo / 4 5 6 ⌫ / 7 8 9 OK / 0` (OK über zwei Reihen, 0 über drei Spalten). **OK dunkel mit grünem Rand und grüner Schrift** (Nutzerwahl 13.12.2026, volle grüne Fläche war zu hell; gilt auch für „Pfeil für Pfeil“). **Keine letzten Aufnahmen.**
   **Schrift Rajdhani im ganzen Scorer** (nur 700, `body.scorer` setzt `--font-*`; Nutzerwahl aus 4 Schriften). **Averages überall mit Punkt**
   (Nutzer 13.12.2026; `avgDot` im Scorer, `fmt1`/`avg1` in turnier.js, `avgOf`/`fmtAvg` in der Verwaltung; Checkout-Quote in % bleibt mit Komma).
-  Querformat ≤ 700 px Höhe: Schnelltasten über beide Reihen, ohne „Aufnahme“-Beschriftung. Ältere Einträge unten zu Spielerfeldern/Tasten sind überholt, wo sie widersprechen.
+  **Besser ablesbar und tippbar** (Nutzerwunsch 01.01.2027, Entwurf nach Bewertung mit dem Skill Impeccable bestätigt): Tasten heller als der Hintergrund
+  (`--key*` auf `body.scorer`); Schnelltasten ab 761 px Breite immer über beide Reihen, „Aufnahme“ steht im leeren Eingabefeld; Rest (quer) und Checkout-Weg (`--co`) größer;
+  Anwurf-Balken liegt vor dem ersten Wurf über den noch leeren Kästchen (`.sb-stats.pre`), damit die Tasten danach nicht verrutschen; Meldungen oben statt
+  über den Tasten; nach einer unmöglichen Zahl (179) beginnt die nächste Ziffer neu; ohne Verbindung steht „Keine Verbindung“ in der Kopfzeile; hochkant/Handy Namen in
+  zwei Zeilen (Doppel: je Partner eine); Spielende mit großem Ergebnis (`.fin-score`) und großem grünen „Nächstes Spiel“ (`.fin-act`). Ältere Einträge unten zu Spielerfeldern/Tasten sind überholt, wo sie widersprechen.
 - **Scorer aufgeräumt** (Wunsch): Kopfzeile nur Board, Leg, Best of, Schreiber und „Menü“ (Eingabeart, Spieleliste, Vollbild, Partie
   abbrechen); Spielerfelder nur Rest, Ø, **Leg-Ø** (Nutzerwunsch 09.12.2026, `legAverage` in `shared/game.js`), Darts, Checkout-Weg; **keine letzten Aufnahmen** (Nutzerwunsch 09.12.2026 „wirkt überladen“; wartende Eingaben zeigt oben `#sync`); Ø/Leg-Ø/Darts
   immer in einer Zeile (`container-type` + `cqi`, nur Handy ≤ 560 px bricht um) (180er/Checkout-Quote in der Auswertung am Ende); kein

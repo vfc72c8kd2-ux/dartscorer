@@ -87,6 +87,27 @@ test('Tablet: Spiel starten, Anwurf tauschen, eintippen, Undo', { skip }, async 
   assert.deepStrictEqual(e.errors, []);
 });
 
+test('Tablet: Tasten bleiben nach dem ersten Wurf gleich, Meldungen verdecken keine Taste, 179 wird überschrieben', { skip }, async (t) => {
+  const e = await setup(t, { size: [800, 480] });
+  e.freeGame();
+  await e.tablet();
+  await e.page.locator('.s-starter-btn').waitFor();
+  // in einem Schritt messen: nach jeder Eingabe werden die Tasten neu aufgebaut
+  const seven = () => e.page.evaluate(() => {
+    const r = [...document.querySelectorAll('.s-pad .key')].find((k) => k.textContent === '7').getBoundingClientRect();
+    return [r.x, r.y, r.width, r.height];
+  });
+  const before = await seven();
+  await e.key(1); await e.key(7); await e.key(9); await e.key('OK');
+  const toast = await e.page.locator('.toast', { hasText: '179' }).boundingBox();
+  const input = await e.page.locator('.s-input').boundingBox();
+  assert.ok(toast.y + toast.height <= input.y, 'Meldung liegt über den Tasten');
+  await e.key(6); await e.key(0); await e.key('OK');
+  await e.rests(441, 501);
+  assert.deepStrictEqual(await seven(), before, 'Tasten verrutschen nicht');
+  assert.deepStrictEqual(e.errors, []);
+});
+
 test('Tablet: Menü geht in beiden Eingabearten auf, auch nach dem Anwurf-Tausch', { skip }, async (t) => {
   const e = await setup(t);
   e.freeGame();

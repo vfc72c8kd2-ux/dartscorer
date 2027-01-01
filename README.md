@@ -235,7 +235,7 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    gleichzeitig spielen. Gestartete Spiele bleiben immer. Ein angezeigter Vorschlag **bleibt stehen**,
    wenn an einem anderen Board ein Spiel startet; er wechselt nur, wenn er nicht mehr möglich ist (z. B. ein anderes
    Tablet hat die Begegnung zuerst gestartet). Vor dem ersten Wurf zeigt das Spiel einen deutlichen
-   Balken „Anwurf: …“ mit „Anwurf tauschen“; alternativ auf das Feld des Spielers tippen, der beginnen soll.
+   Balken „Anwurf: …“ mit „Anwurf tauschen“ (anstelle der noch leeren Kästchen, die Tasten bleiben danach an ihrem Platz); alternativ auf das Feld des Spielers tippen, der beginnen soll.
    **Ab „Spiel starten“ läuft das Spiel** – Live-Ansicht und Fernseher zeigen es sofort mit 501 : 501, nicht erst ab dem
    ersten Wurf. Geht man ohne einen Wurf zurück zur Spieleliste, ist es wieder das nächste Spiel des Boards.
 4. Die Liste (über „Andere Partie wählen“) zeigt
@@ -249,7 +249,8 @@ Alternative ohne Freischaltung: die App **Fully Kiosk Browser** mit der Scorer-A
    Die Board-Übersicht zeigt, was gerade wo läuft und was als Nächstes kommt.
 7. **Rest-Vorschau:** Schon beim Eintippen (bzw. nach jedem einzelnen Pfeil) zeigt das Feld des Spielers am Wurf den Rest
    nach dieser Eingabe und den passenden Checkout-Weg (Pfeil für Pfeil: nur mit den übrigen Pfeilen).
-   Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK.
+   Würde die Zahl überwerfen, steht dort „Bust“. Eingetragen wird erst mit OK. Steht eine unmögliche Zahl da (z. B. 179),
+   beginnt die nächste Ziffer eine neue Eingabe.
    Unter dem Rest stehen je Spieler **100+** (100–139), **140+** (140–179), **180**, **Ø** (ganzes Spiel), **Leg-Ø** (nur das
    laufende Leg) und die Darts im Leg. Den Leg-Ø gibt es nur
    am Tablet, die Live-Ansicht zeigt nur den Average des ganzen Spiels.
@@ -402,7 +403,7 @@ Tablet-Kacheln, im Spiel (oben rechts, ✎), auf den Live-Kacheln, im Spielaufru
 
 - Jede Eingabe wird zuerst auf dem Tablet gespeichert (localStorage) und sofort angezeigt, dann im Hintergrund übertragen.
   Der Spielstand wird lokal mit derselben Spiellogik berechnet wie auf dem Server (`shared/game.js`).
-- Kopfzeile: grüner Punkt = alles übertragen, „Übertrage …“, rot „Offline · n wartend“ (antippen = erneut versuchen).
+- Kopfzeile: grüner Punkt = alles übertragen, „Übertrage …“, rot „Keine Verbindung“ bzw. mit offenen Eingaben „Offline, n wartend“ (antippen = erneut versuchen).
   Noch nicht übertragene Aufnahmen sind gestrichelt umrandet.
 - Ist die Verbindung wieder da, holt sich das Tablet von selbst den aktuellen Stand (nächstes Spiel, eingetragene Ergebnisse).
 - Live-Seite, Turnierseite und Fernseher verbinden sich nach einem Aussetzer und nach dem Entsperren des Handys von selbst neu.

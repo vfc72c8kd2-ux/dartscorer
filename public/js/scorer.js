@@ -29,6 +29,7 @@ let inputMode = (() => { try { return localStorage.getItem(MODE_KEY) === 'darts'
 let dartBuf = [];     // bereits eingegebene Pfeile der laufenden Aufnahme
 let dartMult = 1;     // gewählter Ring für den nächsten Pfeil (1, 2 = Double, 3 = Triple)
 let sseOnline = false;
+let sseFailed = false; // erst nach einem Aussetzer „Keine Verbindung“ zeigen, nicht schon beim Laden
 // Nach Spielende automatisch weiter (hier oben, weil route() schon beim Laden darauf zugreift)
 const AUTO_NEXT_S = 30;
 let autoNext = null;  // { left, timer }
@@ -81,8 +82,8 @@ const es = liveStream({
     else if (!gameId) softRenderList();
   },
 });
-es.onerror = () => { sseOnline = false; updateSync(); };
-es.onopen = () => { sseOnline = true; updateSync(); Outbox.retryNow(); sendStarts(); };
+es.onerror = () => { sseOnline = false; sseFailed = true; updateSync(); };
+es.onopen = () => { sseOnline = true; sseFailed = false; updateSync(); Outbox.retryNow(); sendStarts(); };
 
 function route() {
   const id = Number((location.hash.match(/(?:game|match)=(\d+)/) || [])[1]);
@@ -473,7 +474,7 @@ function updateSync() {
   } else if (n) {
     node = h('span.sync-wait', `Übertrage ${n} …`);
   } else {
-    node = h('span.conn' + (online ? '' : '.off'), { title: online ? 'Verbunden' : 'Keine Verbindung' });
+    node = online ? h('span.conn', { title: 'Verbunden' }) : h('span.conn-off', h('span.conn.off'), sseFailed || !st.online ? 'Keine Verbindung' : '');
   }
   el.replaceChildren(node);
 }
@@ -517,7 +518,7 @@ function sideLabel(i) {
   const ps = match.sides[i];
   if (ps.length < 2) return match.names[i];
   const t = match.state.players[i].thrower;
-  return ps.flatMap((p, k) => [k ? ' / ' : '', h(k === t ? 'span.thr' : 'span.oth', p.name)]);
+  return ps.flatMap((p, k) => [k ? h('span.sl', ' / ') : '', h(k === t ? 'span.thr' : 'span.oth', p.name)]);
 }
 function currentThrowerName() {
   const i = match.state.turn;
@@ -545,7 +546,7 @@ function renderMatch() {
       onclick: canSwap && st.turn !== i ? () => setStarter(i) : null,
       title: canSwap && st.turn !== i ? 'Antippen: dieser Spieler beginnt' : null,
     },
-      h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm', sideLabel(i))),
+      h('div.name', st.legStarter === i && h('span.starter', { title: 'Anwurf' }), h('span.nm' + (match.sides[i].length > 1 ? '.duo' : ''), sideLabel(i))),
       h('div.rest-box',
         h('div.rest', { class: restClass(p.remaining, match.double_out) }, p.remaining)),
     );
@@ -579,13 +580,14 @@ function renderMatch() {
       side(0),
       h('div.sb-legs', h('b', `${st.players[0].legsWon} : ${st.players[1].legsWon}`), h('small', 'Legs')),
       side(1)),
-    h('div.sb-stats', stats(0), stats(1)),
-    canSwap ? h('div.s-starter',
-      h('span.s-starter-text', 'Anwurf: ', h('b', currentThrowerName())),
-      h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
-      h('button.s-starter-btn', { onclick: swapStarter }, 'Anwurf tauschen')) : '',
+    // Vor dem ersten Wurf liegt der Anwurf-Balken über den noch leeren Kästchen: Die Tasten sind so gleich groß wie im Spiel
+    // und rutschen nach der ersten Aufnahme nicht unter dem Finger weg
+    h('div.sb-stats' + (canSwap ? '.pre' : ''), stats(0), stats(1),
+      canSwap && h('div.s-starter',
+        h('span.s-starter-text', 'Anwurf: ', h('b', currentThrowerName())),
+        h('span.s-starter-hint', 'Falscher Spieler? Tauschen oder auf den anderen Spieler tippen.'),
+        h('button.s-starter-btn', { onclick: swapStarter }, 'Anwurf tauschen'))),
     st.bullOff ? bullOffPanel(st) : inputMode === 'darts' ? dartsPanel(st) : h('div.s-input',
-      h('div.s-in-label', 'Aufnahme'),
       h('div.s-inrow', display, key('Rest', enterRemaining, '.alt.rest-key')),
       h('div.s-quick',
         QUICK.map((q) => key(q === 0 ? h('span', 'No', h('br'), 'Score') : q, () => submit(q), q === 0 ? '.zero' : '.quick'))),
@@ -614,6 +616,7 @@ function updatePreview() {
   const panel = document.querySelectorAll('.s-player')[st.turn];
   const coEl = document.querySelectorAll('.sb-side .checkout')[st.turn];
   if (!panel || !coEl) return;
+  coEl.classList.remove('note');
   const restEl = panel.querySelector('.rest');
   let score = null;
   let left = 3;
@@ -647,8 +650,9 @@ function updatePreview() {
   restEl.className = `rest ${restClass(r, dout)}`;
   if (r === 0) { coEl.textContent = 'Gecheckt'; return; }
   const sug = left > 0 ? Darts.checkoutSuggestion(r, dout, left) : null;
-  coEl.textContent = sug ? sug.join('  ')
-    : left > 0 && left < 3 && Darts.isCheckoutPossible(r, dout) ? `Mit ${left} Dart${left > 1 ? 's' : ''} nicht zu checken` : '';
+  const note = !sug && left > 0 && left < 3 && Darts.isCheckoutPossible(r, dout);
+  coEl.classList.toggle('note', note);
+  coEl.textContent = sug ? sug.join('  ') : note ? `Mit ${left} Dart${left > 1 ? 's' : ''} nicht zu checken` : '';
 }
 
 /** Menü im Spiel: Eingabeart, Spieleliste, Partie abbrechen (aus der Kopfzeile hierher, damit sie ruhig bleibt). */
@@ -887,6 +891,8 @@ function updateDisplay(display = document.querySelector('.s-display')) {
 }
 
 function typeDigit(n) {
+  // Steht noch eine unmögliche Zahl da (z. B. 179), beginnt die nächste Ziffer eine neue Eingabe
+  if (input.length >= 3 && !Darts.isValidVisitScore(Number(input))) input = '';
   if (input.length >= 3) return;
   input = (input + n).replace(/^0+(?=\d)/, '');
   updateDisplay();
@@ -1111,7 +1117,6 @@ async function rematch(btn) {
 function renderFinished() {
   const st = match.state;
   const rows = [
-    ['Legs', (p) => p.legsWon],
     ['Ø 3-Dart', (p) => avgDot(p.average)],
     ['Ø First 9', (p) => avgDot(p.first9Average)],
     ['180', (p) => p.count180],
@@ -1130,15 +1135,18 @@ function renderFinished() {
       h('div.winner', st.draw ? 'Unentschieden' : `${match.names[st.winner]} gewinnt`),
       st.manual && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, `Ergebnis ${st.players[0].legsWon}:${st.players[1].legsWon} von der Turnierleitung eingetragen`),
       match.is_team && h('div.muted', { style: 'margin:-1rem 0 1.2rem' }, fixtureTitle(match)),
+      h('div.fin-score',
+        h('span', { class: st.winner === 0 ? 'won' : '' }, match.names[0]),
+        h('b', `${st.players[0].legsWon} : ${st.players[1].legsWon}`),
+        h('span', { class: st.winner === 1 ? 'won' : '' }, match.names[1])),
       h('table',
-        h('thead', h('tr', h('th', match.names[0]), h('th'), h('th', match.names[1]))),
         h('tbody', rows.map(([l, f]) => h('tr', h('td.num', f(st.players[0])), h('td.muted', l), h('td.num', f(st.players[1])))))),
-      h('div.row', { style: 'justify-content:center' },
+      h('div.fin-act',
         !st.manual && h('button', { onclick: undo }, 'Letzte Aufnahme korrigieren'),
         // erst wenn alles übertragen ist, sonst läuft das alte Spiel für den Server noch
         !match.fixture_id && h('button', { disabled: match.pending > 0, onclick: (e) => rematch(e.currentTarget) }, 'Revanche'),
-        h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel')),
-      h('div.muted', { id: 'auto-next', style: 'margin-top:.8rem;min-height:1.4em' }),
+        h('button.primary', { onclick: () => { location.hash = ''; } }, 'Nächstes Spiel'),
+        h('div.muted', { id: 'auto-next' })),
     ),
   );
   startAutoNext();
